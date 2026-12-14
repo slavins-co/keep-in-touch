@@ -17,6 +17,7 @@ struct PersonTouchHistorySection: View {
                 Text("History")
                     .font(DS.Typography.settingsHeaderTitle)
                     .foregroundStyle(DS.Colors.settingsTitle)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if viewModel.touchEvents.count > 3 {
                     Button(showFullHistory ? "Hide" : "See All") {
