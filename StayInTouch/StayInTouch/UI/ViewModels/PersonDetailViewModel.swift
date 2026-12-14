@@ -394,18 +394,22 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func deletePerson() {
-        if isPreview { return }
+        _ = removePerson()
+    }
+
+    /// Deletes the person and their touch history now and returns a snapshot
+    /// for the Home undo toast. Nil in preview mode or when the write fails
+    /// (the failure toast is already shown).
+    @discardableResult
+    func removePerson() -> PersonRemovalUseCase.RemovedPerson? {
+        if isPreview { return nil }
         AnalyticsService.track("person.deleted")
-        handleRepositoryWrite("PersonDetailViewModel.deletePerson", fallback: .deleteFailed("PersonDetail")) {
-            // E8: cascade-delete all TouchEvents for this person in one save
-            // + one widget refresh instead of N transactions / N refreshes.
-            // batchDelete is a no-op when events is empty, matching the
-            // prior loop-with-empty-array behavior.
-            let events = touchRepository.fetchAll(for: person.id)
-            let eventIds = events.map(\.id)
-            try touchRepository.batchDelete(ids: eventIds)
-            try personRepository.delete(id: person.id)
-            NotificationCenter.default.post(name: .personDidChange, object: person.id)
+        let useCase = PersonRemovalUseCase(
+            personRepository: personRepository,
+            touchEventRepository: touchRepository
+        )
+        return handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
+            try useCase.remove(person)
         }
     }
 
