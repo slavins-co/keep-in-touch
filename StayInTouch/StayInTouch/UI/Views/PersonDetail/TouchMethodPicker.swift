@@ -113,7 +113,7 @@ struct TouchMethodPicker: View {
                                 .frame(width: 24)
                                 .foregroundStyle(DS.Colors.secondaryText)
                             Text(method.rawValue)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(Color.primary)
                             Spacer()
                             if selection == method {
                                 Image(systemName: "checkmark")

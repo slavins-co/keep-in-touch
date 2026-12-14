@@ -18,8 +18,9 @@ final class DeepLinkRouter: ObservableObject {
     }
 
     @Published var pending: Destination?
-    /// Valid indices of the main TabView (Home, People, Settings). The 27 SDK can
-    /// crash a TabView whose selection is not an existing tab, so writes are clamped.
+    /// Valid indices of the main TabView (Home, Contacts, Settings); keep in step with
+    /// the `.tag(_:)` values in MainTabView. The 27 SDK can crash a TabView whose
+    /// selection is not an existing tab, so writes are clamped.
     static let validTabs = 0...2
 
     @Published var selectedTab: Int = 0 {
