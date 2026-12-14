@@ -82,9 +82,20 @@ struct ContactRowStatus: Equatable {
         case 7..<60:
             let weeks = days / 7
             return "Last talked \(weeks) \(weeks == 1 ? "week" : "weeks") ago"
-        case 60..<365: return "Last talked \(days / 30) months ago"
+        case 60..<365:
+            let months = max(2, monthsBetween(daysAgo: days))
+            return "Last talked \(months) months ago"
         default: return "Last talked over a year ago"
         }
+    }
+
+    /// Whole calendar months from `days` ago to now. 360-364 days is 11, not
+    /// the 12 that `days / 30` rounds to ("12 months ago" next to "over a year").
+    private static func monthsBetween(daysAgo days: Int) -> Int {
+        let calendar = Calendar.current
+        let now = Date()
+        guard let start = calendar.date(byAdding: .day, value: -days, to: now) else { return days / 30 }
+        return calendar.dateComponents([.month], from: start, to: now).month ?? days / 30
     }
 
     private static func dayCount(_ days: Int) -> String {

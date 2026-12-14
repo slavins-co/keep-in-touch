@@ -97,11 +97,23 @@ final class ContactRowStatusTests: XCTestCase {
         XCTAssertEqual(make(status: .overdue, daysUntilDue: -300, daysSinceLogged: 400).lastLoggedText, "Last talked over a year ago")
     }
 
+    func test_lastLogged_monthsUseCalendarMonths_neverTwelve() {
+        func text(_ days: Int) -> String {
+            make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: days).lastLoggedText
+        }
+        XCTAssertEqual(text(359), "Last talked 11 months ago")
+        XCTAssertEqual(text(360), "Last talked 11 months ago")
+        XCTAssertEqual(text(364), "Last talked 11 months ago")
+        XCTAssertEqual(text(365), "Last talked over a year ago")
+    }
+
     // MARK: - AX layout switch
 
-    func test_stackedLayout_onlyAtAccessibilitySizes() {
+    func test_stackedLayout_fromXXLargeUp() {
         XCTAssertFalse(ContactCard.usesStackedLayout(for: .large))
-        XCTAssertFalse(ContactCard.usesStackedLayout(for: .xxxLarge))
+        XCTAssertFalse(ContactCard.usesStackedLayout(for: .xLarge))
+        XCTAssertTrue(ContactCard.usesStackedLayout(for: .xxLarge))
+        XCTAssertTrue(ContactCard.usesStackedLayout(for: .xxxLarge))
         XCTAssertTrue(ContactCard.usesStackedLayout(for: .accessibility1))
         XCTAssertTrue(ContactCard.usesStackedLayout(for: .accessibility5))
     }
@@ -154,5 +166,23 @@ final class ContactRowStatusTests: XCTestCase {
     func test_unknownBackground_picksHigherContrastInk() {
         XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "#FFFF00"), AvatarColors.darkInkHex)
         XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "#000080"), "FFFFFF")
+    }
+
+    func test_emptyOrMalformedAvatarColor_resolvesToContrastSafeFallback() {
+        for hex in ["", "   ", "#12345", "zzzzzz", "#1234567"] {
+            let resolved = AvatarColors.resolvedHex(hex)
+            XCTAssertEqual(resolved, AvatarColors.fallbackEntry.lightHex, "\(hex)")
+            let ratio = AvatarColors.contrastRatio(resolved, AvatarColors.lightModeTextHex(forBackground: resolved))
+            XCTAssertGreaterThanOrEqual(ratio, 4.5)
+        }
+        XCTAssertEqual(AvatarColors.resolvedHex("#4ECDC4"), "#4ECDC4")
+        XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "not a color"), AvatarColors.fallbackEntry.lightTextHex)
+    }
+
+    func test_threeDigitHex_isExpandedBeforeLuminance() {
+        XCTAssertEqual(AvatarColors.rgbHex("#FA3"), "FFAA33")
+        XCTAssertEqual(AvatarColors.contrastRatio("#FFF", "#000"), 21, accuracy: 0.001)
+        XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "#FFF"), AvatarColors.darkInkHex)
+        XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "#000"), "FFFFFF")
     }
 }

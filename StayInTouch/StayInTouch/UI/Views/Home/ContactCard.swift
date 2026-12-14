@@ -6,8 +6,8 @@
 //
 //  One contact row for Home and the Contacts tab (#405): avatar, name,
 //  when they were last logged, and when they are due. Color appears only
-//  on the due text for overdue and due soon. At accessibility text sizes
-//  the row stacks so the name and due text wrap instead of truncating.
+//  on the due text for overdue and due soon. From xxLarge text the row
+//  stacks so the name and due text wrap instead of truncating.
 //
 
 import SwiftUI
@@ -24,10 +24,11 @@ struct ContactCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 40
 
-    /// Accessibility text sizes stack the row vertically and drop the
-    /// avatar so the name and due text get the full width.
+    /// From xxLarge up the row stacks vertically and drops the avatar so the
+    /// name and due text get the full width. Side by side, the due text
+    /// squeezed names to "J..." on narrow phones from xxLarge (#405 review).
     nonisolated static func usesStackedLayout(for size: DynamicTypeSize) -> Bool {
-        size.isAccessibilitySize
+        size >= .xxLarge
     }
 
     var body: some View {
@@ -91,6 +92,7 @@ struct ContactCard: View {
             nameText
                 .font(.body.weight(.semibold))
                 .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 1)
+                .layoutPriority(1)
             if isBirthdayToday {
                 Image(systemName: Symbols.gift)
                     .foregroundStyle(.secondary)
@@ -124,7 +126,6 @@ struct ContactCard: View {
             Text(dueText)
                 .font(.subheadline)
                 .foregroundStyle(dueColor)
-                .fixedSize(horizontal: !Self.usesStackedLayout(for: dynamicTypeSize), vertical: false)
         }
     }
 

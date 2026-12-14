@@ -66,11 +66,34 @@ enum AvatarColors {
     /// Near-black ink for unknown light backgrounds (system label black).
     static let darkInkHex = "1C1C1E"
 
+    /// Palette color used when a person has no stored avatar color or a
+    /// malformed one, so initials always sit on a tested background/ink pair.
+    static var fallbackEntry: PaletteEntry { entries[entries.count - 1] }
+
+    /// `hex` when it parses as a color, otherwise the fallback entry's hex.
+    static func resolvedHex(_ hex: String) -> String {
+        rgbHex(hex) == nil ? fallbackEntry.lightHex : hex
+    }
+
+    /// Six-digit `RRGGBB` for a 3-, 6- or 8-digit (ARGB) hex, matching how
+    /// `Color(hex:)` reads it; nil for anything else.
+    static func rgbHex(_ hex: String) -> String? {
+        let cleaned = Color.normalize(hex: hex)
+        guard cleaned.allSatisfy(\.isHexDigit) else { return nil }
+        switch cleaned.count {
+        case 3: return cleaned.map { "\($0)\($0)" }.joined()
+        case 6: return cleaned
+        case 8: return String(cleaned.suffix(6))
+        default: return nil
+        }
+    }
+
     /// Initials color for a light-mode avatar background: the entry's own
     /// ink, or for a hex outside the palette, whichever of white and
     /// `darkInkHex` has the higher contrast.
     static func lightModeTextHex(forBackground hex: String) -> String {
         if let entry = entry(forLightHex: hex) { return entry.lightTextHex }
+        guard rgbHex(hex) != nil else { return fallbackEntry.lightTextHex }
         let white = "FFFFFF"
         return contrastRatio(hex, white) >= contrastRatio(hex, darkInkHex) ? white : darkInkHex
     }
@@ -84,7 +107,7 @@ enum AvatarColors {
 
     private static func relativeLuminance(_ hex: String) -> Double {
         var value: UInt64 = 0
-        Scanner(string: Color.normalize(hex: hex)).scanHexInt64(&value)
+        Scanner(string: rgbHex(hex) ?? "000000").scanHexInt64(&value)
         let channels = [(value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF].map { raw -> Double in
             let c = Double(raw) / 255
             return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)

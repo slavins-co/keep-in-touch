@@ -365,15 +365,15 @@ enum DS {
         /// Dark mode: muted variants per dark mode addendum spec, sourced
         /// from `AvatarColors.entries` so a new palette color resolves in
         /// both modes without a parallel edit here. Unknown hexes fall
-        /// back to accent green.
+        /// back to `AvatarColors.fallbackEntry`.
         static func avatarColors(for hex: String, scheme: ColorScheme) -> (background: Color, text: Color) {
+            // Empty or malformed hexes resolve to the palette fallback so the
+            // initials always use a contrast-tested pair (#405 review).
+            let resolved = AvatarColors.resolvedHex(hex)
             guard scheme == .dark else {
-                return (Color(hex: hex), Color(hex: AvatarColors.lightModeTextHex(forBackground: hex)))
+                return (Color(hex: resolved), Color(hex: AvatarColors.lightModeTextHex(forBackground: resolved)))
             }
-            guard let entry = AvatarColors.entry(forLightHex: hex) else {
-                // Accent green fallback
-                return (BrandColors.heroAccentGreen, .white)
-            }
+            let entry = AvatarColors.entry(forLightHex: resolved) ?? AvatarColors.fallbackEntry
             return (Color(hex: entry.darkBackgroundHex), Color(hex: entry.darkTextHex))
         }
     }
