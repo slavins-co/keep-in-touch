@@ -132,6 +132,54 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         isLimitedAccess && contacts.isEmpty
     }
 
+    /// True when the system will not show the Contacts prompt again, so the
+    /// only way to grant access is the Settings app.
+    var contactsAccessNeedsSettings: Bool {
+        let status = contactsAuthorizationStatus()
+        return status == .denied || status == .restricted
+    }
+
+    /// The selected people in the order the picker lists them: letter
+    /// sections A-Z with "#" last, then by name within a section.
+    var selectedContactsInPickerOrder: [ContactSummary] {
+        contacts
+            .filter { selectedContactIds.contains($0.identifier) }
+            .sorted { lhs, rhs in
+                let lhsKey = Self.pickerSectionKey(for: lhs.displayName)
+                let rhsKey = Self.pickerSectionKey(for: rhs.displayName)
+                if lhsKey != rhsKey {
+                    if lhsKey == "#" { return false }
+                    if rhsKey == "#" { return true }
+                    return lhsKey < rhsKey
+                }
+                return lhs.displayName < rhs.displayName
+            }
+    }
+
+    /// The frequency everyone shares, or nil when people differ.
+    var sharedCadenceId: UUID? {
+        sharedValue(in: contactGroupSelections)
+    }
+
+    /// The last-connected answer everyone shares, or nil when people differ.
+    var sharedLastTouch: LastTouchOption? {
+        sharedValue(in: contactLastTouchSelections)
+    }
+
+    /// "Set all" on the frequency step.
+    func applyCadenceToAll(_ cadenceId: UUID) {
+        for contactId in selectedContactIds {
+            contactGroupSelections[contactId] = cadenceId
+        }
+    }
+
+    /// "Set all" on the last-connected step.
+    func applyLastTouchToAll(_ option: LastTouchOption) {
+        for contactId in selectedContactIds {
+            contactLastTouchSelections[contactId] = option
+        }
+    }
+
     func start() {
         rootStep = .welcome
         path = []
@@ -279,6 +327,18 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
 
     private func pushAndNavigate(to newStep: Step) {
         path.append(newStep)
+    }
+
+    private static func pickerSectionKey(for name: String) -> String {
+        let firstChar = name.prefix(1).uppercased()
+        return firstChar.rangeOfCharacter(from: CharacterSet.letters) != nil ? firstChar : "#"
+    }
+
+    private func sharedValue<Value: Equatable>(in selections: [String: Value]) -> Value? {
+        let values = selectedContactIds.map { selections[$0] }
+        guard let first = values.first, let value = first,
+              values.allSatisfy({ $0 == value }) else { return nil }
+        return value
     }
 
     private func loadSettingsAndGroups() {

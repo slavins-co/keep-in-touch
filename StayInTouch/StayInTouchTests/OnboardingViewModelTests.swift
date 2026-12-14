@@ -556,4 +556,84 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isLimitedAccess)
         XCTAssertFalse(vm.showsLimitedEmptyState)
     }
+
+    // MARK: - Frequency and last connected lists (#401 O3)
+
+    private func selectSamplePeople() {
+        sut.contacts = [
+            ContactSummary(identifier: "c", displayName: "Sample Person C", initials: "SC"),
+            ContactSummary(identifier: "num", displayName: "2nd Sample", initials: "2S"),
+            ContactSummary(identifier: "a", displayName: "Sample Person A", initials: "SA"),
+            ContactSummary(identifier: "b", displayName: "Another Sample", initials: "AS"),
+            ContactSummary(identifier: "unselected", displayName: "Unpicked Sample", initials: "US")
+        ]
+        sut.selectedContactIds = ["c", "num", "a", "b"]
+        sut.continueFromContactPicker()
+    }
+
+    func testSelectedContactsFollowPickerOrder() {
+        selectSamplePeople()
+        XCTAssertEqual(
+            sut.selectedContactsInPickerOrder.map(\.identifier),
+            ["b", "a", "c", "num"]
+        )
+    }
+
+    func testSetAllCadenceAppliesToEveryPerson() throws {
+        selectSamplePeople()
+        let weekly = try XCTUnwrap(cadenceRepo.cadences.first { $0.name == "Weekly" })
+
+        sut.applyCadenceToAll(weekly.id)
+
+        XCTAssertEqual(sut.contactGroupSelections.count, 4)
+        for id in sut.selectedContactIds {
+            XCTAssertEqual(sut.contactGroupSelections[id], weekly.id)
+        }
+        XCTAssertNil(sut.contactGroupSelections["unselected"])
+        XCTAssertEqual(sut.sharedCadenceId, weekly.id)
+    }
+
+    func testSharedCadenceIsNilWhenPeopleDiffer() throws {
+        selectSamplePeople()
+        XCTAssertEqual(sut.sharedCadenceId, monthlyGroupId)
+        let weekly = try XCTUnwrap(cadenceRepo.cadences.first { $0.name == "Weekly" })
+
+        sut.contactGroupSelections["a"] = weekly.id
+
+        XCTAssertNil(sut.sharedCadenceId)
+    }
+
+    func testSetAllLastTouchAppliesToEveryPerson() {
+        selectSamplePeople()
+        sut.continueFromGroupAssignment()
+        XCTAssertEqual(sut.sharedLastTouch, .cantRemember)
+
+        sut.applyLastTouchToAll(.thisMonth)
+
+        XCTAssertEqual(sut.contactLastTouchSelections.count, 4)
+        for id in sut.selectedContactIds {
+            XCTAssertEqual(sut.contactLastTouchSelections[id], .thisMonth)
+        }
+        XCTAssertEqual(sut.sharedLastTouch, .thisMonth)
+
+        sut.contactLastTouchSelections["a"] = .thisWeek
+        XCTAssertNil(sut.sharedLastTouch)
+    }
+
+    // MARK: - Contacts required primary action (#401 O2)
+
+    func testContactsAccessNeedsSettingsOnlyWhenDeniedOrRestricted() {
+        let statuses: [(CNAuthorizationStatus, Bool)] = [
+            (.denied, true), (.restricted, true), (.notDetermined, false), (.authorized, false)
+        ]
+        for (status, expected) in statuses {
+            let vm = OnboardingViewModel(
+                personRepository: personRepo,
+                cadenceRepository: cadenceRepo,
+                settingsRepository: settingsRepo,
+                contactsAuthorizationStatus: { status }
+            )
+            XCTAssertEqual(vm.contactsAccessNeedsSettings, expected, "status \(status.rawValue)")
+        }
+    }
 }
