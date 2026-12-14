@@ -9,31 +9,49 @@ import CoreData
 import Foundation
 
 enum ContactsSyncService {
-    static func syncExistingContacts() async {
+    /// - Parameters (test seams, defaults are production wiring):
+    ///   - isAuthorized: whether Contacts access is already granted.
+    ///   - fetch: reads all contacts; may throw.
+    ///   - context: background context to sync into.
+    static func syncExistingContacts(
+        isAuthorized: Bool = ContactsFetcher.isAuthorized,
+        fetch: @escaping @Sendable () throws -> [ContactSummary] = { try ContactsFetcher.fetchAll() },
+        context: NSManagedObjectContext? = nil
+    ) async {
         // A passive background sync must never trigger the Contacts permission
         // prompt. When access hasn't been granted yet (e.g. .notDetermined),
         // reading contacts would block on the system TCC dialog — which hangs
         // headless CI runners until the job times out (#342). Bail out cleanly;
         // onboarding owns the explicit access request. Still post the
         // notification so observers (e.g. HomeView) refresh as before.
-        guard ContactsFetcher.isAuthorized else {
+        guard isAuthorized else {
             await MainActor.run {
                 NotificationCenter.default.post(name: .contactsDidSync, object: nil)
             }
             return
         }
 
-        let summaries = await Task.detached {
+        // A failed fetch yields nil, never [] - an empty list would make every
+        // tracked person look deleted from Contacts (#397).
+        let fetched: [ContactSummary]? = await Task.detached {
             do {
-                return try ContactsFetcher.fetchAll()
+                return try fetch()
             } catch {
                 AppLogger.logError(error, category: AppLogger.coreData, context: "ContactsSyncService.syncExistingContacts")
-                return []
+                return nil
             }
         }.value
 
-        let byId = Dictionary(uniqueKeysWithValues: summaries.map { ($0.identifier, $0) })
-        let backgroundContext = CoreDataStack.shared.newBackgroundContext()
+        guard let summaries = fetched else {
+            await MainActor.run {
+                NotificationCenter.default.post(name: .contactsDidSync, object: nil)
+            }
+            return
+        }
+
+        // Duplicate identifiers must not trap; first entry wins.
+        let byId = Dictionary(summaries.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
+        let backgroundContext = context ?? CoreDataStack.shared.newBackgroundContext()
 
         // E4: collect all per-row updates and issue a single batchSave + one
         // widget refresh. Previously 100 contacts on refresh = 100 Core Data
@@ -43,6 +61,11 @@ enum ContactsSyncService {
         let updates: [Person] = await backgroundContext.perform {
             let repo = CoreDataPersonRepository(context: backgroundContext)
             let people = repo.fetchTracked(includePaused: true)
+            // An empty result while tracked people hold cnIdentifiers is
+            // indistinguishable from a silent fetch failure; skip the diff.
+            if byId.isEmpty, people.contains(where: { $0.cnIdentifier != nil }) {
+                return []
+            }
             let now = Date()
             var changed: [Person] = []
             changed.reserveCapacity(people.count)
