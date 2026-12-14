@@ -139,13 +139,15 @@ struct FrequencyCalculator {
 
     /// Human-readable "time since last touch" label shown in contact rows.
     /// Returns `"Today"` when the last touch was today, `"\(n)d ago"` for any
-    /// positive day count, and `"No contact"` when no effective last-touch
-    /// date can be resolved. Single source of truth — replaces the inline
+    /// positive day count, and `"Not logged yet"` when the person has no
+    /// logged touch (`lastTouchAt == nil`). `cadenceAddedAt` is only a
+    /// due-date anchor, never a contact, so it is not used here (#395).
+    /// Single source of truth — replaces the inline
     /// helper that was duplicated across `HomeView` and `ContactsListView`
     /// (audit finding Q6, issue #313).
     func timeAgoText<P: FrequencyCalculatorPerson>(for person: P) -> String {
-        let days = daysSinceLastTouch(for: person)
-        guard let days else { return "No contact" }
+        guard let lastTouch = person.lastTouchAt else { return "Not logged yet" }
+        let days = calendarDaysBetween(from: lastTouch, to: referenceDate)
         if days == 0 { return "Today" }
         return "\(days)d ago"
     }
