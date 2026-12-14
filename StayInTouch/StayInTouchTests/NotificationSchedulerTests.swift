@@ -484,6 +484,22 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertTrue(trigger.repeats, "Birthday trigger should repeat yearly")
     }
 
+    func testBirthday_notAuthorized_doesNotSchedule() async {
+        for status in [UNAuthorizationStatus.denied, .notDetermined] {
+            mockNotificationCenter.status = status
+            mockSettingsRepo.settings = makeSettingsWithNotifications(birthdayNotificationsEnabled: true)
+            seedWeeklyGroup()
+            mockPersonRepo.people = [makePersonWithBirthday(birthday: Birthday(month: 7, day: 4, year: nil))]
+
+            await sut.scheduleAll()
+
+            let birthdayRequests = mockNotificationCenter.addedRequests.filter {
+                $0.identifier.hasPrefix(NotificationIdentifier.birthdayPrefix)
+            }
+            XCTAssertTrue(birthdayRequests.isEmpty, "No birthdays while status is \(status.rawValue)")
+        }
+    }
+
     // MARK: - Feb 29 birthdays (#329/#335)
 
     private func gregorianDate(_ year: Int, _ month: Int, _ day: Int) -> Date {

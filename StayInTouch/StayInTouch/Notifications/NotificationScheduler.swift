@@ -212,7 +212,11 @@ final class NotificationScheduler {
 
         // Birthday notifications are independent of daily reminders and fire
         // even when notificationsEnabled is false.
-        requests.append(contentsOf: birthdayRequests(settings: settings, now: now))
+        // Skipped unless iOS will actually deliver: a birthday toggle that is
+        // "on" while permission is missing must not queue requests (#409).
+        if await notificationCenter.authorizationStatus().allowsDelivery {
+            requests.append(contentsOf: birthdayRequests(settings: settings, now: now))
+        }
 
         if !settings.notificationsEnabled {
             // Still issue any birthday requests built above before resetting

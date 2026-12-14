@@ -10,6 +10,7 @@ import SwiftUI
 struct NotificationSettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var showBreachTimePicker = false
     @State private var showBirthdayTimePicker = false
@@ -19,6 +20,7 @@ struct NotificationSettingsView: View {
 
     var body: some View {
         List {
+            systemDeniedSection
             connectionRemindersSection
             weeklyDigestSection
             birthdayRemindersSection
@@ -28,6 +30,13 @@ struct NotificationSettingsView: View {
         .tint(DS.Colors.accent)
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await viewModel.refreshAuthorization() }
+        .onChange(of: scenePhase) { _, newPhase in
+            // The user may have flipped the iOS Settings switch while we were away.
+            if newPhase == .active {
+                Task { await viewModel.refreshAuthorization() }
+            }
+        }
         .sheet(isPresented: $showBreachTimePicker) {
             timePickerSheet(
                 title: "Alert Time",
@@ -54,9 +63,7 @@ struct NotificationSettingsView: View {
         }
         .alert("Notifications Disabled", isPresented: $viewModel.showNotificationsSettingsAlert) {
             Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    openURL(url)
-                }
+                openNotificationSettings()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -66,10 +73,27 @@ struct NotificationSettingsView: View {
 
     // MARK: - Sections
 
+    @ViewBuilder
+    private var systemDeniedSection: some View {
+        if viewModel.notificationsDeniedInSystem {
+            Section {
+                Button("Open Settings") { openNotificationSettings() }
+            } footer: {
+                Text("Notifications are off in iOS Settings")
+            }
+        }
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            openURL(url)
+        }
+    }
+
     private var connectionRemindersSection: some View {
         Section("Connection Reminders") {
             Toggle(isOn: Binding(
-                get: { viewModel.settings.notificationsEnabled },
+                get: { viewModel.effectiveNotificationsEnabled },
                 set: { newValue in
                     Task { await viewModel.setNotificationsEnabled(newValue) }
                 }
@@ -78,7 +102,7 @@ struct NotificationSettingsView: View {
                     .foregroundStyle(DS.Colors.statusDueSoon)
             }
 
-            if viewModel.settings.notificationsEnabled {
+            if viewModel.effectiveNotificationsEnabled {
                 Button {
                     showBreachTimePicker = true
                 } label: {
@@ -116,14 +140,16 @@ struct NotificationSettingsView: View {
     private var weeklyDigestSection: some View {
         Section("Weekly Digest") {
             Toggle(isOn: Binding(
-                get: { viewModel.settings.digestEnabled },
-                set: { newValue in viewModel.setDigestEnabled(newValue) }
+                get: { viewModel.effectiveDigestEnabled },
+                set: { newValue in
+                    Task { await viewModel.setDigestEnabled(newValue) }
+                }
             )) {
                 Label("Weekly Digest", systemImage: "bell.badge.fill")
                     .foregroundStyle(DS.Colors.statusDueSoon)
             }
 
-            if viewModel.settings.digestEnabled {
+            if viewModel.effectiveDigestEnabled {
                 Button {
                     showDigestDayPicker = true
                 } label: {
@@ -160,14 +186,16 @@ struct NotificationSettingsView: View {
     private var birthdayRemindersSection: some View {
         Section("Birthday Reminders") {
             Toggle(isOn: Binding(
-                get: { viewModel.settings.birthdayNotificationsEnabled },
-                set: { viewModel.setBirthdayNotificationsEnabled($0) }
+                get: { viewModel.effectiveBirthdayNotificationsEnabled },
+                set: { newValue in
+                    Task { await viewModel.setBirthdayNotificationsEnabled(newValue) }
+                }
             )) {
                 Label("Birthday Reminders", systemImage: "birthday.cake")
                     .foregroundStyle(DS.Colors.statusDueSoon)
             }
 
-            if viewModel.settings.birthdayNotificationsEnabled {
+            if viewModel.effectiveBirthdayNotificationsEnabled {
                 Button {
                     showBirthdayTimePicker = true
                 } label: {

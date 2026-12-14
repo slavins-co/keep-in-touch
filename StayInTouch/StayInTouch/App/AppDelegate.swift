@@ -27,12 +27,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    func applicationWillEnterForeground(_ application: UIApplication) {
-        AnalyticsService.track("app.foregrounded")
-        Task { await NotificationScheduler.shared.scheduleAll() }
-        BirthdayCacheRefresher.refreshInBackground()
-    }
-
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
@@ -43,17 +37,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse,
-        withCompletionHandler completionHandler: @escaping () -> Void
-    ) {
+        didReceive response: UNNotificationResponse
+    ) async {
         AnalyticsService.track("notification.tapped")
         let userInfo = response.notification.request.content.userInfo
 
         if response.actionIdentifier == NotificationIdentifier.actionLogConnection,
            let personIdString = userInfo[NotificationIdentifier.UserInfoKey.personId.rawValue] as? String,
            let personId = UUID(uuidString: personIdString) {
-            logConnectionFromNotification(personId: personId)
-            completionHandler()
+            // Returning from this async method is what tells the system the
+            // action is done, so the reschedule inside is awaited first.
+            await logConnectionFromNotification(personId: personId)
             return
         }
 
@@ -64,43 +58,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             NotificationIdentifier.UserInfoKey.category.rawValue: userInfo[NotificationIdentifier.UserInfoKey.category.rawValue] as? String ?? ""
         ]
         DeepLinkRouter.shared.handleNotification(userInfo: sanitized)
-        completionHandler()
     }
 
-    private func logConnectionFromNotification(personId: UUID) {
-        // Use background context — notification handlers may run off main thread
+    private func logConnectionFromNotification(personId: UUID) async {
+        // Use background context - notification handlers may run off main thread
         let context = CoreDataStack.shared.newBackgroundContext()
-        let personRepo = CoreDataPersonRepository(context: context)
-        let touchRepo = CoreDataTouchEventRepository(context: context)
-
-        guard var person = personRepo.fetch(id: personId) else { return }
-
-        let now = Date()
-        let touch = TouchEvent(
-            id: UUID(),
-            personId: personId,
-            at: now,
-            method: .other,
-            notes: "Logged from notification",
-            timeOfDay: nil,
-            createdAt: now,
-            modifiedAt: now
+        let handler = LogConnectionActionHandler(
+            personRepository: CoreDataPersonRepository(context: context),
+            touchEventRepository: CoreDataTouchEventRepository(context: context),
+            rescheduler: NotificationScheduler.shared
         )
-
-        do {
-            try touchRepo.save(touch)
-            person.lastTouchAt = now
-            person.lastTouchMethod = .other
-            person.lastTouchNotes = "Logged from notification"
-            person.snoozedUntil = nil
-            person.modifiedAt = now
-            try personRepo.save(person)
-            Task { @MainActor in
-                NotificationCenter.default.post(name: .personDidChange, object: personId)
-            }
-        } catch {
-            AppLogger.logError(error, category: AppLogger.notifications, context: "AppDelegate.logConnectionFromNotification")
-        }
+        await handler.handle(personId: personId)
     }
 
     private func registerBackgroundTasks() {

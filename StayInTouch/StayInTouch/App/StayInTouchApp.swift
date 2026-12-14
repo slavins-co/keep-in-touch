@@ -16,6 +16,8 @@ struct KeepInTouchApp: App {
     private let isUITesting: Bool
     @StateObject private var purchaseManager: PurchaseManager
     @State private var showMigrationAlert = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var foregroundTracker = ForegroundActivationTracker()
 
     init() {
         // TipKit needs to be configured BEFORE any tip can render. The
@@ -67,6 +69,14 @@ struct KeepInTouchApp: App {
                 }
                 .onOpenURL { url in
                     DeepLinkRouter.shared.handleURL(url)
+                }
+                .onChange(of: scenePhase) { _, newPhase in
+                    // Scene-based apps never get applicationWillEnterForeground,
+                    // so the foreground re-arm runs here (#370).
+                    guard foregroundTracker.shouldRearm(on: newPhase) else { return }
+                    AnalyticsService.track("app.foregrounded")
+                    Task { await NotificationScheduler.shared.scheduleAll() }
+                    BirthdayCacheRefresher.refreshInBackground()
                 }
                 .alert("Data Update Required", isPresented: $showMigrationAlert) {
                     Button("Reset App Data", role: .destructive) {

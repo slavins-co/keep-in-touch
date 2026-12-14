@@ -20,6 +20,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     @Published private(set) var pausedCount: Int = 0
     @Published private(set) var snoozedCount: Int = 0
     @Published var showNotificationsSettingsAlert = false
+    /// Last system authorization status read from iOS; nil until the first read.
+    @Published private(set) var authorizationStatus: UNAuthorizationStatus?
     @Published var pendingNewContacts: [ContactSummary] = []
     @Published var contactAccessDenied = false
     @Published var contactAccessLimited = false
@@ -31,6 +33,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     private let groupRepository: GroupRepository
     private let personRepository: PersonRepository
     private let touchEventRepository: TouchEventRepository
+    private let notificationCenter: UserNotificationCenterProtocol
 
     private let exportService: DataExportService
     private let importService: DataImportService
@@ -42,8 +45,10 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         cadenceRepository: CadenceRepository = AppDependencies.shared.cadenceRepository,
         groupRepository: GroupRepository = AppDependencies.shared.groupRepository,
         personRepository: PersonRepository = AppDependencies.shared.personRepository,
-        touchEventRepository: TouchEventRepository = AppDependencies.shared.touchEventRepository
+        touchEventRepository: TouchEventRepository = AppDependencies.shared.touchEventRepository,
+        notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current()
     ) {
+        self.notificationCenter = notificationCenter
         self.settingsRepository = settingsRepository
         self.cadenceRepository = cadenceRepository
         self.groupRepository = groupRepository
@@ -117,21 +122,64 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         save()
     }
 
+    // MARK: - Notification Authorization
+
+    /// True when iOS Settings has notifications turned off for the app.
+    var notificationsDeniedInSystem: Bool { authorizationStatus == .denied }
+
+    // The toggles show "on" only when the stored preference is on AND iOS will
+    // deliver. Before the first status read (nil) the stored value is trusted
+    // to avoid a flicker. The stored preference is never rewritten by a status
+    // read, so re-enabling in iOS Settings restores the user's choices.
+    private var systemAllowsDelivery: Bool { authorizationStatus?.allowsDelivery ?? true }
+    var effectiveNotificationsEnabled: Bool { settings.notificationsEnabled && systemAllowsDelivery }
+    var effectiveDigestEnabled: Bool { settings.digestEnabled && systemAllowsDelivery }
+    var effectiveBirthdayNotificationsEnabled: Bool { settings.birthdayNotificationsEnabled && systemAllowsDelivery }
+
+    /// Reads the live system status (on appear and on return to foreground).
+    func refreshAuthorization() async {
+        authorizationStatus = await notificationCenter.authorizationStatus()
+    }
+
+    /// Single gate for every notification toggle. Shows the system prompt when
+    /// status is notDetermined; never prompts when already decided. Returns
+    /// whether notifications can be delivered afterwards.
+    @discardableResult
+    func ensureAuthorized() async -> Bool {
+        var status = await notificationCenter.authorizationStatus()
+        if status == .notDetermined {
+            _ = try? await notificationCenter.requestAuthorization(options: [.alert, .badge, .sound])
+            status = await notificationCenter.authorizationStatus()
+        }
+        authorizationStatus = status
+        return status.allowsDelivery
+    }
+
     func setNotificationsEnabled(_ enabled: Bool) async {
         AnalyticsService.track("settings.notifications.toggled", parameters: ["enabled": String(enabled)])
-        if enabled {
-            let granted = await requestNotificationsPermission()
-            if granted {
-                settings.notificationsEnabled = true
-                save()
-            } else {
-                settings.notificationsEnabled = false
-                save()
-                showNotificationsSettingsAlert = true
-            }
-        } else {
-            settings.notificationsEnabled = false
+        await setNotificationToggle(enabled) { $0.notificationsEnabled = $1 }
+    }
+
+    /// Applies a notification toggle. Turning one on requires permission; when
+    /// it is not granted the toggle ends off and the Open Settings alert shows.
+    private func setNotificationToggle(
+        _ enabled: Bool,
+        apply: (inout AppSettings, Bool) -> Void
+    ) async {
+        guard enabled else {
+            apply(&settings, false)
             save()
+            return
+        }
+        // Optimistic in-memory value so the switch doesn't snap back while the
+        // system prompt is up; persisted only once the result is known.
+        apply(&settings, true)
+        if await ensureAuthorized() {
+            save()
+        } else {
+            apply(&settings, false)
+            save()
+            showNotificationsSettingsAlert = true
         }
     }
 
@@ -140,9 +188,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         save()
     }
 
-    func setDigestEnabled(_ enabled: Bool) {
-        settings.digestEnabled = enabled
-        save()
+    func setDigestEnabled(_ enabled: Bool) async {
+        await setNotificationToggle(enabled) { $0.digestEnabled = $1 }
     }
 
     func setDigestDay(_ day: DayOfWeek) {
@@ -170,10 +217,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         save()
     }
 
-    func setBirthdayNotificationsEnabled(_ enabled: Bool) {
+    func setBirthdayNotificationsEnabled(_ enabled: Bool) async {
         AnalyticsService.track("settings.birthdayNotifications.toggled", parameters: ["enabled": String(enabled)])
-        settings.birthdayNotificationsEnabled = enabled
-        save()
+        await setNotificationToggle(enabled) { $0.birthdayNotificationsEnabled = $1 }
     }
 
     func setBirthdayNotificationTime(_ time: LocalTime) {
@@ -455,25 +501,6 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             try settingsRepository.save(settings)
         }
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
-    }
-
-    private func requestNotificationsPermission() async -> Bool {
-        let center = UNUserNotificationCenter.current()
-        let settings = await center.notificationSettings()
-        switch settings.authorizationStatus {
-        case .authorized, .provisional, .ephemeral:
-            return true
-        case .denied:
-            return false
-        case .notDetermined:
-            do {
-                return try await center.requestAuthorization(options: [.alert, .badge, .sound])
-            } catch {
-                return false
-            }
-        @unknown default:
-            return false
-        }
     }
 }
 

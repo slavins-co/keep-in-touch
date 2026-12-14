@@ -31,7 +31,8 @@ final class SettingsViewModelTests: XCTestCase {
             cadenceRepository: cadenceRepo,
             groupRepository: groupRepo,
             personRepository: personRepo,
-            touchEventRepository: touchEventRepo
+            touchEventRepository: touchEventRepo,
+            notificationCenter: MockUserNotificationCenter()
         )
     }
 
@@ -450,8 +451,8 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(settingsRepo.settings?.breachTimeOfDay, time)
     }
 
-    func testSetDigestEnabledPersists() {
-        sut.setDigestEnabled(true)
+    func testSetDigestEnabledPersists() async {
+        await sut.setDigestEnabled(true)
 
         XCTAssertTrue(sut.settings.digestEnabled)
         XCTAssertTrue(settingsRepo.settings?.digestEnabled == true)
@@ -763,5 +764,145 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(preview?.newTouchEventCount, 2, "New person — all events should be new")
 
         try? FileManager.default.removeItem(at: url)
+    }
+}
+
+// MARK: - Notification authorization (#409)
+
+@MainActor
+final class SettingsViewModelAuthorizationTests: XCTestCase {
+    private var settingsRepo: MockSettingsRepository!
+    private var center: MockUserNotificationCenter!
+    private var sut: SettingsViewModel!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        settingsRepo = MockSettingsRepository()
+        settingsRepo.settings = TestFactory.makeSettings()
+        center = MockUserNotificationCenter()
+        sut = SettingsViewModel(
+            settingsRepository: settingsRepo,
+            cadenceRepository: MockCadenceRepository(),
+            groupRepository: MockGroupRepository(),
+            personRepository: MockPersonRepository(),
+            touchEventRepository: MockTouchEventRepository(),
+            notificationCenter: center
+        )
+    }
+
+    func testEnsureAuthorizedRequestsWhenNotDetermined() async {
+        center.status = .notDetermined
+        center.grantOnRequest = true
+
+        let ok = await sut.ensureAuthorized()
+
+        XCTAssertTrue(ok)
+        XCTAssertEqual(center.requestAuthorizationCallCount, 1)
+        XCTAssertFalse(sut.notificationsDeniedInSystem)
+    }
+
+    func testEnsureAuthorizedDoesNotRequestWhenDenied() async {
+        center.status = .denied
+
+        let ok = await sut.ensureAuthorized()
+
+        XCTAssertFalse(ok)
+        XCTAssertEqual(center.requestAuthorizationCallCount, 0)
+        XCTAssertTrue(sut.notificationsDeniedInSystem)
+    }
+
+    func testEnsureAuthorizedDoesNotRequestWhenAlreadyAuthorized() async {
+        center.status = .authorized
+
+        let ok = await sut.ensureAuthorized()
+
+        XCTAssertTrue(ok)
+        XCTAssertEqual(center.requestAuthorizationCallCount, 0)
+    }
+
+    func testEnsureAuthorizedFalseWhenPromptDeclined() async {
+        center.status = .notDetermined
+        center.grantOnRequest = false
+
+        let ok = await sut.ensureAuthorized()
+
+        XCTAssertFalse(ok)
+        XCTAssertEqual(center.requestAuthorizationCallCount, 1)
+        XCTAssertTrue(sut.notificationsDeniedInSystem)
+    }
+
+    func testBirthdayToggleOnRequestsPermissionAndStaysOnWhenGranted() async {
+        center.status = .notDetermined
+        center.grantOnRequest = true
+
+        await sut.setBirthdayNotificationsEnabled(true)
+
+        XCTAssertEqual(center.requestAuthorizationCallCount, 1)
+        XCTAssertTrue(sut.settings.birthdayNotificationsEnabled)
+        XCTAssertTrue(settingsRepo.settings?.birthdayNotificationsEnabled ?? false)
+    }
+
+    func testBirthdayToggleStaysOffWhenDenied() async {
+        center.status = .denied
+
+        await sut.setBirthdayNotificationsEnabled(true)
+
+        XCTAssertEqual(center.requestAuthorizationCallCount, 0)
+        XCTAssertFalse(sut.settings.birthdayNotificationsEnabled)
+        XCTAssertFalse(sut.effectiveBirthdayNotificationsEnabled)
+        XCTAssertTrue(sut.showNotificationsSettingsAlert)
+    }
+
+    func testDigestToggleStaysOffWhenDenied() async {
+        center.status = .denied
+
+        await sut.setDigestEnabled(true)
+
+        XCTAssertFalse(sut.settings.digestEnabled)
+        XCTAssertFalse(sut.effectiveDigestEnabled)
+        XCTAssertTrue(sut.showNotificationsSettingsAlert)
+    }
+
+    func testDailyToggleOnRequestsWhenNotDetermined() async {
+        center.status = .notDetermined
+        center.grantOnRequest = true
+
+        await sut.setNotificationsEnabled(true)
+
+        XCTAssertEqual(center.requestAuthorizationCallCount, 1)
+        XCTAssertTrue(sut.settings.notificationsEnabled)
+    }
+
+    func testTogglingOffNeverRequestsPermission() async {
+        center.status = .notDetermined
+        await sut.setBirthdayNotificationsEnabled(false)
+        await sut.setDigestEnabled(false)
+        await sut.setNotificationsEnabled(false)
+
+        XCTAssertEqual(center.requestAuthorizationCallCount, 0)
+    }
+
+    func testRefreshAuthorizationReflectsSystemStateAndHidesStoredOnToggles() async throws {
+        var stored = TestFactory.makeSettings(birthdayNotificationsEnabled: true)
+        stored.digestEnabled = true
+        stored.notificationsEnabled = true
+        settingsRepo.settings = stored
+        sut.load()
+        center.status = .denied
+
+        await sut.refreshAuthorization()
+
+        XCTAssertTrue(sut.notificationsDeniedInSystem)
+        XCTAssertFalse(sut.effectiveNotificationsEnabled)
+        XCTAssertFalse(sut.effectiveDigestEnabled)
+        XCTAssertFalse(sut.effectiveBirthdayNotificationsEnabled)
+        // Stored preference is untouched so re-enabling in iOS Settings restores it.
+        XCTAssertTrue(sut.settings.birthdayNotificationsEnabled)
+
+        center.status = .authorized
+        await sut.refreshAuthorization()
+
+        XCTAssertFalse(sut.notificationsDeniedInSystem)
+        XCTAssertTrue(sut.effectiveBirthdayNotificationsEnabled)
     }
 }
