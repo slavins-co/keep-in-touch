@@ -82,11 +82,14 @@ struct ContactImportService {
             let existing = peopleRepo.fetchTracked(includePaused: true)
             var sortOrder = existing.count
             let now = Date()
+            // Backstop: never create a second Person for a contact already imported.
+            var knownIdentifiers = Set(existing.compactMap(\.cnIdentifier))
 
             var personsToSave: [Person] = []
             var touchEventsToSave: [TouchEvent] = []
 
             for summary in summaries {
+                guard knownIdentifiers.insert(summary.identifier).inserted else { continue }
                 let cadenceId = groupAssignments[summary.identifier] ?? defaultCadenceId
                 let lastTouchOption = lastTouchSelections[summary.identifier] ?? .cantRemember
                 let seedDate = lastTouchOption.approximateDate(from: now)

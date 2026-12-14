@@ -35,21 +35,21 @@ struct ContactsRequiredView: View {
                 .padding(.horizontal)
 
             Button {
-                Task { await viewModel.requestContactsPermissionFromRequired() }
+                Task { await viewModel.enableContactsFromRequired() }
             } label: {
-                Text("Enable Contacts Now")
-                    .frame(maxWidth: .infinity)
+                Text(viewModel.contactsAccessNeedsSettings ? "Open Settings" : "Enable Contacts Now")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(DS.Colors.secondaryText)
+            .buttonStyle(OnboardingPrimaryButtonStyle())
             .padding(.horizontal)
 
             Button {
                 viewModel.continueFromContactsRequired()
             } label: {
                 Text("Continue")
+                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
+            .buttonStyle(.plain)
+            .foregroundStyle(DS.Colors.secondaryText)
             .padding(.horizontal)
 
             Spacer()

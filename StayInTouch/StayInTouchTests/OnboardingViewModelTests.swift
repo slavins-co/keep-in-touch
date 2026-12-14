@@ -5,6 +5,7 @@
 //  Created by Codex on 2/24/26.
 //
 
+import Contacts
 import XCTest
 @testable import StayInTouch
 
@@ -426,5 +427,64 @@ final class OnboardingViewModelTests: XCTestCase {
         let seedProgress = sut.progressFraction
 
         XCTAssertGreaterThan(seedProgress, groupProgress)
+    }
+
+    // MARK: - Re-import and denied-permission regressions (#396)
+
+    func testGoBackAfterSuccessfulImportIsNoOp() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+        let vm = OnboardingViewModel(
+            coreDataStack: stack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo
+        )
+        vm.contacts = [ContactSummary(identifier: "abc123", displayName: "Sample Person", initials: "SP")]
+        vm.selectedContactIds = ["abc123"]
+        vm.goToContactsPermission()
+        vm.continueFromContactPicker()
+        vm.continueFromGroupAssignment()
+        XCTAssertEqual(vm.step, .lastTouchSeeding)
+
+        vm.continueFromLastTouchSeeding()
+        for _ in 0..<100 where vm.step != .notificationsPermission {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(vm.step, .notificationsPermission)
+        XCTAssertFalse(vm.canGoBack)
+
+        vm.goBack()
+        XCTAssertEqual(vm.step, .notificationsPermission)
+    }
+
+    func testEnableContactsWhenDeniedOpensSettings() async {
+        var opened = 0
+        let vm = OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { .denied },
+            openSettings: { opened += 1 }
+        )
+
+        await vm.enableContactsFromRequired()
+
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(vm.step, .welcome)
+    }
+
+    func testEnableContactsWhenRestrictedOpensSettings() async {
+        var opened = 0
+        let vm = OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { .restricted },
+            openSettings: { opened += 1 }
+        )
+
+        await vm.enableContactsFromRequired()
+
+        XCTAssertEqual(opened, 1)
     }
 }

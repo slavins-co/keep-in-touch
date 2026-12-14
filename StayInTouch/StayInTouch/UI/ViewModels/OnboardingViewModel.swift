@@ -9,6 +9,7 @@ import Combine
 import Contacts
 import CoreData
 import Foundation
+import UIKit
 import UserNotifications
 
 @MainActor
@@ -65,6 +66,9 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     private let settingsRepository: AppSettingsRepository
     private let contactImportService: ContactImportService
 
+    private let contactsAuthorizationStatus: () -> CNAuthorizationStatus
+    private let openSettings: @MainActor () -> Void
+
     private var settings: AppSettings?
 
     init(
@@ -72,8 +76,12 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         personRepository: PersonRepository? = nil,
         cadenceRepository: CadenceRepository? = nil,
         touchEventRepository: TouchEventRepository? = nil,
-        settingsRepository: AppSettingsRepository? = nil
+        settingsRepository: AppSettingsRepository? = nil,
+        contactsAuthorizationStatus: @escaping () -> CNAuthorizationStatus = { CNContactStore.authorizationStatus(for: .contacts) },
+        openSettings: @escaping @MainActor () -> Void = OnboardingViewModel.openSystemSettings
     ) {
+        self.contactsAuthorizationStatus = contactsAuthorizationStatus
+        self.openSettings = openSettings
         self.coreDataStack = coreDataStack
         let context = coreDataStack.viewContext
         let personRepo = personRepository ?? CoreDataPersonRepository(context: context)
@@ -109,7 +117,20 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         step = .welcome
     }
 
+    static func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
+
+    /// True when the system will not show the Contacts prompt again, so the
+    /// only way to grant access is the Settings app.
+    var contactsAccessNeedsSettings: Bool {
+        let status = contactsAuthorizationStatus()
+        return status == .denied || status == .restricted
+    }
+
     func goBack() {
+        guard !isImporting else { return }
         guard let previousStep = stepHistory.popLast() else { return }
         step = previousStep
     }
@@ -132,6 +153,16 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         } else {
             AnalyticsService.track("onboarding.contacts.denied")
             pushAndNavigate(to: .contactsRequired)
+        }
+    }
+
+    /// Primary action on the Contacts-required screen: after a denial the
+    /// system prompt cannot reappear, so send the user to Settings instead.
+    func enableContactsFromRequired() async {
+        if contactsAccessNeedsSettings {
+            openSettings()
+        } else {
+            await requestContactsPermissionFromRequired()
         }
     }
 
@@ -180,7 +211,9 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         Task {
             defer { isImporting = false }
             await importSelectedContacts()
-            pushAndNavigate(to: .notificationsPermission)
+            // Imported people are persisted; earlier steps must not be re-run.
+            stepHistory = []
+            step = .notificationsPermission
         }
     }
 
