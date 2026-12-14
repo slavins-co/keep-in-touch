@@ -19,11 +19,12 @@ Privacy-first iOS app that tracks "last touch" dates, organizes contacts into SL
 ## Build & Test
 
 ```sh
+# Toolchain: Xcode 27.2 / iOS 27.2 SDK (deployment target stays 17.0)
 # Build (run from repo root; -project is required since the project lives in StayInTouch/)
-xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.3.1' -sdk iphonesimulator build
+xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' -sdk iphonesimulator build
 
 # Test
-xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.3.1' -sdk iphonesimulator test
+xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' -sdk iphonesimulator test
 ```
 
 Background task ID: `com.slavins.keepintouch.refresh`
@@ -91,7 +92,7 @@ Current model version: **v10** (`Shared/StayInTouch.xcdatamodeld`; v1-v10 retain
 
 ## Dependencies
 
-Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotifications, BackgroundTasks (BGTaskScheduler), WidgetKit, AppIntents, TipKit, Charts. One third-party dependency: **TelemetryDeck SwiftSDK** (SPM, `upToNextMajor` from 2.11.0, app target only) for anonymous analytics. No CocoaPods.
+Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotifications, BackgroundTasks (BGTaskScheduler), WidgetKit, AppIntents, TipKit, Charts. One third-party dependency: **TelemetryDeck SwiftSDK** (SPM, `upToNextMajor` from 2.11.0 (resolved 2.14.3), app target only) for anonymous analytics. No CocoaPods.
 
 ## Apple Framework APIs
 
@@ -100,7 +101,7 @@ Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotificatio
 
 ## Testing
 
-- **Unit tests** (665 as of v0.5.0): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
+- **Unit tests** (721 `func test` across StayInTouchTests; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
 - **UI tests**: 3 launch-only smoke/perf tests (`-uiTesting` flag → in-memory store). Flow coverage (onboarding, log touch) does NOT exist yet - planned, see tasks/ARCHITECTURE-REVIEW.md step A5
 - **Manual QA**: See FINAL-PRD.md section 7
 
