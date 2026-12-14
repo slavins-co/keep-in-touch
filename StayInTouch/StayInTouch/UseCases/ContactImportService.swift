@@ -66,18 +66,21 @@ struct ContactImportService {
         return false
     }
 
-    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID] = [:], lastTouchSelections: [String: LastTouchOption] = [:]) async {
-        guard !summaries.isEmpty else { return }
+    /// Returns `false` when nothing could be saved (no cadence to assign, or the
+    /// save threw), so callers can avoid treating a failed import as done.
+    @discardableResult
+    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID] = [:], lastTouchSelections: [String: LastTouchOption] = [:]) async -> Bool {
+        guard !summaries.isEmpty else { return true }
 
         let backgroundContext = coreDataStack.newBackgroundContext()
-        await backgroundContext.perform {
+        return await backgroundContext.perform {
             let peopleRepo = CoreDataPersonRepository(context: backgroundContext)
             let cadenceRepo = CoreDataCadenceRepository(context: backgroundContext)
             let touchRepo = CoreDataTouchEventRepository(context: backgroundContext)
 
             let cadences = cadenceRepo.fetchAll()
             let defaultCadenceId = cadences.first(where: { $0.isDefault })?.id ?? cadences.first?.id
-            guard let defaultCadenceId else { return }
+            guard let defaultCadenceId else { return false }
 
             let existing = peopleRepo.fetchTracked(includePaused: true)
             var sortOrder = existing.count
@@ -148,8 +151,10 @@ struct ContactImportService {
                     try touchRepo.batchSave(touchEventsToSave)
                 }
                 try peopleRepo.batchSave(personsToSave)
+                return true
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "ContactImportService.importSelectedContacts")
+                return false
             }
         }
     }
