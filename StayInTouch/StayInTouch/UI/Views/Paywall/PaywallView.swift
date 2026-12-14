@@ -2,10 +2,12 @@
 //  PaywallView.swift
 //  KeepInTouch
 //
-//  The single Pro upgrade screen (#351). Presented from every gated feature via
-//  `PaywallTrigger` so the unlock experience is identical everywhere. Reads the
-//  shared `PurchaseManager` from the environment; dismisses itself once Pro is
-//  unlocked.
+//  The single Pro upgrade screen (#351, layout and states #410). Presented from
+//  every gated feature via `PaywallTrigger` so the unlock experience is identical
+//  everywhere. Reads the shared `PurchaseManager` from the environment; dismisses
+//  itself once Pro is unlocked. The buy button reflects `productState` (loading,
+//  loaded with the StoreKit price, failed) and `purchaseState` (purchasing,
+//  restoring). Restore Purchases lives only here.
 //
 
 import SwiftUI
@@ -23,167 +25,214 @@ struct PaywallView: View {
 
     @EnvironmentObject private var purchaseManager: PurchaseManager
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let features: [(icon: String, text: String)] = [
-        ("infinity", "Unlimited people"),
-        ("chart.bar.fill", "Stats & insights"),
-        ("square.and.arrow.down", "Import from a backup file"),
-        ("person.2.fill", "Group logging — log a whole hangout at once"),
-        ("slider.horizontal.3", "Unlimited custom frequencies"),
-        ("calendar", "Custom due dates"),
-        ("pause.circle", "Pause people"),
-        ("rectangle.3.group.fill", "The full widget family"),
+    private let leadFeatures: [(icon: String, text: String)] = [
+        ("infinity", "Everyone who matters, no 12-person limit"),
+        (Symbols.groups, "Log a group catch-up at once"),
+        (Symbols.stats, "See how you're keeping up"),
     ]
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: DS.Spacing.xl) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     header
-                    featureList
+                    features
+                    pledge
+                    // At accessibility sizes the footer scrolls with the content
+                    // so the price button never gets squeezed or truncated.
+                    if dynamicTypeSize.isAccessibilitySize {
+                        footer
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, DS.Spacing.xl)
                 .padding(.top, DS.Spacing.lg)
                 .padding(.bottom, DS.Spacing.md)
             }
             .background(DS.Colors.pageBg.ignoresSafeArea())
-            // Pin the price + Unlock + Restore so they're always visible (no
-            // scrolling needed), while the header + feature list scroll above.
             .safeAreaInset(edge: .bottom) {
-                footer
-                    .padding(.horizontal, DS.Spacing.xl)
-                    .padding(.top, DS.Spacing.md)
-                    .padding(.bottom, DS.Spacing.sm)
-                    .background(DS.Colors.pageBg)
-                    .overlay(alignment: .top) {
-                        Rectangle()
-                            .fill(DS.Colors.settingsSeparator)
-                            .frame(height: 0.5)
-                    }
+                if !dynamicTypeSize.isAccessibilitySize {
+                    footer
+                        .padding(.horizontal, DS.Spacing.xl)
+                        .padding(.top, DS.Spacing.md)
+                        .padding(.bottom, DS.Spacing.sm)
+                        .background(DS.Colors.pageBg)
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        AnalyticsService.track("pro.paywall_dismissed", parameters: ["source": source])
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
-                    .accessibilityLabel("Close")
+                ToolbarItem(placement: .cancellationAction) {
+                    closeButton
                 }
             }
         }
         .onAppear {
+            purchaseManager.paywallAppeared()
             AnalyticsService.track("pro.paywall_shown", parameters: ["source": source])
         }
+        .sensoryFeedback(.success, trigger: purchaseManager.isPro) { _, isPro in isPro }
         .onChange(of: purchaseManager.isPro) { _, isPro in
-            // Unlocked (purchased or restored) — close the paywall.
+            // Unlocked (purchased or restored): close the paywall.
             if isPro { dismiss() }
         }
     }
 
-    // MARK: - Sections
+    // MARK: - Content
 
     private var header: some View {
-        VStack(spacing: DS.Spacing.md) {
-            Text("A dozen friends, free.\nGot more people who matter?")
-                .font(DS.Typography.heroTitle)
-                .foregroundStyle(DS.Colors.primaryText)
-                .multilineTextAlignment(.center)
-
-            Text("Unlock unlimited people, plus stats, import, group logging, custom frequencies, and the full widget family. Pay once. It's yours forever.")
-                .font(DS.Typography.notesBody)
-                .foregroundStyle(DS.Colors.secondaryText)
-                .multilineTextAlignment(.center)
-        }
-    }
-
-    private var featureList: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            ForEach(features, id: \.text) { feature in
-                HStack(spacing: DS.Spacing.md) {
-                    Image(systemName: feature.icon)
-                        .font(.body)
-                        .foregroundStyle(DS.Colors.accent)
-                        .frame(width: 28)
-                    Text(feature.text)
-                        .font(DS.Typography.notesBody)
-                        .foregroundStyle(DS.Colors.primaryText)
-                    Spacer(minLength: 0)
-                }
-            }
+            Text("A dozen friends, free.\nGot more people who matter?")
+                .font(.largeTitle.bold())
+                .foregroundStyle(DS.Colors.primaryText)
+                .accessibilityAddTraits(.isHeader)
+
+            Text("Pro unlocks the rest with one payment, and it's yours for good.")
+                .font(.body)
+                .foregroundStyle(DS.Colors.secondaryText)
         }
-        .padding(DS.Spacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DS.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.lg, style: .continuous))
     }
 
-    @ViewBuilder
+    private var features: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            ForEach(leadFeatures, id: \.text) { feature in
+                Label {
+                    Text(feature.text)
+                        .foregroundStyle(DS.Colors.primaryText)
+                } icon: {
+                    Image(systemName: feature.icon)
+                        .foregroundStyle(DS.Colors.accent)
+                }
+                .font(.body)
+            }
+
+            Text("Plus backup import, custom frequencies and due dates, pausing people, and the full widget family.")
+                .font(.subheadline)
+                .foregroundStyle(DS.Colors.secondaryText)
+        }
+    }
+
+    private var pledge: some View {
+        Text("No ads, no account, no cloud. The alternative to charging you is selling you, and I won't.")
+            .font(.subheadline)
+            .foregroundStyle(DS.Colors.secondaryText)
+    }
+
+    // MARK: - Footer
+
     private var footer: some View {
-        VStack(spacing: DS.Spacing.md) {
+        VStack(spacing: DS.Spacing.sm) {
             if let message = purchaseManager.statusMessage {
                 Text(message)
-                    .font(DS.Typography.metadata)
+                    .font(.subheadline)
                     .foregroundStyle(DS.Colors.secondaryText)
                     .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
             }
 
-            if purchaseManager.proProduct != nil {
-                Text("Introductory launch price")
-                    .font(DS.Typography.metadata)
-                    .foregroundStyle(DS.Colors.accent)
-            }
+            priceControl
 
-            unlockButton
-
-            Button {
-                Task { await purchaseManager.restore() }
-            } label: {
-                Text("Restore Purchases")
-                    .font(DS.Typography.notesBody)
-                    .foregroundStyle(DS.Colors.accent)
-            }
-            .disabled(purchaseManager.isProcessing)
-
-            Text("No ads, no account, no cloud. The alternative to charging you is selling you, and I won't.")
-                .font(DS.Typography.metadata)
+            Text("One-time purchase. No subscription.")
+                .font(.footnote)
                 .foregroundStyle(DS.Colors.secondaryText)
                 .multilineTextAlignment(.center)
-                .padding(.top, DS.Spacing.sm)
+
+            restoreButton
         }
+        .motion(value: purchaseManager.productState)
+        .motion(value: purchaseManager.statusMessage)
     }
 
     @ViewBuilder
-    private var unlockButton: some View {
-        if let product = purchaseManager.proProduct {
+    private var priceControl: some View {
+        switch purchaseManager.productState {
+        case .failed:
+            VStack(spacing: DS.Spacing.sm) {
+                Text("Couldn't reach the App Store.")
+                    .font(.subheadline)
+                    .foregroundStyle(DS.Colors.secondaryText)
+                    .multilineTextAlignment(.center)
+
+                Button {
+                    Task { await purchaseManager.retryProductLoad() }
+                } label: {
+                    Text("Try Again")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .disabled(purchaseManager.isProcessing)
+            }
+
+        case .loading:
+            Button {} label: {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(true)
+            .accessibilityLabel("Loading price")
+
+        case .loaded(let product):
             Button {
                 Task { await purchaseManager.purchase() }
             } label: {
-                if purchaseManager.isProcessing {
-                    ProgressView().tint(.white)
-                } else {
-                    Text("Unlock Pro — \(product.displayPrice)")
+                SwiftUI.Group {
+                    if purchaseManager.purchaseState == .purchasing {
+                        ProgressView()
+                    } else {
+                        Text("Unlock Pro for \(product.displayPrice)")
+                            .multilineTextAlignment(.center)
+                    }
                 }
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(purchaseManager.isProcessing)
-        } else {
-            // Product not loaded (offline, or ASC/StoreKit config not ready).
-            Button {
-                Task { await purchaseManager.loadProductAndRefresh() }
-            } label: {
-                if purchaseManager.isProcessing {
-                    ProgressView().tint(.white)
-                } else {
-                    Text("Couldn't load — Retry")
-                }
-            }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-            .disabled(purchaseManager.isProcessing)
+            .accessibilityLabel(
+                purchaseManager.purchaseState == .purchasing
+                    ? "Purchasing"
+                    : "Unlock Pro for \(product.displayPrice)"
+            )
         }
+    }
+
+    private var restoreButton: some View {
+        Button {
+            Task { await purchaseManager.restore() }
+        } label: {
+            if purchaseManager.purchaseState == .restoring {
+                ProgressView()
+            } else {
+                Text("Restore Purchases")
+            }
+        }
+        .buttonStyle(.borderless)
+        .tint(DS.Colors.accent)
+        .frame(minHeight: 44)
+        .disabled(purchaseManager.isProcessing)
+        .accessibilityLabel(
+            purchaseManager.purchaseState == .restoring ? "Restoring purchases" : "Restore Purchases"
+        )
+    }
+
+    @ViewBuilder
+    private var closeButton: some View {
+        if #available(iOS 26.0, *) {
+            Button(role: .close, action: close)
+        } else {
+            Button("Close", systemImage: "xmark", action: close)
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+    }
+
+    private func close() {
+        AnalyticsService.track("pro.paywall_dismissed", parameters: ["source": source])
+        dismiss()
     }
 }
