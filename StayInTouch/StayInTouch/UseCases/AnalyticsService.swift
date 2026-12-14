@@ -55,7 +55,10 @@ enum AnalyticsService {
     /// True only while the SDK is running. When analytics is off, the SDK is
     /// never started, so no signal (not even a session-start) leaves the device.
     nonisolated(unsafe) private static var _sdkRunning = false
-    nonisolated(unsafe) private static var _sdkStartedAt = Date.distantPast
+    /// When the SDK last started, on a monotonic clock (a wall-clock jump must not
+    /// shorten the terminate window). `ContinuousClock` is not a required-reason
+    /// API, unlike `ProcessInfo.systemUptime`.
+    nonisolated(unsafe) private static var _sdkStartedAt: ContinuousClock.Instant?
 
     /// Reads the stored setting first; starts the SDK only when analytics is on.
     static func initialize() {
@@ -98,7 +101,7 @@ enum AnalyticsService {
             _isInitialized = false
             _isEnabled = true
             _sdkRunning = false
-            _sdkStartedAt = .distantPast
+            _sdkStartedAt = nil
         }
     }
 
@@ -111,7 +114,7 @@ enum AnalyticsService {
             _isInitialized = false
             _isEnabled = true
             _sdkRunning = false
-            _sdkStartedAt = .distantPast
+            _sdkStartedAt = nil
         }
     }
 
@@ -122,14 +125,16 @@ enum AnalyticsService {
         guard _isEnabled, !_sdkRunning else { return }
         client.initialize(appID: appID)
         _sdkRunning = true
-        _sdkStartedAt = Date()
+        _sdkStartedAt = ContinuousClock.now
     }
 
     // Caller must hold `lock`. While a deferred stop is pending, `_isEnabled`
     // is already false, so `track` sends nothing.
     private static func stopSDKIfNeeded() {
         guard !_isEnabled, _sdkRunning else { return }
-        let remaining = client.minimumRunTimeBeforeTerminate - Date().timeIntervalSince(_sdkStartedAt)
+        let elapsed = _sdkStartedAt.map { $0.duration(to: ContinuousClock.now) } ?? .seconds(Int.max)
+        let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        let remaining = client.minimumRunTimeBeforeTerminate - elapsedSeconds
         guard remaining <= 0 else {
             DispatchQueue.main.asyncAfter(deadline: .now() + remaining) {
                 lock.withLock { stopSDKIfNeeded() }
