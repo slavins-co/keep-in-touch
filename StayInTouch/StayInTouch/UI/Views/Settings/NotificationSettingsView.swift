@@ -78,6 +78,8 @@ struct NotificationSettingsView: View {
         if viewModel.notificationsDeniedInSystem {
             Section {
                 Button("Open Settings") { openNotificationSettings() }
+                    .accessibilityLabel("Open Settings")
+                    .accessibilityHint("Opens iOS Settings to turn notifications on")
             } footer: {
                 Text("Notifications are off in iOS Settings")
             }

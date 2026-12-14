@@ -863,6 +863,39 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
         XCTAssertTrue(sut.showNotificationsSettingsAlert)
     }
 
+    func testToggleStaysOnWhileAuthorizationNotDetermined() async {
+        var stored = TestFactory.makeSettings(birthdayNotificationsEnabled: true)
+        stored.notificationsEnabled = true
+        settingsRepo.settings = stored
+        sut.load()
+        center.status = .notDetermined
+
+        await sut.refreshAuthorization()
+
+        XCTAssertTrue(sut.effectiveNotificationsEnabled)
+        XCTAssertTrue(sut.effectiveBirthdayNotificationsEnabled)
+        XCTAssertFalse(sut.notificationsDeniedInSystem)
+    }
+
+    func testToggleTapWhileDeniedKeepsStoredPreference() async {
+        var stored = TestFactory.makeSettings(birthdayNotificationsEnabled: true)
+        stored.digestEnabled = true
+        settingsRepo.settings = stored
+        sut.load()
+        center.status = .denied
+        await sut.refreshAuthorization()
+
+        await sut.setDigestEnabled(true)
+        await sut.setBirthdayNotificationsEnabled(true)
+
+        XCTAssertTrue(sut.settings.digestEnabled)
+        XCTAssertTrue(sut.settings.birthdayNotificationsEnabled)
+        XCTAssertTrue(settingsRepo.settings?.digestEnabled ?? false)
+        XCTAssertTrue(settingsRepo.settings?.birthdayNotificationsEnabled ?? false)
+        XCTAssertFalse(sut.effectiveDigestEnabled)
+        XCTAssertTrue(sut.showNotificationsSettingsAlert)
+    }
+
     func testDailyToggleOnRequestsWhenNotDetermined() async {
         center.status = .notDetermined
         center.grantOnRequest = true

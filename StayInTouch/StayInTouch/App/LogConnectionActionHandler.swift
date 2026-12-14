@@ -24,6 +24,9 @@ struct LogConnectionActionHandler {
     let personRepository: PersonRepository
     let touchEventRepository: TouchEventRepository
     let rescheduler: NotificationRescheduling
+    /// Completes once the saved changes are visible to the context the
+    /// scheduler reads from.
+    var mergeBarrier: @MainActor () async -> Void = {}
 
     func handle(personId: UUID) async {
         guard var person = personRepository.fetch(id: personId) else { return }
@@ -53,6 +56,7 @@ struct LogConnectionActionHandler {
             return
         }
 
+        await mergeBarrier()
         await rescheduler.rescheduleAll()
         NotificationCenter.default.post(name: .personDidChange, object: personId)
     }

@@ -53,4 +53,17 @@ final class ForegroundActivationTrackerTests: XCTestCase {
         }
         XCTAssertEqual(count, 3)
     }
+
+    func testFirstActivationAfterBackgroundLaunchRearms() {
+        var tracker = ForegroundActivationTracker()
+        XCTAssertFalse(tracker.shouldRearm(on: .inactive, launchScheduledInForeground: false))
+        XCTAssertTrue(tracker.shouldRearm(on: .active, launchScheduledInForeground: false))
+        // Only the first activation is special.
+        XCTAssertFalse(tracker.shouldRearm(on: .active, launchScheduledInForeground: false))
+    }
+
+    func testForegroundLaunchStillSkipsFirstActivationWhenFlagTrue() {
+        var tracker = ForegroundActivationTracker()
+        XCTAssertFalse(tracker.shouldRearm(on: .active, launchScheduledInForeground: true))
+    }
 }

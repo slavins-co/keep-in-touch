@@ -73,7 +73,10 @@ struct KeepInTouchApp: App {
                 .onChange(of: scenePhase) { _, newPhase in
                     // Scene-based apps never get applicationWillEnterForeground,
                     // so the foreground re-arm runs here (#370).
-                    guard foregroundTracker.shouldRearm(on: newPhase) else { return }
+                    guard foregroundTracker.shouldRearm(
+                        on: newPhase,
+                        launchScheduledInForeground: AppDelegate.launchScheduledInForeground
+                    ) else { return }
                     AnalyticsService.track("app.foregrounded")
                     Task { await NotificationScheduler.shared.scheduleAll() }
                     BirthdayCacheRefresher.refreshInBackground()

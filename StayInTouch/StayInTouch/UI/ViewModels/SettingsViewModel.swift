@@ -128,10 +128,14 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     var notificationsDeniedInSystem: Bool { authorizationStatus == .denied }
 
     // The toggles show "on" only when the stored preference is on AND iOS will
-    // deliver. Before the first status read (nil) the stored value is trusted
-    // to avoid a flicker. The stored preference is never rewritten by a status
+    // deliver. Before the first status read (nil) and while the permission
+    // prompt is still pending (.notDetermined) the stored value is trusted, so
+    // the switch does not snap off behind the prompt. The stored preference is never rewritten by a status
     // read, so re-enabling in iOS Settings restores the user's choices.
-    private var systemAllowsDelivery: Bool { authorizationStatus?.allowsDelivery ?? true }
+    private var systemAllowsDelivery: Bool {
+        guard let status = authorizationStatus else { return true }
+        return status == .notDetermined || status.allowsDelivery
+    }
     var effectiveNotificationsEnabled: Bool { settings.notificationsEnabled && systemAllowsDelivery }
     var effectiveDigestEnabled: Bool { settings.digestEnabled && systemAllowsDelivery }
     var effectiveBirthdayNotificationsEnabled: Bool { settings.birthdayNotificationsEnabled && systemAllowsDelivery }
@@ -172,13 +176,14 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             return
         }
         // Optimistic in-memory value so the switch doesn't snap back while the
-        // system prompt is up; persisted only once the result is known.
+        // system prompt is up; persisted only once the result is known. When
+        // permission is not granted the stored preference is left as it was.
+        let previous = settings
         apply(&settings, true)
         if await ensureAuthorized() {
             save()
         } else {
-            apply(&settings, false)
-            save()
+            settings = previous
             showNotificationsSettingsAlert = true
         }
     }

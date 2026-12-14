@@ -11,10 +11,15 @@ import UserNotifications
 import BackgroundTasks
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    /// True when this process launched into the foreground, so launch scheduling
+    /// already covers the first `.active`. False for background launches (#370).
+    @MainActor static var launchScheduledInForeground = true
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        AppDelegate.launchScheduledInForeground = application.applicationState != .background
         AnalyticsService.initialize()
         AnalyticsService.track("app.launched")
         ContactsChangeObserver.shared.start()
@@ -66,7 +71,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let handler = LogConnectionActionHandler(
             personRepository: CoreDataPersonRepository(context: context),
             touchEventRepository: CoreDataTouchEventRepository(context: context),
-            rescheduler: NotificationScheduler.shared
+            rescheduler: NotificationScheduler.shared,
+            mergeBarrier: {
+                // The scheduler reads on the view context; wait for the
+                // background save to merge into it before rescheduling.
+                await CoreDataStack.shared.viewContext.perform {}
+            }
         )
         await handler.handle(personId: personId)
     }
