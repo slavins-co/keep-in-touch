@@ -88,8 +88,9 @@ struct ContactCard: View {
         let base = Text(person.displayName)
             .foregroundStyle(DS.Colors.primaryText)
         if let nickname = person.displayNickname {
-            return base + Text(" (\(nickname))")
+            let suffix = Text(" (\(nickname))")
                 .foregroundStyle(Color(.secondaryLabel))
+            return Text("\(base)\(suffix)")
         }
         return base
     }
