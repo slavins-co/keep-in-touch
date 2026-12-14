@@ -162,6 +162,9 @@ final class OnboardingViewModelTests: XCTestCase {
 
         // Settings saved immediately (before animation delay)
         XCTAssertTrue(settingsRepo.settings?.onboardingCompleted == true)
+        // #402: tour stamped in the same save so it never flashes after onboarding
+        XCTAssertEqual(settingsRepo.settings?.tutorialCompleted, true)
+        XCTAssertEqual(settingsRepo.settings?.tutorialVersion, WalkthroughCoordinator.currentVersion)
         // isOnboardingCompleted set after delay
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertTrue(sut.isOnboardingCompleted)

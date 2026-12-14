@@ -107,11 +107,22 @@ struct HomeView: View {
         .onChange(of: hasAnyPeople, initial: true) { _, newValue in
             LogCatchUpTip.hasPeople = newValue
         }
+        .onChange(of: tipEligible, initial: true) { _, newValue in
+            LogCatchUpTip.rowsVisible = newValue
+        }
         .popoverTip(logCatchUpTip)
     }
 
+    private var tipEligible: Bool {
+        LogCatchUpTip.isTipEligible(
+            showsAllCaughtUpBanner: viewModel.showsAllCaughtUpBanner,
+            isSelectMode: selectionCoordinator.isSelectMode
+        )
+    }
+
+    /// All tracked people, independent of search/filter narrowing.
     private var hasAnyPeople: Bool {
-        !(viewModel.overduePeople.isEmpty && viewModel.dueSoonPeople.isEmpty && viewModel.allGoodPeople.isEmpty)
+        !viewModel.allPeople.isEmpty
     }
 
     // MARK: - Header
