@@ -1,0 +1,120 @@
+//
+//  PersonDetailNotesDraftTests.swift
+//  KeepInTouchTests
+//
+//  "Notes for next time" used to save only when the field lost focus, so
+//  text typed just before the sheet was swiped away was lost (#407). Edits
+//  now go to a `NextTouchNotesDraft` that saves after a short debounce, and
+//  the card flushes it when it disappears or the app leaves the foreground.
+//
+
+import XCTest
+@testable import StayInTouch
+
+@MainActor
+final class PersonDetailNotesDraftTests: XCTestCase {
+    private var personRepo: MockPersonRepository!
+    private var person: Person!
+    private var viewModel: PersonDetailViewModel!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        let cadence = TestFactory.makeCadence()
+        person = TestFactory.makePerson(cadenceId: cadence.id)
+        personRepo = MockPersonRepository()
+        personRepo.people = [person]
+    }
+
+    /// Wires the draft to the real view model save path, as the card does.
+    private func makeSUT(delay: Duration = .seconds(60)) -> NextTouchNotesDraft {
+        let cadenceRepo = MockCadenceRepository()
+        cadenceRepo.cadences = [TestFactory.makeCadence(id: person.cadenceId)]
+        let viewModel = PersonDetailViewModel(
+            person: person,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: MockGroupRepository(),
+            touchRepository: MockTouchEventRepository()
+        )
+        self.viewModel = viewModel
+        return NextTouchNotesDraft(delay: delay) { PersonConversationContextCard.save($0, to: viewModel) }
+    }
+
+    func test_draft_isSavedWhenFlushedBeforeDebounce() {
+        let sut = makeSUT()
+        let savesBefore = personRepo.savedPersons.count
+
+        sut.update("Ask about the trip")
+        XCTAssertEqual(personRepo.savedPersons.count, savesBefore, "debounced, not saved yet")
+
+        // Sheet dismissed while the field is still focused.
+        sut.flush()
+
+        XCTAssertEqual(personRepo.savedPersons.last?.nextTouchNotes, "Ask about the trip")
+        XCTAssertEqual(viewModel.person.nextTouchNotes, "Ask about the trip")
+    }
+
+    func test_draft_isSavedAfterDebounce() async throws {
+        let sut = makeSUT(delay: .milliseconds(10))
+
+        sut.update("Bring the book back")
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(personRepo.savedPersons.last?.nextTouchNotes, "Bring the book back")
+    }
+
+    func test_rapidEdits_saveOnlyLatestText() {
+        let sut = makeSUT()
+        let savesBefore = personRepo.savedPersons.count
+
+        sut.update("A")
+        sut.update("Ab")
+        sut.update("Abc")
+        sut.flush()
+
+        XCTAssertEqual(personRepo.savedPersons.count, savesBefore + 1)
+        XCTAssertEqual(personRepo.savedPersons.last?.nextTouchNotes, "Abc")
+    }
+
+    func test_flushWithoutDraft_doesNotSave() {
+        let sut = makeSUT()
+        let savesBefore = personRepo.savedPersons.count
+
+        sut.flush()
+
+        XCTAssertEqual(personRepo.savedPersons.count, savesBefore)
+    }
+
+    func test_clearingDraft_savesNil() {
+        let sut = makeSUT()
+        sut.update("Something")
+        sut.flush()
+
+        sut.update("")
+        sut.flush()
+
+        XCTAssertNil(personRepo.savedPersons.last?.nextTouchNotes)
+    }
+
+    func test_unchangedText_doesNotSave() {
+        let sut = makeSUT()
+        let savesBefore = personRepo.savedPersons.count
+
+        // The card loads the stored (empty) notes into the field on appear.
+        sut.update("")
+        sut.flush()
+
+        XCTAssertEqual(personRepo.savedPersons.count, savesBefore)
+    }
+
+    func test_flushAfterDebounceSave_doesNotSaveAgain() async throws {
+        let sut = makeSUT(delay: .milliseconds(10))
+        sut.update("Once")
+        try await Task.sleep(for: .milliseconds(300))
+        let savesAfterDebounce = personRepo.savedPersons.count
+
+        sut.flush()
+
+        XCTAssertEqual(personRepo.savedPersons.count, savesAfterDebounce)
+    }
+}

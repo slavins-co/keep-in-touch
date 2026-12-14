@@ -8,56 +8,78 @@ import SwiftUI
 struct PersonConversationContextCard: View {
     @ObservedObject var viewModel: PersonDetailViewModel
 
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var draft: NextTouchNotesDraft
     @State private var nextTouchNotesText: String = ""
     @FocusState private var isNextTouchNotesFocused: Bool
 
+    private static let maxLength = 500
+
+    init(viewModel: PersonDetailViewModel) {
+        self.viewModel = viewModel
+        _draft = StateObject(wrappedValue: NextTouchNotesDraft { [weak viewModel] text in
+            guard let viewModel else { return }
+            Self.save(text, to: viewModel)
+        })
+    }
+
+    /// Saves only real changes, so loading the stored text into the field
+    /// does not write the person back.
+    static func save(_ text: String, to viewModel: PersonDetailViewModel) {
+        guard text != (viewModel.person.nextTouchNotes ?? "") else { return }
+        viewModel.saveNextTouchNotes(text)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("NOTES FOR NEXT TIME")
-                .font(DS.Typography.notesLabel)
-                .textCase(.uppercase)
-                .tracking(1.5)
-                .foregroundStyle(Color(.secondaryLabel))
+            Text("Notes for next time")
+                .font(DS.Typography.settingsHeaderTitle)
+                .foregroundStyle(DS.Colors.settingsTitle)
+                .accessibilityAddTraits(.isHeader)
 
-            TextField("What to talk about...",
-                      text: $nextTouchNotesText,
-                      prompt: Text("What to talk about...").foregroundStyle(DS.Colors.notesPlaceholder),
-                      axis: .vertical)
-                .font(DS.Typography.notesBody)
-                .foregroundStyle(DS.Colors.notesText)
-                .lineSpacing(4)
-                .lineLimit(3...6)
-                .focused($isNextTouchNotesFocused)
-                .onChange(of: nextTouchNotesText) { _, newValue in
-                    if newValue.count > 500 { nextTouchNotesText = String(newValue.prefix(500)) }
+            TextField(
+                "Notes for next time",
+                text: $nextTouchNotesText,
+                prompt: Text("What to talk about"),
+                axis: .vertical
+            )
+            .font(DS.Typography.notesBody)
+            .lineLimit(3...6)
+            .focused($isNextTouchNotesFocused)
+            .padding(DS.Spacing.md)
+            .frame(minHeight: DS.Spacing.tapTarget)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
+            .onChange(of: nextTouchNotesText) { _, newValue in
+                guard newValue.count <= Self.maxLength else {
+                    nextTouchNotesText = String(newValue.prefix(Self.maxLength))
+                    return
                 }
-                .toolbar {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button("Done") {
-                            isNextTouchNotesFocused = false
-                        }
-                    }
+                draft.update(newValue)
+            }
+            .onChange(of: isNextTouchNotesFocused) { _, focused in
+                if !focused { draft.flush() }
+            }
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done", action: endEditing)
                 }
-                .onChange(of: isNextTouchNotesFocused) { _, focused in
-                    if !focused {
-                        viewModel.saveNextTouchNotes(nextTouchNotesText)
-                    }
-                }
+            }
         }
-        .padding(DS.Spacing.lg)
-        .background(DS.Colors.notesBackground)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.lg))
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.lg)
-                .stroke(
-                    isNextTouchNotesFocused ? DS.Colors.notesFocusRing : DS.Colors.notesBorder,
-                    lineWidth: isNextTouchNotesFocused ? 2 : 1
-                )
-        )
         .padding(.vertical, DS.Spacing.md)
         .onAppear {
             nextTouchNotesText = viewModel.person.nextTouchNotes ?? ""
         }
+        // A swipe-down while the field is focused tears the view down without
+        // a focus change, so save on the way out too (#407).
+        .onDisappear(perform: draft.flush)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { draft.flush() }
+        }
+    }
+
+    private func endEditing() {
+        isNextTouchNotesFocused = false
     }
 }
