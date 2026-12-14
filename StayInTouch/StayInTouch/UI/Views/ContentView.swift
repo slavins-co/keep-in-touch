@@ -36,6 +36,7 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .settingsDidChange)) { _ in
             loadSettings()
         }
+        .onChange(of: viewModel.isOnboardingCompleted) { _, _ in loadSettings() }
         .preferredColorScheme(preferredScheme)
         .errorToast()
     }
@@ -55,7 +56,8 @@ struct ContentView: View {
     /// theme, tutorialCompleted flag, and the TipKit gate. Two fetches per
     /// `.settingsDidChange` notification was wasteful.
     private func loadSettings() {
-        let settings = dependencies.settingsRepository.fetch()
+        // #402: never auto-start the tour after onboarding.
+        let settings = WalkthroughAutoStart.suppress(repository: dependencies.settingsRepository)
         tutorialCompleted = settings?.tutorialCompleted ?? false
         TutorialTipGate.update(walkthroughCompleted: tutorialCompleted)
 
