@@ -99,6 +99,35 @@ final class WidgetDataProviderTests: XCTestCase {
         XCTAssertFalse(WidgetDataProvider.snapshot(context: context).hasLoggedTouch)
     }
 
+    func testSnapshot_hasLoggedTouch_scopedToGroupFilter() {
+        let cadenceA = UUID()
+        let cadenceB = UUID()
+        _ = seedGroup(id: cadenceA, frequencyDays: 30, warningDays: 3)
+        _ = seedGroup(id: cadenceB, frequencyDays: 30, warningDays: 3)
+        _ = seedPerson(name: "Alice", cadenceId: cadenceA, lastTouchAt: nil, groupAddedAt: Date())
+        _ = seedPerson(name: "Bob", cadenceId: cadenceB, lastTouchAt: daysAgo(1))
+
+        XCTAssertFalse(WidgetDataProvider.snapshot(context: context, groupFilter: cadenceA).hasLoggedTouch)
+        XCTAssertTrue(WidgetDataProvider.snapshot(context: context, groupFilter: cadenceB).hasLoggedTouch)
+        XCTAssertTrue(WidgetDataProvider.snapshot(context: context).hasLoggedTouch)
+    }
+
+    func testSnapshot_hasLoggedTouch_ignoresPausedPeople() {
+        let cadenceId = UUID()
+        _ = seedGroup(id: cadenceId, frequencyDays: 30, warningDays: 3)
+        _ = seedPerson(name: "Paused", cadenceId: cadenceId, lastTouchAt: daysAgo(1), isPaused: true)
+
+        XCTAssertFalse(WidgetDataProvider.snapshot(context: context).hasLoggedTouch)
+    }
+
+    func testSnapshot_hasLoggedTouch_defaultsFalse() {
+        let snap = WidgetDataProvider.Snapshot(
+            overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: true,
+            trackedCount: 0, themeOverride: nil, upcomingBirthdays: [], birthdaysFillWidget: true
+        )
+        XCTAssertFalse(snap.hasLoggedTouch)
+    }
+
     // MARK: - emptyStateMessage
 
     func testEmptyStateMessage_noTrackedPeople() {
