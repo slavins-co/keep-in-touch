@@ -42,8 +42,8 @@ struct PersonHeroSection: View {
 
             Text(viewModel.person.displayName)
                 .font(DS.Typography.sheetHeroName)
-                .lineLimit(2)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
             if let nickname = viewModel.person.displayNickname {
                 Text("\u{2018}\(nickname)\u{2019}")
@@ -53,25 +53,24 @@ struct PersonHeroSection: View {
                     .accessibilityLabel("Nickname \(nickname)")
             }
 
-            Text(statusLabel())
-                .font(DS.Typography.detailStatusLine)
-                .foregroundStyle(statusLineColor)
-                .multilineTextAlignment(.center)
+            PersonHeroStatusView(lines: statusLines)
+
+            if let cadenceName = viewModel.cadence?.name {
+                Text(cadenceName)
+                    .font(DS.Typography.contactCardMeta)
+                    .foregroundStyle(DS.Colors.secondaryText)
+                    .accessibilityLabel("Frequency \(cadenceName)")
+            }
 
             if let birthday = viewModel.displayBirthday {
-                Button {
-                    onBirthdayEdit()
-                } label: {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Image(systemName: "gift.fill")
-                            .font(.caption)
-                        Text(birthday.formatted)
-                            .font(DS.Typography.contactCardMeta)
-                    }
-                    .foregroundStyle(Color(.secondaryLabel))
+                Button(action: onBirthdayEdit) {
+                    Label("Birthday \(birthday.formatted)", systemImage: Symbols.gift)
+                        .font(DS.Typography.contactCardMeta)
+                        .foregroundStyle(DS.Colors.secondaryText)
+                        .frame(minHeight: DS.Spacing.tapTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Birthday \(birthday.formatted)")
                 .accessibilityHint("Opens birthday editor")
             }
 
@@ -98,14 +97,15 @@ struct PersonHeroSection: View {
             // Info row
             HStack(spacing: DS.Spacing.sm) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.white)
+                    .foregroundStyle(DS.Colors.onStatusFill)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text("Contact unavailable")
                         .font(DS.Typography.metadata.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(DS.Colors.onStatusFill)
                     Text("This contact may have been deleted or merged.")
                         .font(DS.Typography.caption)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(DS.Colors.onStatusFill)
                 }
             }
 
@@ -116,10 +116,10 @@ struct PersonHeroSection: View {
                 } label: {
                     Text("Link to Contact")
                         .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(DS.Colors.onStatusFill)
                         .padding(.horizontal, DS.Spacing.md)
                         .frame(minHeight: DS.Spacing.tapTarget)
-                        .background(.white.opacity(0.3))
+                        .background(.white.opacity(0.4))
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -131,7 +131,7 @@ struct PersonHeroSection: View {
                 } label: {
                     Text("Remove")
                         .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(DS.Colors.onStatusFill)
                         .frame(minHeight: DS.Spacing.tapTarget)
                         .contentShape(Rectangle())
                 }
@@ -166,64 +166,89 @@ struct PersonHeroSection: View {
         viewModel.groups.filter { viewModel.person.groupIds.contains($0.id) }
     }
 
-    private var currentStatus: ContactStatus {
-        guard let cadence = viewModel.cadence else { return .onTrack }
-        return FrequencyCalculator().status(for: viewModel.person, in: [cadence])
+    private var statusLines: StatusLines {
+        Self.statusLines(for: viewModel.person, cadence: viewModel.cadence, referenceDate: Date())
     }
 
-    private var daysOverdue: Int {
-        guard let cadence = viewModel.cadence else { return 0 }
-        return FrequencyCalculator().daysOverdue(for: viewModel.person, in: [cadence])
-    }
+    // MARK: - Status lines (#407)
 
-    private var daysUntilDue: Int {
-        guard let cadence = viewModel.cadence else { return 0 }
-        return max(0, FrequencyCalculator().daysUntilDue(for: viewModel.person, in: [cadence]) ?? 0)
-    }
+    /// The hero's two status lines: when you last talked and when you are
+    /// next due. Only an overdue line carries color.
+    struct StatusLines: Equatable {
+        /// "Last talked 3 weeks ago", or "Not logged yet".
+        let lastTalked: String
+        /// "Next due Jan 13", "Due today", "Overdue by 4 days", "Paused",
+        /// "Snoozed until Jan 13", or nil when no due date can be derived.
+        let nextDue: String?
+        let isOverdue: Bool
 
-    private func statusLabel() -> String {
-        let cadenceName = viewModel.cadence?.name ?? "Frequency"
-
-        if viewModel.person.isPaused {
-            return "\(cadenceName) \u{00B7} Paused"
-        }
-
-        if viewModel.person.isSnoozed(), let snoozedUntil = viewModel.person.snoozedUntil {
-            let formatted = Self.dueDateFormatter.string(from: snoozedUntil)
-            return "\(cadenceName) \u{00B7} Snoozed until \(formatted)"
-        }
-
-        switch currentStatus {
-        case .onTrack:
-            return "\(cadenceName) \u{00B7} All good"
-        case .dueSoon:
-            let days = daysUntilDue
-            return days > 0 ? "\(cadenceName) \u{00B7} Due in \(days)d" : "\(cadenceName) \u{00B7} Check in soon"
-        case .overdue:
-            let days = daysOverdue
-            if days >= 14 {
-                let weeks = days / 7
-                return "\(cadenceName) \u{00B7} Overdue by \(weeks) week\(weeks == 1 ? "" : "s")"
-            }
-            return "\(cadenceName) \u{00B7} Overdue by \(days) day\(days == 1 ? "" : "s")"
-        case .unknown:
-            return "\(cadenceName) \u{00B7} No connections yet"
+        var accessibilityText: String {
+            [lastTalked, nextDue].compactMap { $0 }.joined(separator: ". ")
         }
     }
 
-    private var statusLineColor: Color {
-        if viewModel.person.isPaused {
-            return DS.Colors.textMuted
+    /// Pure so it can be unit tested. A person with no logged touch reads
+    /// "Not logged yet" and never "All good" (#395).
+    nonisolated static func statusLines(for person: Person, cadence: Cadence?, referenceDate: Date) -> StatusLines {
+        let calculator = FrequencyCalculator(referenceDate: referenceDate)
+        let lastTalked = person.lastTouchAt.map {
+            "Last talked \(relativeDayText(from: $0, to: referenceDate, calculator: calculator))"
+        } ?? "Not logged yet"
+
+        if person.isPaused {
+            return StatusLines(lastTalked: lastTalked, nextDue: "Paused", isOverdue: false)
         }
-        if viewModel.person.isSnoozed() {
-            return DS.Colors.textMuted
+        if person.isSnoozed(at: referenceDate), let snoozedUntil = person.snoozedUntil {
+            let until = shortDate(snoozedUntil, referenceDate: referenceDate)
+            return StatusLines(lastTalked: lastTalked, nextDue: "Snoozed until \(until)", isOverdue: false)
         }
-        return DS.Colors.statusColor(for: currentStatus)
+
+        // Keyed by the person's own cadence id: the view model fetched
+        // `cadence` for exactly that id.
+        guard let cadence else {
+            return StatusLines(lastTalked: lastTalked, nextDue: nil, isOverdue: false)
+        }
+        let byId = [person.cadenceId: cadence]
+        guard let due = calculator.effectiveDueDate(for: person, cadencesById: byId) else {
+            return StatusLines(lastTalked: lastTalked, nextDue: nil, isOverdue: false)
+        }
+
+        if calculator.status(for: person, cadencesById: byId) == .overdue {
+            let days = calculator.daysOverdue(for: person, cadencesById: byId)
+            let text = days == 0 ? "Due today" : "Overdue by \(days) day\(days == 1 ? "" : "s")"
+            return StatusLines(lastTalked: lastTalked, nextDue: text, isOverdue: true)
+        }
+        return StatusLines(
+            lastTalked: lastTalked,
+            nextDue: "Next due \(shortDate(due, referenceDate: referenceDate))",
+            isOverdue: false
+        )
     }
 
-    private static let dueDateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "MMM d"
-        return f
-    }()
+    /// "today", "yesterday", "5 days ago", "3 weeks ago", "4 months ago",
+    /// "2 years ago". Calendar-day based so it rolls over at midnight.
+    nonisolated private static func relativeDayText(from date: Date, to referenceDate: Date, calculator: FrequencyCalculator) -> String {
+        let days = max(0, calculator.calendarDaysBetween(from: date, to: referenceDate))
+        switch days {
+        case 0: return "today"
+        case 1: return "yesterday"
+        case 2..<14: return "\(days) days ago"
+        case 14..<60: return "\(days / 7) weeks ago"
+        default:
+            let months = Calendar.current.dateComponents([.month], from: date, to: referenceDate).month ?? 0
+            if months < 12 { return "\(max(2, months)) months ago" }
+            let years = months / 12
+            return years == 1 ? "a year ago" : "\(years) years ago"
+        }
+    }
+
+    /// "Jan 13", with the year added when it is not the reference year.
+    nonisolated private static func shortDate(_ date: Date, referenceDate: Date) -> String {
+        let cal = Calendar.current
+        let style = Date.FormatStyle().month(.abbreviated).day()
+        if cal.component(.year, from: date) == cal.component(.year, from: referenceDate) {
+            return date.formatted(style)
+        }
+        return date.formatted(style.year())
+    }
 }
