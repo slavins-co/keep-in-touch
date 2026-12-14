@@ -107,7 +107,6 @@ struct ContactsListView: View {
                     ForEach(listViewModel.sections) { section in
                         Section {
                             ForEach(Array(section.people.enumerated()), id: \.element.id) { index, person in
-                                let frequencyName = cadencesById[person.cadenceId]?.name ?? "Frequency"
                                 let personGroups = person.groupIds.compactMap { groupsById[$0] }
                                 let inSelectMode = selectionCoordinator.isSelectMode
                                 Button {
@@ -119,11 +118,7 @@ struct ContactsListView: View {
                                 } label: {
                                     ContactCard(
                                         person: person,
-                                        frequencyName: frequencyName,
-                                        status: calculator.status(for: person, cadencesById: cadencesById),
-                                        daysOverdue: calculator.daysOverdue(for: person, cadencesById: cadencesById),
-                                        timeAgo: calculator.timeAgoText(for: person),
-                                        lastMethod: person.lastTouchMethod,
+                                        rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
                                         groups: personGroups,
                                         isSelected: inSelectMode ? selectionCoordinator.contains(person.id) : nil
                                     )

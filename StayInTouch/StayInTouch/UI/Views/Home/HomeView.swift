@@ -143,7 +143,6 @@ struct HomeView: View {
             if viewModel.showsAllCaughtUpBanner && !isSelecting {
                 Section {
                     AllCaughtUpView()
-                        .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
             } else {
@@ -210,11 +209,7 @@ struct HomeView: View {
     ) -> some View {
         let card = ContactCard(
             person: person,
-            frequencyName: cadencesById[person.cadenceId]?.name ?? "Frequency",
-            status: calculator.status(for: person, cadencesById: cadencesById),
-            daysOverdue: calculator.daysOverdue(for: person, cadencesById: cadencesById),
-            timeAgo: calculator.timeAgoText(for: person),
-            lastMethod: person.lastTouchMethod,
+            rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
             groups: person.groupIds.compactMap { groupsById[$0] }
         )
 
