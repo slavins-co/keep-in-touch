@@ -25,22 +25,9 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            // Pro upgrade sits up top while it's a call to action; once unlocked
-            // it drops to the bottom (just the "Active" row) so it's
-            // out of the way.
-            if !purchaseManager.isPro {
-                proSection
+            ForEach(SettingsSection.allCases, id: \.self) { section in
+                sectionView(section)
             }
-            peopleSection
-            notificationsSection
-            insightsSection
-            dataSection
-            appearanceSection
-            aboutSection
-            if purchaseManager.isPro {
-                proSection
-            }
-            dangerZoneSection
         }
         .overlay(alignment: .top) {
             if showImportSuccessBanner {
@@ -48,7 +35,7 @@ struct SettingsView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .animation(.easeInOut(duration: 0.3), value: showImportSuccessBanner)
+        .motion(value: showImportSuccessBanner)
         .listStyle(.insetGrouped)
         .tint(DS.Colors.accent)
         .navigationTitle("Settings")
@@ -139,148 +126,90 @@ struct SettingsView: View {
         }
     }
 
-    private var proSection: some View {
-        Section {
-            if purchaseManager.isPro {
-                HStack {
-                    Label("Keep In Touch Pro", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(DS.Colors.accent)
-                    Spacer()
-                    Text("Active")
-                        .font(DS.Typography.metadata)
-                        .foregroundStyle(DS.Colors.secondaryText)
-                }
-            } else {
-                Button {
-                    paywallTrigger = PaywallTrigger(source: "settings_upgrade")
-                } label: {
-                    Label("Unlock Keep In Touch Pro", systemImage: "star.circle.fill")
-                }
-            }
-        } header: {
-            if !purchaseManager.isPro {
-                Text("Upgrade")
-            }
+    @ViewBuilder
+    private func sectionView(_ section: SettingsSection) -> some View {
+        switch section {
+        case .people: peopleSection
+        case .general: generalSection
+        case .help: helpSection
+        case .pro: proSection
+        case .about: aboutSection
         }
     }
 
-    private var appearanceSection: some View {
-        Section("Appearance") {
-            Picker("Theme", selection: Binding(
-                get: { viewModel.settings.theme },
-                set: { newTheme in viewModel.setTheme(newTheme) }
-            )) {
-                ForEach(Theme.allCases, id: \.self) { theme in
-                    Text(theme.displayName).tag(theme)
-                }
+    // MARK: - Rows
+
+    /// Every row label: monochrome symbol and text in the primary text color,
+    /// so Buttons and Links don't pick up the green tint.
+    private func rowLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .foregroundStyle(DS.Colors.primaryText)
+    }
+
+    /// A row with a trailing secondary value (a count, "Pro", a price).
+    private func valueRow(_ title: String, systemImage: String, value: String?) -> some View {
+        LabeledContent {
+            if let value {
+                Text(value)
+                    .foregroundStyle(DS.Colors.secondaryText)
             }
-            .pickerStyle(.segmented)
+        } label: {
+            rowLabel(title, systemImage: systemImage)
         }
     }
+
+    /// A Pro feature for free users: looks like a normal row with a trailing
+    /// "Pro" and opens the paywall.
+    private func lockedRow(_ title: String, systemImage: String, source: String) -> some View {
+        Button {
+            openPaywall(source: source, track: true)
+        } label: {
+            valueRow(title, systemImage: systemImage, value: SettingsProRow.lockedBadge)
+        }
+        .accessibilityHint("Opens Keep In Touch Pro")
+    }
+
+    private func openPaywall(source: String, track: Bool) {
+        if track {
+            AnalyticsService.track("pro.gate_tapped", parameters: ["source": source])
+        }
+        paywallTrigger = PaywallTrigger(source: source)
+    }
+
+    // MARK: - People
 
     private var peopleSection: some View {
         Section("People") {
             NavigationLink {
                 ManageCadencesView()
             } label: {
-                HStack {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .foregroundStyle(DS.Colors.accent)
-                    Text("Manage Frequencies")
-                    Spacer()
-                    Text("\(viewModel.cadencesCount)")
-                        .foregroundStyle(DS.Colors.secondaryText)
-                }
+                valueRow("Frequencies", systemImage: SettingsSymbol.frequencies, value: "\(viewModel.cadencesCount)")
             }
 
             NavigationLink {
                 ManageGroupsView()
             } label: {
-                HStack {
-                    Image(systemName: "person.3.fill")
-                        .foregroundStyle(DS.Colors.accent)
-                    Text("Manage Groups")
-                    Spacer()
-                    Text("\(viewModel.groupsCount)")
-                        .foregroundStyle(DS.Colors.secondaryText)
-                }
+                valueRow("Groups", systemImage: SettingsSymbol.groups, value: "\(viewModel.groupsCount)")
             }
 
             if purchaseManager.isPro {
                 NavigationLink {
                     PausedContactsView()
                 } label: {
-                    HStack {
-                        Image(systemName: "pause.circle.fill")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                        Text("Paused Contacts")
-                        Spacer()
-                        Text("\(viewModel.pausedCount)")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
+                    valueRow("Paused", systemImage: SettingsSymbol.paused, value: "\(viewModel.pausedCount)")
                 }
-            } else {
-                Button {
-                    AnalyticsService.track("pro.gate_tapped", parameters: ["source": "paused_contacts"])
-                    paywallTrigger = PaywallTrigger(source: "paused_contacts")
-                } label: {
-                    HStack {
-                        Image(systemName: "pause.circle.fill")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                        Text("Paused Contacts")
-                        Spacer()
-                        Image(systemName: "lock.fill")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
-                }
-                .accessibilityHint("Unlocks with Pro")
-            }
-
-            if purchaseManager.isPro {
                 NavigationLink {
                     SnoozedContactsView()
                 } label: {
-                    HStack {
-                        Image(systemName: "moon.zzz.fill")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                        Text("Snoozed Contacts")
-                        Spacer()
-                        Text("\(viewModel.snoozedCount)")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
+                    valueRow("Snoozed", systemImage: SettingsSymbol.snoozed, value: "\(viewModel.snoozedCount)")
                 }
             } else {
-                Button {
-                    AnalyticsService.track("pro.gate_tapped", parameters: ["source": "snoozed_contacts"])
-                    paywallTrigger = PaywallTrigger(source: "snoozed_contacts")
-                } label: {
-                    HStack {
-                        Image(systemName: "moon.zzz.fill")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                        Text("Snoozed Contacts")
-                        Spacer()
-                        Image(systemName: "lock.fill")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
-                }
-                .accessibilityHint("Unlocks with Pro")
+                lockedRow("Paused", systemImage: SettingsSymbol.paused, source: "paused_contacts")
+                lockedRow("Snoozed", systemImage: SettingsSymbol.snoozed, source: "snoozed_contacts")
             }
 
-            Button {
-                Task {
-                    let count = await viewModel.findNewContacts()
-                    if count > 0 {
-                        contactImportStep = .pickingContacts
-                    } else if viewModel.contactAccessDenied {
-                        showContactsSettingsAlert = true
-                    } else if viewModel.contactAccessLimited {
-                        showLimitedAccessAlert = true
-                    } else {
-                        showNoNewContactsAlert = true
-                    }
-                }
-            } label: {
-                Label("Add from Contacts", systemImage: "person.badge.plus")
+            Button(action: addFromContacts) {
+                rowLabel("Add from Contacts", systemImage: SettingsSymbol.addFromContacts)
             }
 
             if let lastSync = viewModel.settings.lastContactsSyncAt {
@@ -297,49 +226,149 @@ struct SettingsView: View {
                         .foregroundStyle(DS.Colors.secondaryText)
                 }
             }
-        }
-    }
 
-    private var notificationsSection: some View {
-        Section("Notifications") {
-            NavigationLink(destination: NotificationSettingsView(viewModel: viewModel)) {
-                Label("Notifications", systemImage: "bell.fill")
+            Button {
+                showResetFrequenciesConfirmation = true
+            } label: {
+                rowLabel("Reset last contact dates...", systemImage: SettingsSymbol.resetLastContact)
+            }
+            .confirmationDialog(
+                "Reset last contact dates?",
+                isPresented: $showResetFrequenciesConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Reset", role: .destructive) {
+                    Task { await viewModel.resetAllFrequencies() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Everyone starts fresh from today, and your history, groups and frequencies are kept.")
             }
         }
     }
 
-    private var insightsSection: some View {
-        Section("Insights") {
+    private func addFromContacts() {
+        Task {
+            let count = await viewModel.findNewContacts()
+            if count > 0 {
+                contactImportStep = .pickingContacts
+            } else if viewModel.contactAccessDenied {
+                showContactsSettingsAlert = true
+            } else if viewModel.contactAccessLimited {
+                showLimitedAccessAlert = true
+            } else {
+                showNoNewContactsAlert = true
+            }
+        }
+    }
+
+    // MARK: - General
+
+    /// Notifications, Appearance, Stats and Data & Privacy share one
+    /// headerless group instead of one-row sections that repeat their header.
+    private var generalSection: some View {
+        Section {
+            NavigationLink(destination: NotificationSettingsView(viewModel: viewModel)) {
+                rowLabel("Notifications", systemImage: SettingsSymbol.notifications)
+            }
+
+            Picker(selection: Binding(
+                get: { viewModel.settings.theme },
+                set: { newTheme in viewModel.setTheme(newTheme) }
+            )) {
+                ForEach(Theme.allCases, id: \.self) { theme in
+                    Text(theme.displayName).tag(theme)
+                }
+            } label: {
+                rowLabel("Appearance", systemImage: SettingsSymbol.appearance)
+            }
+            .pickerStyle(.menu)
+
             if purchaseManager.isPro {
                 NavigationLink {
                     StatsView(viewModel: StatsViewModel())
                 } label: {
-                    Label("Stats & insights", systemImage: "chart.bar")
+                    rowLabel("Stats & insights", systemImage: SettingsSymbol.stats)
                 }
             } else {
-                Button {
-                    AnalyticsService.track("pro.gate_tapped", parameters: ["source": "stats"])
-                    paywallTrigger = PaywallTrigger(source: "stats")
-                } label: {
-                    HStack {
-                        Label("Stats & insights", systemImage: "chart.bar")
-                        Spacer()
-                        Image(systemName: "lock.fill")
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
-                }
-                .accessibilityHint("Unlocks with Pro")
+                lockedRow("Stats & insights", systemImage: SettingsSymbol.stats, source: "stats")
+            }
+
+            NavigationLink(destination: DataSettingsView(viewModel: viewModel)) {
+                rowLabel("Data & Privacy", systemImage: SettingsSymbol.dataAndPrivacy)
             }
         }
     }
 
-    private var dataSection: some View {
-        Section("Data") {
-            NavigationLink(destination: DataSettingsView(viewModel: viewModel)) {
-                Label("Data & Privacy", systemImage: "lock.shield")
+    // MARK: - Help
+
+    private var helpSection: some View {
+        Section("Help") {
+            ForEach(SettingsHelpRow.current, id: \.self) { row in
+                helpRow(row)
             }
         }
     }
+
+    @ViewBuilder
+    private func helpRow(_ row: SettingsHelpRow) -> some View {
+        switch row {
+        case .showMeAround:
+            Button(action: viewModel.replayTutorial) {
+                rowLabel(row.title, systemImage: row.systemImage)
+            }
+            .accessibilityHint("Re-runs the welcome walkthrough on Home")
+        case .resetTips:
+            Button {
+                showResetTipsConfirm = true
+            } label: {
+                rowLabel(row.title, systemImage: row.systemImage)
+            }
+            .accessibilityHint("Makes all hint popovers eligible again")
+        case .sampleData:
+            Toggle(isOn: Binding(
+                get: { viewModel.settings.demoModeEnabled },
+                set: { newValue in viewModel.setDemoModeEnabled(newValue) }
+            )) {
+                rowLabel(row.title, systemImage: row.systemImage)
+            }
+        case .sendTestNotification:
+            #if DEBUG
+            Button {
+                Task { await viewModel.sendTestNotification() }
+            } label: {
+                rowLabel(row.title, systemImage: row.systemImage)
+            }
+            #else
+            EmptyView()
+            #endif
+        }
+    }
+
+    // MARK: - Pro
+
+    /// One quiet row near the bottom. Free users tap through to the paywall,
+    /// which also carries Restore.
+    private var proSection: some View {
+        Section {
+            let trailing = SettingsProRow.trailingText(
+                isPro: purchaseManager.isPro,
+                displayPrice: purchaseManager.proProduct?.displayPrice
+            )
+            if purchaseManager.isPro {
+                valueRow(SettingsProRow.title, systemImage: SettingsSymbol.pro, value: trailing)
+            } else {
+                Button {
+                    openPaywall(source: "settings_upgrade", track: false)
+                } label: {
+                    valueRow(SettingsProRow.title, systemImage: SettingsSymbol.pro, value: trailing)
+                }
+                .accessibilityHint("Shows what Pro unlocks")
+            }
+        }
+    }
+
+    // MARK: - About
 
     private var appVersion: String {
         "v\(GeneratedVersion.marketing) (\(GeneratedVersion.build))"
@@ -357,36 +386,16 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            Button {
-                viewModel.replayTutorial()
-            } label: {
-                Label("Replay Tutorial", systemImage: "sparkles")
-            }
-            .accessibilityHint("Re-runs the welcome walkthrough on Home")
-
-            Button {
-                showResetTipsConfirm = true
-            } label: {
-                Label("Reset Feature Tips", systemImage: "lightbulb")
-            }
-            .accessibilityHint("Makes all hint popovers eligible again")
-
-            NavigationLink(destination: AdvancedSettingsView(viewModel: viewModel)) {
-                Label("Advanced Settings", systemImage: "gearshape.2")
-            }
-
             Link(destination: supportURL) {
-                Label("Contact Support", systemImage: "envelope")
+                rowLabel("Contact Support", systemImage: SettingsSymbol.contactSupport)
             }
 
             Link(destination: Self.privacyPolicyURL) {
-                Label("Privacy Policy", systemImage: "lock")
+                rowLabel("Privacy Policy", systemImage: SettingsSymbol.privacyPolicy)
             }
         } header: {
             Text("About")
         } footer: {
-            // Privacy story now lives in Data & Privacy; About keeps just the
-            // version + tagline.
             VStack(spacing: DS.Spacing.sm) {
                 Text("Keep In Touch \(appVersion)")
                     .font(DS.Typography.caption)
@@ -399,55 +408,32 @@ struct SettingsView: View {
         }
     }
 
-    private var dangerZoneSection: some View {
-        Section {
-            Button(role: .destructive) {
-                showResetFrequenciesConfirmation = true
-            } label: {
-                Label("Fresh Start", systemImage: "arrow.counterclockwise")
-            }
-            .confirmationDialog(
-                "Start Fresh?",
-                isPresented: $showResetFrequenciesConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button("Reset the Clock", role: .destructive) {
-                    Task { await viewModel.resetAllFrequencies() }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Been away for a while? No worries \u{2014} this resets the clock on all your contacts so everything starts clean from today. Your touch history, groups, and frequencies are all preserved.")
-            }
-        } header: {
-            Text("Danger Zone")
-                .foregroundStyle(DS.Colors.destructive)
-        }
-    }
-
     // MARK: - Import Success Banner
 
     private var importSuccessBanner: some View {
         HStack(spacing: DS.Spacing.sm) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.white)
+                .foregroundStyle(DS.Colors.onStatusFill)
+                .accessibilityHidden(true)
             Text("Imported \(importSuccessCount) contact\(importSuccessCount == 1 ? "" : "s")")
                 .font(DS.Typography.metadata)
-                .foregroundStyle(.white)
+                .foregroundStyle(DS.Colors.onStatusFill)
             Spacer()
-            Button {
-                importBannerTask?.cancel()
-                showImportSuccessBanner = false
-                importSuccessCount = 0
-            } label: {
-                Image(systemName: "xmark")
-                    .foregroundStyle(.white.opacity(0.7))
-            }
+            Button("Dismiss", systemImage: "xmark", action: dismissImportBanner)
+                .labelStyle(.iconOnly)
+                .foregroundStyle(DS.Colors.onStatusFill.opacity(0.7))
         }
         .padding(DS.Spacing.md)
         .background(DS.Colors.statusAllGood)
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
         .padding(.horizontal, DS.Spacing.lg)
         .padding(.top, DS.Spacing.sm)
+    }
+
+    private func dismissImportBanner() {
+        importBannerTask?.cancel()
+        showImportSuccessBanner = false
+        importSuccessCount = 0
     }
 }
 
