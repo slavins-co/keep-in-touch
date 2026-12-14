@@ -140,13 +140,11 @@ final class EntitlementFoundationTests: XCTestCase {
     }
 
     func testBuildEnvironment_grantsProForTesting_isFalseWithoutBetaFlag() {
-        // #394: only the Beta configuration (BETA_PRO) may grant Pro. The test build
-        // is Debug, so even a sandbox environment must not grant it.
-        #if BETA_PRO
-        XCTFail("Tests must not run against a BETA_PRO build")
-        #else
+        // #394: only the app target's Beta configuration (BETA_PRO) may grant Pro.
+        // Tests always build the Debug host (both schemes' TestAction), which never
+        // sets BETA_PRO. The flag is per-target, so a `#if BETA_PRO` here would test
+        // this target's flags, not the app's - it is deliberately not used.
         XCTAssertFalse(BuildEnvironment.grantsProForTesting)
-        #endif
     }
 
     // MARK: - EntitlementCache round-trip
