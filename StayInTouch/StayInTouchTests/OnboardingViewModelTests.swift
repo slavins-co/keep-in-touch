@@ -397,12 +397,17 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(vm.step, .lastTouchSeeding)
 
         vm.continueFromLastTouchSeeding()
-        try await Task.sleep(for: .milliseconds(200))
+        // Poll for the import Task to finish instead of a fixed sleep (CI timing).
+        let deadline = Date().addingTimeInterval(5)
+        while vm.isImporting || !vm.canGoBack, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
 
-        XCTAssertEqual(vm.step, .notificationsPermission)
-        XCTAssertTrue(vm.canGoBack, "A failed import must keep the back path so the user can retry")
+        XCTAssertFalse(vm.isImporting)
+        XCTAssertEqual(vm.step, .lastTouchSeeding, "A failed import stays on this step so the user can retry")
+        XCTAssertTrue(vm.canGoBack, "A failed import must keep the back path")
         vm.goBack()
-        XCTAssertEqual(vm.step, .lastTouchSeeding)
+        XCTAssertEqual(vm.step, .groupAssignment)
     }
 
     func testProgressFractionAtLastTouchSeeding() {

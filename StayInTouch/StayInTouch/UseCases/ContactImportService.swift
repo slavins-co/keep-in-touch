@@ -146,14 +146,25 @@ struct ContactImportService {
                 sortOrder += 1
             }
 
+            // Each batchSave commits on its own, so the two saves are not atomic.
+            // If people fail after their seed touches were saved, remove those
+            // touches: a retry then starts clean instead of piling up orphans.
+            var savedTouches = false
             do {
                 if !touchEventsToSave.isEmpty {
                     try touchRepo.batchSave(touchEventsToSave)
+                    savedTouches = true
                 }
                 try peopleRepo.batchSave(personsToSave)
                 return true
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "ContactImportService.importSelectedContacts")
+                backgroundContext.rollback()
+                if savedTouches {
+                    for touch in touchEventsToSave {
+                        try? touchRepo.delete(id: touch.id)
+                    }
+                }
                 return false
             }
         }

@@ -226,10 +226,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
                 stepHistory = []
                 step = .notificationsPermission
             } else {
-                // Nothing was saved: keep the back path so the user can retry
-                // (the import service de-dups by cnIdentifier, so a retry is safe).
+                // Nothing was saved: stay on this step with the back path intact so
+                // the user can retry (the import service de-dups by cnIdentifier and
+                // cleans up partial saves, so a retry is safe).
                 ErrorToastManager.shared.show(.saveFailed("Onboarding"))
-                pushAndNavigate(to: .notificationsPermission)
             }
         }
     }
