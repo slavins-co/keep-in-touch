@@ -11,9 +11,16 @@
 		<string>fetch</string>
 	</array>
 	<key>NSContactsUsageDescription</key>
-	<string>We need access to your contacts to help you keep in touch with the people who matter.</string>
+	<string>Keep In Touch reads the names, birthdays, phone numbers and emails of the people you choose so it can remind you to reach out. Contact details never leave this iPhone.</string>
 	<key>NSUserNotificationsUsageDescription</key>
 	<string>We'll send you gentle reminders when it's time to reconnect with someone.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>whatsapp</string>

@@ -37,9 +37,12 @@ Background task ID: `com.slavins.keepintouch.refresh`
 
 ### Cutting a release
 
-The displayed app version comes from **build settings, not the git tag**. To release, global-replace both in `project.pbxproj` (each appears 8x: Debug/Release × App/Widget/Tests/UITests), then tag:
+The displayed app version comes from **build settings, not the git tag**. To release, global-replace both in `project.pbxproj` (each appears 12x: Debug/Release/Beta × App/Widget/Tests/UITests), then tag:
 - `MARKETING_VERSION` → e.g. `0.5.0` (drives `CFBundleShortVersionString`, shown in Xcode Organizer + App Store Connect)
 - `CURRENT_PROJECT_VERSION` → bump to a unique higher number (drives `CFBundleVersion`; must not collide with a prior TestFlight build)
+- **Which scheme to archive (#394).** The TestFlight Pro grant (`BuildEnvironment.grantsProForTesting`) is compiled in only under the `BETA_PRO` flag, which only the `Beta` configuration sets.
+  - App Store submission and App Review: archive scheme `StayInTouch` (Release). App Review runs in the sandbox, so it must get a Release archive or the reviewer gets Pro and never sees the paywall or Restore.
+  - TestFlight testers who should have Pro: archive scheme `KeepInTouch Beta` (Beta). Never submit a Beta archive for review.
 - Then `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag only feeds the in-app About-screen label (`GeneratedVersion.swift`) - it does **not** set the archive version.
 
 ## Git & Build Mechanics

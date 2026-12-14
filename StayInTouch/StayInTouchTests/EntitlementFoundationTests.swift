@@ -139,6 +139,16 @@ final class EntitlementFoundationTests: XCTestCase {
         XCTAssertFalse(BuildEnvironment.grantsPro(receiptName: nil, receiptExists: true))
     }
 
+    func testBuildEnvironment_grantsProForTesting_isFalseWithoutBetaFlag() {
+        // #394: only the Beta configuration (BETA_PRO) may grant Pro. The test build
+        // is Debug, so even a sandbox environment must not grant it.
+        #if BETA_PRO
+        XCTFail("Tests must not run against a BETA_PRO build")
+        #else
+        XCTAssertFalse(BuildEnvironment.grantsProForTesting)
+        #endif
+    }
+
     // MARK: - EntitlementCache round-trip
 
     func testEntitlementCache_writeThenReadTrue() {
