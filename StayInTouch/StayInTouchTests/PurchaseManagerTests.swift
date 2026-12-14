@@ -24,6 +24,9 @@ final class PurchaseManagerTests: XCTestCase {
         var grantOnSuccess = true
         var purchaseError: Error?
         var loadError: Error?
+        /// Runs inside `purchase` before it returns, so a test can observe the
+        /// manager's in-flight state (#410).
+        var duringPurchase: (@MainActor @Sendable () -> Void)?
         private(set) var syncCalled = false
 
         func loadProducts(ids: [String]) async throws -> [ProProduct] {
@@ -32,6 +35,7 @@ final class PurchaseManagerTests: XCTestCase {
         }
         func ownedProductIDs() async -> Set<String> { owned }
         func purchase(productID: String) async throws -> PurchaseOutcome {
+            if let duringPurchase { await duringPurchase() }
             if let purchaseError { throw purchaseError }
             if nextOutcome == .success && grantOnSuccess { owned.insert(productID) }
             return nextOutcome
@@ -76,6 +80,12 @@ final class PurchaseManagerTests: XCTestCase {
     private final class CacheRecorder {
         var values: [Bool] = []
         var last: Bool? { values.last }
+    }
+
+    @MainActor
+    private final class StateRecorder {
+        var purchaseState: PurchaseManager.PurchaseState?
+        var isProcessing: Bool?
     }
 
     private final class ReloadRecorder {
@@ -189,7 +199,7 @@ final class PurchaseManagerTests: XCTestCase {
     // MARK: - testing override (#362)
 
     func testInit_grantsProForTesting_seedsProTrue() {
-        // Not grandfathered, no purchase — the beta override seeds Pro at init so the
+        // Not grandfathered, no purchase - the beta override seeds Pro at init so the
         // first-frame UI is correct before entitlements load.
         let manager = makeManager(
             gateway: FakeGateway(),
@@ -201,7 +211,7 @@ final class PurchaseManagerTests: XCTestCase {
     }
 
     func testRefresh_grantsProForTesting_isProAndCachesTrue() async {
-        // Not grandfathered, owns nothing — refresh still computes Pro and writes the
+        // Not grandfathered, owns nothing - refresh still computes Pro and writes the
         // authoritative cache true because of the override.
         let recorder = CacheRecorder()
         let manager = makeManager(
@@ -284,7 +294,7 @@ final class PurchaseManagerTests: XCTestCase {
 
         XCTAssertTrue(gateway.syncCalled)
         XCTAssertFalse(manager.isPro)
-        XCTAssertNotNil(manager.statusMessage)
+        XCTAssertEqual(manager.statusMessage, "No previous purchase found.")
     }
 
     // MARK: - product loading
@@ -307,5 +317,164 @@ final class PurchaseManagerTests: XCTestCase {
         await manager.loadProductAndRefresh()
 
         XCTAssertNil(manager.proProduct)
+    }
+
+    // MARK: - paywall state surface (#410)
+
+    func testProductState_beforeLoad_isLoading() {
+        let manager = makeManager(gateway: FakeGateway(), grandfathered: false, recorder: CacheRecorder())
+        XCTAssertEqual(manager.productState, .loading)
+    }
+
+    func testProductState_afterLoad_isLoadedWithProduct() async {
+        let manager = makeManager(gateway: FakeGateway(), grandfathered: false, recorder: CacheRecorder())
+
+        await manager.loadProductAndRefresh()
+
+        XCTAssertEqual(
+            manager.productState,
+            .loaded(ProProduct(id: ProConfig.proProductID, displayName: "Pro", displayPrice: "$7.99"))
+        )
+    }
+
+    func testProductState_loadFailure_isFailed() async {
+        let gateway = FakeGateway()
+        gateway.loadError = PurchaseError.productNotFound
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.loadProductAndRefresh()
+
+        XCTAssertEqual(manager.productState, .failed)
+    }
+
+    func testProductState_emptyProductList_isFailed() async {
+        let gateway = FakeGateway()
+        gateway.products = []
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.loadProductAndRefresh()
+
+        XCTAssertEqual(manager.productState, .failed)
+    }
+
+    func testRetryProductLoad_afterFailure_loadsAndClearsStaleMessage() async {
+        let gateway = FakeGateway()
+        gateway.loadError = PurchaseError.productNotFound
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        await manager.loadProductAndRefresh()
+        await manager.restore() // leaves "No previous purchase found."
+        XCTAssertNotNil(manager.statusMessage)
+
+        gateway.loadError = nil
+        await manager.retryProductLoad()
+
+        XCTAssertNil(manager.statusMessage)
+        XCTAssertEqual(manager.productState.product?.displayPrice, "$7.99")
+    }
+
+    func testRetryProductLoad_stillFailing_staysFailed() async {
+        let gateway = FakeGateway()
+        gateway.loadError = PurchaseError.productNotFound
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.retryProductLoad()
+
+        XCTAssertEqual(manager.productState, .failed)
+    }
+
+    func testPaywallAppeared_clearsStaleStatusMessage() async {
+        let manager = makeManager(gateway: FakeGateway(), grandfathered: false, recorder: CacheRecorder())
+        await manager.restore()
+        XCTAssertNotNil(manager.statusMessage)
+
+        manager.paywallAppeared()
+
+        XCTAssertNil(manager.statusMessage)
+    }
+
+    func testPaywallAppeared_resetsPendingToIdle() async {
+        let gateway = FakeGateway()
+        gateway.nextOutcome = .pending
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        await manager.purchase()
+        XCTAssertEqual(manager.purchaseState, .pending)
+
+        manager.paywallAppeared()
+
+        XCTAssertEqual(manager.purchaseState, .idle)
+    }
+
+    func testPurchase_inFlight_isPurchasing() async {
+        let gateway = FakeGateway()
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        let seen = StateRecorder()
+        gateway.duringPurchase = { @MainActor in
+            seen.purchaseState = manager.purchaseState
+            seen.isProcessing = manager.isProcessing
+        }
+
+        await manager.purchase()
+
+        XCTAssertEqual(seen.purchaseState, .purchasing)
+        XCTAssertEqual(seen.isProcessing, true)
+    }
+
+    func testPurchase_success_isPurchased() async {
+        let manager = makeManager(gateway: FakeGateway(), grandfathered: false, recorder: CacheRecorder())
+
+        await manager.purchase()
+
+        XCTAssertEqual(manager.purchaseState, .purchased)
+    }
+
+    func testPurchase_pending_isPendingAndNotProcessing() async {
+        let gateway = FakeGateway()
+        gateway.nextOutcome = .pending
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.purchase()
+
+        XCTAssertEqual(manager.purchaseState, .pending)
+        XCTAssertFalse(manager.isProcessing)
+        XCTAssertEqual(manager.statusMessage, "Waiting for approval. Pro unlocks once it's approved.")
+    }
+
+    func testPurchase_cancelled_returnsToIdle() async {
+        let gateway = FakeGateway()
+        gateway.nextOutcome = .cancelled
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.purchase()
+
+        XCTAssertEqual(manager.purchaseState, .idle)
+    }
+
+    func testPurchase_error_returnsToIdle() async {
+        let gateway = FakeGateway()
+        gateway.purchaseError = PurchaseError.verificationFailed
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.purchase()
+
+        XCTAssertEqual(manager.purchaseState, .idle)
+    }
+
+    func testRestore_withNothing_returnsToIdle() async {
+        let manager = makeManager(gateway: FakeGateway(), grandfathered: false, recorder: CacheRecorder())
+
+        await manager.restore()
+
+        XCTAssertEqual(manager.purchaseState, .idle)
+        XCTAssertFalse(manager.isProcessing)
+    }
+
+    func testRestore_withPriorPurchase_isPurchased() async {
+        let gateway = FakeGateway()
+        gateway.owned = [ProConfig.proProductID]
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.restore()
+
+        XCTAssertEqual(manager.purchaseState, .purchased)
     }
 }
