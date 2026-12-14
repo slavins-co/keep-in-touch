@@ -345,8 +345,8 @@ struct SettingsView: View {
         "v\(GeneratedVersion.marketing) (\(GeneratedVersion.build))"
     }
 
-    private static let privacyPolicyURL = URL(string: "https://slavins-co.github.io/keep-in-touch/privacy-policy")!
-
+    /// Prefills the subject with the app version. The fallback is a hardcoded,
+    /// known-valid literal, so the unwrap is safe.
     private var supportURL: URL {
         var components = URLComponents()
         components.scheme = "mailto"
@@ -379,7 +379,7 @@ struct SettingsView: View {
                 Label("Contact Support", systemImage: "envelope")
             }
 
-            Link(destination: Self.privacyPolicyURL) {
+            Link(destination: DataSettingsView.privacyPolicyURL) {
                 Label("Privacy Policy", systemImage: "lock")
             }
         } header: {
