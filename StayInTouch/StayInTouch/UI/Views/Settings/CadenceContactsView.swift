@@ -45,7 +45,7 @@ struct CadenceContactsView: View {
         }
         .navigationTitle(cadence.name)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("Add") { showAddContacts = true }
             }
         }

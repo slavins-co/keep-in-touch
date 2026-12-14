@@ -44,10 +44,10 @@ struct SettingsCadenceAssignmentView: View {
             .navigationTitle("Assign Frequencies")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { onCancel() }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Import") { onImport(assignments) }
                 }
             }

@@ -60,10 +60,10 @@ struct EditTouchModal: View {
             }
             .navigationTitle("Edit Connection")
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
                         onSave(selectedMethod, notes.isEmpty ? nil : notes, selectedTimeOfDay)
                         dismiss()

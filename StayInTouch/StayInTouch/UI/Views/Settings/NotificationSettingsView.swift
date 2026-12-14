@@ -221,10 +221,10 @@ struct NotificationSettingsView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { dismissSheets() }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
                         onSave(LocalTime.from(date: workingTime))
                         dismissSheets()
@@ -255,7 +255,7 @@ struct NotificationSettingsView: View {
             }
             .navigationTitle("Digest Day")
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { showDigestDayPicker = false }
                 }
             }

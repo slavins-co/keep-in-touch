@@ -40,7 +40,7 @@ struct SnoozedContactsView: View {
         // actions aren't obscured by the floating tab bar (iOS 26).
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 EditButton()
             }
             ToolbarItem(placement: .bottomBar) {

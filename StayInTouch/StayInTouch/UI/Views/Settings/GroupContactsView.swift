@@ -40,7 +40,7 @@ struct GroupContactsView: View {
         }
         .navigationTitle(group.name)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("Add") { showAddContacts = true }
             }
         }
