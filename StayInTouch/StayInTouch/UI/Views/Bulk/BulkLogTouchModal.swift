@@ -88,12 +88,11 @@ struct BulkLogTouchModal: View {
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        Haptics.success()
                         onSave(
                             selectedMethod,
                             notes.isEmpty ? nil : notes,
@@ -106,6 +105,7 @@ struct BulkLogTouchModal: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 
     private var navigationTitle: String {

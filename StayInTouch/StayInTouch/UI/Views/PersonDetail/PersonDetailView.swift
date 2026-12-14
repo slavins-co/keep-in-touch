@@ -277,7 +277,10 @@ struct PersonDetailView: View {
         switch sheet {
         case .logTouch:
             LogTouchModal { method, notes, date, timeOfDay in
-                viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay); closeSheet()
+                if viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) {
+                    Haptics.success()
+                }
+                closeSheet()
             }
         case .editTouch(let touch):
             EditTouchModal(touch: touch, onSave: { method, notes, timeOfDay in

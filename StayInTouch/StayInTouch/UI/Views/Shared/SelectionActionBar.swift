@@ -38,8 +38,7 @@ struct SelectionActionBar: View {
                     Text("Cancel")
                         .font(DS.Typography.ctaButton)
                         .foregroundStyle(DS.Colors.primaryText)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .frame(maxWidth: .infinity, minHeight: 50)
                         .background(DS.Colors.secondaryBackground)
                         .clipShape(Capsule())
                 }
@@ -50,8 +49,7 @@ struct SelectionActionBar: View {
                     Text(count == 0 ? commitLabel : "\(commitLabel) (\(count))")
                         .font(DS.Typography.ctaButton)
                         .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .frame(maxWidth: .infinity, minHeight: 50)
                         .background(count == 0 ? DS.Colors.muted : DS.Colors.heroAccentGreen)
                         .clipShape(Capsule())
                 }

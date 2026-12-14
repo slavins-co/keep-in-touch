@@ -316,8 +316,11 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         savePerson(updated)
     }
 
-    func logTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) {
-        if isPreview { return }
+    /// Returns true only when the touch event was saved, so the caller can
+    /// fire the success haptic after the write rather than before it.
+    @discardableResult
+    func logTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) -> Bool {
+        if isPreview { return false }
         AnalyticsService.track("connection.logged", parameters: ["method": method.rawValue])
         let now = Date()
         let touch = TouchEvent(
@@ -330,9 +333,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             createdAt: now,
             modifiedAt: now
         )
-        handleRepositoryWrite("PersonDetailViewModel.logTouch", fallback: .saveFailed("PersonDetail")) {
+        let saved: Void? = handleRepositoryWrite("PersonDetailViewModel.logTouch", fallback: .saveFailed("PersonDetail")) {
             try touchRepository.save(touch)
         }
+        guard saved != nil else { return false }
 
         // Newest-wins: a back-dated touch should not overwrite the
         // denormalized headline if a more recent touch already exists.
@@ -340,6 +344,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         savePerson(updated)
 
         touchEvents = fetchSortedEvents()
+        return true
     }
 
     func updateTouch(_ touch: TouchEvent, method: TouchMethod, notes: String?, timeOfDay: TimeOfDay? = nil) {

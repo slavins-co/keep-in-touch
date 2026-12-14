@@ -93,6 +93,14 @@ final class PersonDetailViewModelTests: XCTestCase {
         XCTAssertNil(vm.person.snoozedUntil)
     }
 
+    func testLogTouchReportsSuccessOnlyWhenSaved() {
+        XCTAssertTrue(sut.logTouch(method: .call, notes: nil, date: Date()))
+
+        struct SaveFailure: Error {}
+        touchRepo.saveError = SaveFailure()
+        XCTAssertFalse(sut.logTouch(method: .call, notes: nil, date: Date()))
+    }
+
     func testLogTouchWithTimeOfDay() {
         sut.logTouch(method: .irl, notes: nil, date: Date(), timeOfDay: .evening)
 

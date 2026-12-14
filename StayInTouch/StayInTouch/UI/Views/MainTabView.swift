@@ -377,6 +377,8 @@ struct MainTabView: View {
                 selectionCoordinator.setSelection(nextContext.priorPersonIds)
             }
 
+            // Fire only after the write succeeded (the catch below skips this).
+            Haptics.success()
             bulkLogState = nil
             // `batchEditContext` is cleared by the centralized onChange
             // handler when isSelectMode flips to false on exit().

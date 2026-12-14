@@ -30,18 +30,19 @@ struct LogTouchModal: View {
                 )
             }
             .navigationTitle("Log Connection")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        Haptics.success()
                         onSave(selectedMethod, notes.isEmpty ? nil : notes, touchDate, selectedTimeOfDay)
                         dismiss()
                     }
                 }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 }
