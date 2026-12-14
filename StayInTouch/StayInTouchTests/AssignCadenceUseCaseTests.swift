@@ -8,6 +8,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class AssignCadenceUseCaseTests: XCTestCase {
     func testAssignUpdatesGroupAndGroupAddedAt() {
         let now = Date()

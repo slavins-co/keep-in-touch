@@ -10,6 +10,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class BirthdayCacheRefresherTests: XCTestCase {
 
     // MARK: - resolveCache (pure)

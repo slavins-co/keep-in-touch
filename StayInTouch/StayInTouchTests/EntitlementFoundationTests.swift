@@ -11,6 +11,7 @@ import CoreData
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class EntitlementFoundationTests: XCTestCase {
 
     // MARK: - Helpers

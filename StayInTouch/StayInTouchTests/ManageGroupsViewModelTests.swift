@@ -16,8 +16,8 @@ final class ManageGroupsViewModelTests: XCTestCase {
 
     private var group: Group!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         groupRepo = MockGroupRepository()
         personRepo = MockPersonRepository()
 

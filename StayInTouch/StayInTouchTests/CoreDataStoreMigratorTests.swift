@@ -10,6 +10,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class CoreDataStoreMigratorTests: XCTestCase {
 
     private var legacyDir: URL!

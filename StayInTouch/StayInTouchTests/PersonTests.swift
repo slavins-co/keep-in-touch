@@ -6,6 +6,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class PersonTests: XCTestCase {
 
     // MARK: - Nested-struct initializer field mapping (#318)

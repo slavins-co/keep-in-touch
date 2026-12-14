@@ -9,6 +9,7 @@ import CoreData
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class DataImportServiceIntegrationTests: XCTestCase {
 
     private var context: NSManagedObjectContext!
@@ -18,8 +19,8 @@ final class DataImportServiceIntegrationTests: XCTestCase {
     private var touchRepo: CoreDataTouchEventRepository!
     private var sut: DataImportService!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         let stack = CoreDataTestStack()
         context = stack.container.newBackgroundContext()
         personRepo = CoreDataPersonRepository(context: context)
@@ -37,14 +38,14 @@ final class DataImportServiceIntegrationTests: XCTestCase {
         )
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         sut = nil
         touchRepo = nil
         groupRepo = nil
         cadenceRepo = nil
         personRepo = nil
         context = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Helpers

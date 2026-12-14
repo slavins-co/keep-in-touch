@@ -16,10 +16,10 @@ import XCTest
 final class GetOverdueContactsIntentTests: XCTestCase {
     private var harness: IntentTestHarness!
 
-    override func tearDown() {
+    override func tearDown() async throws {
         harness?.tearDown()
         harness = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testPerformCallsFetchOverdueOnRepository() async throws {

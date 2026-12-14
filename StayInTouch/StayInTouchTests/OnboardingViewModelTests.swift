@@ -16,8 +16,8 @@ final class OnboardingViewModelTests: XCTestCase {
     private var monthlyGroupId: UUID!
     private var sut: OnboardingViewModel!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         monthlyGroupId = UUID()
         personRepo = MockPersonRepository()
         cadenceRepo = MockCadenceRepository()

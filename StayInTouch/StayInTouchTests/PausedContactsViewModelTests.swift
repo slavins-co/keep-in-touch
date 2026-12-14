@@ -13,15 +13,15 @@ final class PausedContactsViewModelTests: XCTestCase {
     private var personRepo: MockPersonRepository!
     private var sut: PausedContactsViewModel!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         personRepo = MockPersonRepository()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         sut = nil
         personRepo = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Load

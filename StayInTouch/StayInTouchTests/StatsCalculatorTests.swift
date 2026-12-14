@@ -6,6 +6,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class StatsCalculatorTests: XCTestCase {
 
     private let now = Date(timeIntervalSince1970: 1_700_000_000) // 2023-11-14 22:13:20 UTC

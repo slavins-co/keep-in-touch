@@ -15,8 +15,8 @@ final class PersonDetailViewModelFaceTimeTests: XCTestCase {
     private var person: Person!
     private var sut: PersonDetailViewModel!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         let cadenceId = UUID()
         let cadence = TestFactory.makeCadence(id: cadenceId)
         person = TestFactory.makePerson(cadenceId: cadenceId)

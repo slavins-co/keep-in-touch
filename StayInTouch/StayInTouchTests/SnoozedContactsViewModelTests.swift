@@ -14,15 +14,15 @@ final class SnoozedContactsViewModelTests: XCTestCase {
     private var sut: SnoozedContactsViewModel!
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         personRepo = MockPersonRepository()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         sut = nil
         personRepo = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func future() -> Date { now.addingTimeInterval(3 * 86_400) }

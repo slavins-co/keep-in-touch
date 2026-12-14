@@ -9,12 +9,13 @@ import CoreData
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class CoreDataTouchEventRepositoryTests: XCTestCase {
     private var context: NSManagedObjectContext!
     private var repo: CoreDataTouchEventRepository!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         let stack = CoreDataTestStack()
         context = stack.container.viewContext
         repo = CoreDataTouchEventRepository(context: context)

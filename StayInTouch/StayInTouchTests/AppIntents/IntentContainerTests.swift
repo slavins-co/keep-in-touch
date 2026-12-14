@@ -8,9 +8,9 @@ import XCTest
 
 @MainActor
 final class IntentContainerTests: XCTestCase {
-    override func tearDown() {
+    override func tearDown() async throws {
         IntentContainer.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testInstallOverridesCurrent() {

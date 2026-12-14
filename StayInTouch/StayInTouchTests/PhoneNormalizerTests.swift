@@ -6,6 +6,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class PhoneNormalizerTests: XCTestCase {
     func testStripsFormattingFromUSNumberWithPlus() {
         XCTAssertEqual(

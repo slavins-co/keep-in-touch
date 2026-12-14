@@ -17,8 +17,8 @@ final class CadenceContactsViewModelTests: XCTestCase {
     private var currentGroup: Cadence!
     private var otherGroup: Cadence!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         personRepo = MockPersonRepository()
         cadenceRepo = MockCadenceRepository()
 

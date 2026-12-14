@@ -16,8 +16,8 @@ final class GroupContactsViewModelTests: XCTestCase {
     private var cadenceId: UUID!
     private var sut: GroupContactsViewModel!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         personRepo = MockPersonRepository()
         group = TestFactory.makeGroup(id: UUID(), name: "Work")
         otherGroupId = UUID()
