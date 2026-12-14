@@ -39,11 +39,10 @@ struct ContactPickerView: View {
                             isPro: purchaseManager.isPro
                         )
                         Spacer()
-                        Button("Continue") {
+                        Button(viewModel.contactPickerContinueTitle) {
                             viewModel.continueFromContactPicker()
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(viewModel.selectedContactIds.isEmpty)
                     }
                 }
             }

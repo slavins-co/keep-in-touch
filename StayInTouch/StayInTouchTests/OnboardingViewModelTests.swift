@@ -462,6 +462,30 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(vm.step, .notificationsPermission)
     }
 
+    func testStartAfterImportDoesNotRewindToWelcome() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+        let vm = OnboardingViewModel(
+            coreDataStack: stack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo
+        )
+        vm.contacts = [ContactSummary(identifier: "abc123", displayName: "Sample Person", initials: "SP")]
+        vm.selectedContactIds = ["abc123"]
+        vm.continueFromContactPicker()
+        vm.continueFromGroupAssignment()
+        vm.continueFromLastTouchSeeding()
+        for _ in 0..<100 where vm.isImporting || vm.step != .notificationsPermission {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(vm.rootStep, .notificationsPermission)
+
+        vm.start()
+
+        XCTAssertEqual(vm.rootStep, .notificationsPermission)
+        XCTAssertEqual(vm.step, .notificationsPermission)
+    }
+
     // MARK: - Free cap in the picker (#401)
 
     private func selectFreeLimit() {
@@ -505,11 +529,50 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(sut.selectedContactIds.count, ProConfig.freeContactLimit - 1)
     }
 
-    func testBatchSelectionPastCapKeepsOnlyUpToLimit() {
-        let ids = Set((0..<(ProConfig.freeContactLimit + 3)).map { "id-\($0)" })
+    func testBatchSelectionPastCapIsBlockedWhole() {
+        sut.toggleSelection(for: "kept")
+        let ids = Set((0..<(ProConfig.freeContactLimit + 3)).map { "id-\($0)" }).union(["kept"])
         sut.updateSelection(ids)
-        XCTAssertEqual(sut.selectedContactIds.count, ProConfig.freeContactLimit)
+        XCTAssertEqual(sut.selectedContactIds, ["kept"])
         XCTAssertTrue(sut.showsCapNotice)
+    }
+
+    func testBatchSelectionWithinCapAddsAll() {
+        let ids = Set((0..<ProConfig.freeContactLimit).map { "id-\($0)" })
+        sut.updateSelection(ids)
+        XCTAssertEqual(sut.selectedContactIds, ids)
+        XCTAssertFalse(sut.showsCapNotice)
+    }
+
+    func testContinueReChecksCapWhenProLapses() {
+        sut.contacts = (0...ProConfig.freeContactLimit).map {
+            ContactSummary(identifier: "id-\($0)", displayName: "Sample Person \($0)", initials: "SP")
+        }
+        sut.isPro = true
+        sut.updateSelection(Set(sut.contacts.map(\.identifier)))
+        XCTAssertEqual(sut.selectedContactIds.count, ProConfig.freeContactLimit + 1)
+        sut.goToContactsPermission()
+
+        sut.isPro = false
+        sut.continueFromContactPicker()
+
+        XCTAssertEqual(sut.step, .contactsPermission)
+        XCTAssertTrue(sut.showsCapNotice)
+    }
+
+    // MARK: - Picker never dead-ends (#401)
+
+    func testPickerActionReadsSkipWithNobodySelected() {
+        sut.contacts = [ContactSummary(identifier: "s1", displayName: "Sample Person", initials: "SP")]
+        XCTAssertEqual(sut.contactPickerContinueTitle, "Skip")
+        sut.toggleSelection(for: "s1")
+        XCTAssertEqual(sut.contactPickerContinueTitle, "Continue")
+    }
+
+    func testSkipFromPickerWithContactsListedGoesToNotifications() {
+        sut.contacts = [ContactSummary(identifier: "s1", displayName: "Sample Person", initials: "SP")]
+        sut.continueFromContactPicker()
+        XCTAssertEqual(sut.step, .notificationsPermission)
     }
 
     func testProUserIsNotCapped() {

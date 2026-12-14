@@ -81,6 +81,9 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     private let contactsAuthorizationStatus: () -> CNAuthorizationStatus
 
     private var settings: AppSettings?
+    /// Set once the picked people are persisted. `start()` must not rewind
+    /// the flow after that, or the import could run a second time.
+    private var hasImported = false
 
     init(
         coreDataStack: CoreDataStack = .shared,
@@ -132,7 +135,14 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         isLimitedAccess && contacts.isEmpty
     }
 
+    /// Picker toolbar action: "Skip" with nobody picked, so the list never
+    /// dead-ends; "Continue" once someone is selected.
+    var contactPickerContinueTitle: String {
+        selectedContactIds.isEmpty ? "Skip" : "Continue"
+    }
+
     func start() {
+        guard !hasImported else { return }
         rootStep = .welcome
         path = []
     }
@@ -196,21 +206,23 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     /// Applies a selection from the picker. Removals always apply. A free user
-    /// can add people up to the free limit; a pick past it is not selected and
-    /// shows the cap notice instead. Continue is never blocked by the cap.
+    /// can add people up to the free limit; an addition that would pass it is
+    /// blocked as a whole (never a partial add, per `ContactCapGate`) and
+    /// shows the cap notice instead.
     func updateSelection(_ newSelection: Set<String>) {
         var result = selectedContactIds.intersection(newSelection)
-        var blocked = false
-        for contactId in newSelection.subtracting(selectedContactIds).sorted() {
-            if ContactCapGate.wouldExceedFreeLimit(currentTrackedCount: result.count, adding: 1, isPro: isPro) {
-                blocked = true
-            } else {
-                result.insert(contactId)
-            }
+        let added = newSelection.subtracting(selectedContactIds)
+        let blocked = !added.isEmpty && ContactCapGate.wouldExceedFreeLimit(
+            currentTrackedCount: result.count,
+            adding: added.count,
+            isPro: isPro
+        )
+        if !blocked {
+            result.formUnion(added)
         }
 
         if blocked {
-            AnalyticsService.track("pro.cap_blocked", parameters: ["source": "onboarding", "attempted": String(result.count + 1)])
+            AnalyticsService.track("pro.cap_blocked", parameters: ["source": "onboarding", "attempted": String(result.count + added.count)])
             showsCapNotice = true
         } else if result.count < ProConfig.freeContactLimit {
             showsCapNotice = false
@@ -228,6 +240,12 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func continueFromContactPicker() {
+        // Pro may have lapsed since these people were picked: re-check the cap.
+        if ContactCapGate.wouldExceedFreeLimit(currentTrackedCount: 0, adding: selectedContactIds.count, isPro: isPro) {
+            AnalyticsService.track("pro.cap_blocked", parameters: ["source": "onboarding", "attempted": String(selectedContactIds.count)])
+            showsCapNotice = true
+            return
+        }
         AnalyticsService.track("onboarding.contacts.selected", parameters: ["count": String(selectedContactIds.count)])
         if selectedContactIds.isEmpty {
             pushAndNavigate(to: .notificationsPermission)
@@ -249,6 +267,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         Task {
             defer { isImporting = false }
             await importSelectedContacts()
+            hasImported = true
             // Imported people are persisted, so the earlier steps must not be
             // re-run: notifications becomes the new root and the path empties.
             rootStep = .notificationsPermission
