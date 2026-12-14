@@ -6,54 +6,52 @@
 //
 
 import SwiftUI
+import UIKit
 
+/// Shown when Contacts was skipped or denied. After a denial the system
+/// prompt cannot reappear, so the primary action opens Settings; otherwise it
+/// asks again. Sample data lets the user look around first.
 struct ContactsRequiredView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
+    @Environment(\.openURL) private var openURL
+
     var body: some View {
-        VStack(spacing: DS.Spacing.xxl) {
-            Spacer()
+        let needsSettings = viewModel.contactsAccessNeedsSettings
 
-            Image(systemName: "person.crop.circle.badge.exclamationmark")
-                .font(DS.Typography.onboardingIcon)
-                .foregroundStyle(DS.Colors.accent)
-
-            VStack(spacing: DS.Spacing.md) {
-                Text("Contacts Power the App")
-                    .font(DS.Typography.title)
-                    .multilineTextAlignment(.center)
-
-                Text("Keep In Touch needs your contacts to track check-ins and reminders. You can enable access later in Settings.")
-                    .font(DS.Typography.metadata)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                    .multilineTextAlignment(.center)
-            }
-
-            Toggle("Use demo data for now", isOn: $viewModel.useDemoData)
-                .toggleStyle(.switch)
-                .tint(DS.Colors.accent)
-                .padding(.horizontal)
-
+        OnboardingStepLayout(
+            title: "Keep In Touch starts with Contacts",
+            message: needsSettings
+                ? "Your list is built from the people in Contacts. Turn on access in Settings, or try the app with sample data first."
+                : "Your list is built from the people in Contacts. Allow access, or try the app with sample data first."
+        ) {
+            OnboardingHeroSymbol(systemName: "person.crop.rectangle.stack")
+        } actions: {
             Button {
-                Task { await viewModel.requestContactsPermissionFromRequired() }
+                primaryAction(needsSettings: needsSettings)
             } label: {
-                Text("Enable Contacts Now")
-                    .frame(maxWidth: .infinity)
+                OnboardingPrimaryLabel(title: needsSettings ? "Open Settings" : "Allow Access")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(DS.Colors.secondaryText)
-            .padding(.horizontal)
+            .buttonStyle(.borderedProminent)
 
-            Button {
-                viewModel.continueFromContactsRequired()
-            } label: {
-                Text("Continue")
+            Button(action: continueWithSampleData) {
+                OnboardingPrimaryLabel(title: "Try with sample data")
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-            .padding(.horizontal)
-
-            Spacer()
+            .buttonStyle(.borderless)
         }
-        .padding()
+    }
+
+    private func primaryAction(needsSettings: Bool) {
+        if needsSettings {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+            openURL(url)
+        } else {
+            Task { await viewModel.requestContactsPermissionFromRequired() }
+        }
+    }
+
+    private func continueWithSampleData() {
+        viewModel.useDemoData = true
+        viewModel.continueFromContactsRequired()
     }
 }

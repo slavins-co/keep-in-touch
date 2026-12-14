@@ -7,35 +7,30 @@
 
 import SwiftUI
 
+/// Explains what the app reads from Contacts before the system prompt.
 struct ContactsPermissionView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
     var body: some View {
-        VStack(spacing: DS.Spacing.xxl) {
-            Spacer()
-            Image(systemName: "person.crop.circle.badge.questionmark")
-                .font(DS.Typography.onboardingIcon)
-                .foregroundStyle(DS.Colors.accent)
-            Text("Connect Your Contacts")
-                .font(DS.Typography.title)
-            Text("We'll help you pick who you want to stay close with. Your contacts never leave your device.")
-                .font(DS.Typography.metadata)
-                .foregroundStyle(DS.Colors.secondaryText)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-
-            Button("Allow Access to Contacts") {
-                Task { await viewModel.requestContactsPermission() }
+        OnboardingStepLayout(
+            title: "Choose your people",
+            message: "Keep In Touch reads names and birthdays from Contacts. Contact details never leave this iPhone."
+        ) {
+            OnboardingHeroSymbol(systemName: "person.crop.rectangle.stack")
+        } actions: {
+            Button(action: requestAccess) {
+                OnboardingPrimaryLabel(title: "Continue")
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
 
-            Button("Skip for Now") {
-                viewModel.skipContactsPermission()
+            Button(action: viewModel.skipContactsPermission) {
+                OnboardingPrimaryLabel(title: "Not Now")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(DS.Colors.secondaryText)
-            Spacer()
+            .buttonStyle(.borderless)
         }
-        .padding()
+    }
+
+    private func requestAccess() {
+        Task { await viewModel.requestContactsPermission() }
     }
 }

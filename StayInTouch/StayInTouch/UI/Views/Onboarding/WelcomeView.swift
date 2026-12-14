@@ -7,38 +7,51 @@
 
 import SwiftUI
 
+/// First onboarding screen: what the app does, in three plain rows.
 struct WelcomeView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
     var body: some View {
-        VStack(spacing: DS.Spacing.xxl) {
-            Spacer()
-            Image(systemName: "person.2.circle.fill")
-                .font(DS.Typography.onboardingIcon)
-                .foregroundStyle(DS.Colors.accent)
-            Text("Keep In Touch")
-                .font(DS.Typography.largeTitle)
-            Text("Never lose track of the people who matter")
-                .font(DS.Typography.metadata)
-                .foregroundStyle(DS.Colors.secondaryText)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-
-            VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                Label("Track who you haven't talked to lately", systemImage: "checkmark.circle.fill")
-                Label("Get gentle reminders to reach out", systemImage: "checkmark.circle.fill")
-                Label("Your data stays on your device", systemImage: "checkmark.circle.fill")
+        OnboardingStepLayout(
+            title: "Keep In Touch",
+            message: "Remember to reach out to the people who matter.",
+            titleFont: DS.Typography.largeTitle
+        ) {
+            // The app icon is not in the asset catalog as an image set, so the
+            // hero is the app's own people symbol.
+            OnboardingHeroSymbol(systemName: Symbols.people)
+        } content: {
+            VStack(alignment: .leading, spacing: DS.Spacing.xl) {
+                WelcomeFeatureRow(systemImage: Symbols.people, text: "See who you haven't talked to lately")
+                WelcomeFeatureRow(systemImage: Symbols.bell, text: "Get a gentle reminder when it's time")
+                WelcomeFeatureRow(systemImage: Symbols.lock, text: "Your people and notes stay on this iPhone")
             }
-            .font(DS.Typography.metadata)
-            .foregroundStyle(DS.Colors.secondaryText)
-            .padding()
-
-            Button("Get Started") {
-                viewModel.goToContactsPermission()
+        } actions: {
+            Button(action: viewModel.goToContactsPermission) {
+                OnboardingPrimaryLabel(title: "Get Started")
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-            Spacer()
+            .buttonStyle(.borderedProminent)
         }
-        .padding()
+    }
+}
+
+/// One plain feature row: an outline symbol in `.secondary` on a fixed
+/// column, so the three lines of text share one edge.
+private struct WelcomeFeatureRow: View {
+    let systemImage: String
+    let text: String
+
+    @ScaledMetric(relativeTo: .body) private var iconColumn: CGFloat = 28
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.md) {
+            Image(systemName: systemImage)
+                .foregroundStyle(.secondary)
+                .frame(width: iconColumn)
+                .accessibilityHidden(true)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.body)
     }
 }
