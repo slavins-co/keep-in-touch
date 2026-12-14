@@ -11,13 +11,26 @@ struct PersonQuickActionsBar: View {
     var onMessageWith: (PreferredMessenger) -> Void
     var onFaceTime: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Three equal actions in a row (#407); stacked full width at
+    /// accessibility text sizes so labels never truncate.
+    private var actionsLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DS.Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: DS.Spacing.sm))
+    }
+
     var body: some View {
         VStack(spacing: DS.Spacing.sm) {
-            HStack(spacing: DS.Spacing.sm) {
+            actionsLayout {
                 messageActionCard
                 callActionCard
                 emailActionCard
             }
+            .buttonStyle(.bordered)
+            .menuStyle(.button)
+            .controlSize(.large)
 
             if let message = viewModel.quickActionMessage {
                 Text(message)
@@ -46,7 +59,7 @@ struct PersonQuickActionsBar: View {
 
     private var emailActionCard: some View {
         actionCardButton(
-            icon: "envelope.fill",
+            icon: Symbols.email,
             label: "Email",
             enabled: hasEmail,
             hint: "Emails this contact",
@@ -70,21 +83,20 @@ struct PersonQuickActionsBar: View {
                 Button {
                     onQuickAction(.call)
                 } label: {
-                    Label("Phone", systemImage: "phone.fill")
+                    Label("Phone", systemImage: Symbols.phone)
                 }
                 Button {
                     onFaceTime()
                 } label: {
-                    Label("FaceTime", systemImage: "video.fill")
+                    Label("FaceTime", systemImage: Symbols.video)
                 }
             }
         } label: {
-            actionCardLabel(icon: "phone.fill", label: "Call", badgeVisible: false)
+            actionCardLabel(icon: Symbols.phone, label: "Call", badgeVisible: false)
         } primaryAction: {
             onQuickAction(.call)
         }
         .disabled(!hasPhone)
-        .opacity(!hasPhone && !viewModel.person.contactUnavailable ? 0.5 : 1.0)
         .accessibilityLabel(hasPhone ? "Call" : "Call, unavailable")
         .accessibilityHint(hasPhone ? "Calls this contact" : "No phone number on file")
     }
@@ -111,12 +123,11 @@ struct PersonQuickActionsBar: View {
                 }
             }
         } label: {
-            actionCardLabel(icon: "message.fill", label: label, badgeVisible: badgeVisible)
+            actionCardLabel(icon: Symbols.message, label: label, badgeVisible: badgeVisible)
         } primaryAction: {
             onQuickAction(.message)
         }
         .disabled(!hasPhone)
-        .opacity(!hasPhone && !viewModel.person.contactUnavailable ? 0.5 : 1.0)
         .accessibilityLabel(hasPhone ? label : "\(label), unavailable")
         .accessibilityHint(hasPhone ? resolved.actionHint : "No phone number on file")
     }
@@ -135,60 +146,38 @@ struct PersonQuickActionsBar: View {
         Button(action: action) {
             actionCardLabel(icon: icon, label: label, badgeVisible: false)
         }
-        .buttonStyle(ActionCardButtonStyle())
         .accessibilityLabel(enabled ? label : "\(label), unavailable")
         .accessibilityHint(enabled ? hint : disabledHint)
         .disabled(!enabled)
-        .opacity(!enabled && !viewModel.person.contactUnavailable ? 0.5 : 1.0)
     }
 
-    /// Visual presentation of the card (icon + optional badge + label).
-    /// Used as either a Button's content (Email) or a Menu's label (Call, Message).
+    /// Visual presentation of the action (symbol over label, plus a dot
+    /// when a messenger preference is set). Used as a Button's content
+    /// (Email) or a Menu's label (Call, Message); the system `.bordered`
+    /// style draws the button.
     private func actionCardLabel(
         icon: String,
         label: String,
         badgeVisible: Bool
     ) -> some View {
-        VStack(spacing: DS.Spacing.sm) {
-            ZStack(alignment: .topTrailing) {
-                Image(systemName: icon)
-                    .font(.title2)
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(DS.Colors.actionButtonIconCircleOpacity)
-                    .clipShape(Circle())
-                if badgeVisible {
-                    Circle()
-                        .fill(DS.Colors.accent)
-                        .frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(DS.Colors.actionButtonBackground, lineWidth: 1.5))
-                        .offset(x: 2, y: -2)
-                        .accessibilityHidden(true)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(spacing: DS.Spacing.sm))
+            : AnyLayout(VStackLayout(spacing: DS.Spacing.xs))
+        return layout {
+            Image(systemName: icon)
+                .font(.title3)
+                .overlay(alignment: .topTrailing) {
+                    if badgeVisible {
+                        Circle()
+                            .fill(DS.Colors.accent)
+                            .frame(width: 8, height: 8)
+                            .offset(x: 6, y: -2)
+                            .accessibilityHidden(true)
+                    }
                 }
-            }
             Text(label)
                 .font(DS.Typography.contactCardMeta)
-                .foregroundStyle(.white)
-                .lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 80)
-        .background(DS.Colors.actionButtonBackground)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.lg))
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.lg)
-                .stroke(DS.Colors.actionButtonBorder, lineWidth: 1)
-        )
-        .shadow(color: DS.Colors.actionButtonShadow, radius: 6, y: 2)
-    }
-}
-
-// MARK: - Action Card Button Style
-
-struct ActionCardButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+        .frame(maxWidth: .infinity, minHeight: DS.Spacing.tapTarget)
     }
 }
