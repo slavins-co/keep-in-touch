@@ -282,10 +282,14 @@ struct PersonDetailView: View {
         switch sheet {
         case .logTouch:
             LogTouchModal { method, notes, date, timeOfDay in
-                if viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) {
-                    Haptics.success()
+                // Close only after a successful save; otherwise the sheet stays
+                // open with the typed notes and says so (#369).
+                guard viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
+                    return false
                 }
+                Haptics.success()
                 closeSheet()
+                return true
             }
         case .editTouch(let touch):
             EditTouchModal(touch: touch, onSave: { method, notes, timeOfDay in
@@ -521,15 +525,17 @@ struct PersonDetailView: View {
 
     private func logTouchAndArmUndo(method: TouchMethod) {
         Haptics.light()
-        viewModel.logTouch(method: method, notes: nil, date: Date())
-        pendingQuickActionTouch = viewModel.touchEvents.first
+        // Arm Undo only for the touch this tap saved; if the save failed there
+        // is nothing to undo, and the previous event is a real touch (#369).
+        guard let touch = viewModel.saveNewTouch(method: method, notes: nil, date: Date()) else { return }
+        pendingQuickActionTouch = touch
         pendingQuickActionMethod = method
     }
 
     private func quickActionUndoBanner(method: TouchMethod) -> some View {
         undoBanner(
             icon: "checkmark.circle.fill",
-            text: "Logged \(method.rawValue.lowercased()). Didn't connect?",
+            text: "Logged \(method.displayName.lowercased()). Didn't connect?",
             color: DS.Colors.statusAllGood
         ) {
             if let touch = pendingQuickActionTouch { viewModel.deleteTouch(touch) }

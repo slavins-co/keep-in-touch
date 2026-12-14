@@ -87,10 +87,17 @@ struct TouchMethodPicker: View {
         VStack(spacing: DS.Spacing.xs) {
             Image(systemName: icon)
                 .font(.title2)
+                .foregroundStyle(isSelected ? DS.Colors.accent : DS.Colors.primaryText)
+            // Two lines and a growing tile, so "In person" is not clipped to
+            // "In p..." at large Dynamic Type on narrow phones (#369).
+            // Primary text keeps the selected label readable in dark mode.
             Text(text)
                 .font(DS.Typography.caption)
                 .fontWeight(isSelected ? .semibold : .regular)
-                .lineLimit(1)
+                .foregroundStyle(DS.Colors.primaryText)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, DS.Spacing.sm)
@@ -106,7 +113,6 @@ struct TouchMethodPicker: View {
                     .strokeBorder(DS.Colors.accent, lineWidth: 1)
             }
         }
-        .foregroundStyle(isSelected ? AnyShapeStyle(DS.Colors.accent) : AnyShapeStyle(DS.Colors.primaryText))
     }
 
     @ViewBuilder
@@ -140,7 +146,7 @@ struct TouchMethodPicker: View {
             .navigationTitle("More")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { showingMoreSheet = false }
                 }
             }

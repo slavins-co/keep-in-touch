@@ -15,7 +15,11 @@ struct LogTouchModal: View {
     @State private var touchDate = Date()
     @State private var selectedTimeOfDay: TimeOfDay?
 
-    let onSave: (TouchMethod, String?, Date, TimeOfDay?) -> Void
+    @State private var showSaveFailed = false
+
+    /// Returns true when the touch was saved. The sheet stays open on false,
+    /// so typed notes are not lost (#369).
+    let onSave: (TouchMethod, String?, Date, TimeOfDay?) -> Bool
 
     var body: some View {
         NavigationStack {
@@ -37,11 +41,19 @@ struct LogTouchModal: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        onSave(selectedMethod, notes.isEmpty ? nil : notes, touchDate, selectedTimeOfDay)
-                        dismiss()
+                        if onSave(selectedMethod, notes.isEmpty ? nil : notes, touchDate, selectedTimeOfDay) {
+                            dismiss()
+                        } else {
+                            showSaveFailed = true
+                        }
                     }
                 }
             }
+        }
+        .alert("Couldn't save", isPresented: $showSaveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your notes are still here. Please try again.")
         }
         .presentationDetents([.medium, .large])
     }
