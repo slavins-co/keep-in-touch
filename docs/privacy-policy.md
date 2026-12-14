@@ -1,56 +1,72 @@
 # Privacy Policy for Keep In Touch
 
-**Last updated:** February 27, 2026
+**Last updated:** December 14, 2026
 
-Keep In Touch is a privacy-first personal CRM app. Your relationship data stays on your device.
+Keep In Touch is a personal relationship reminder app. Your data stays on your device. There are no accounts, no ads, and no tracking.
 
-## Data Collection
+## What stays on your device
 
-- We do **not** collect any personal data (names, phone numbers, emails, or relationship details)
-- We do **not** use advertising frameworks or sell data
-- We do **not** require App Tracking Transparency (ATT) permission
+The app stores this in a database on your device:
 
-## Anonymous Usage Analytics
+- the people you choose to track: display name, nickname, initials, birthday, and a link to the matching contact
+- your frequencies, groups, and settings
+- your touch history: dates, how you got in touch, and any notes you write
 
-We use the privacy-friendly analytics service TelemetryDeck (provider: TelemetryDeck GmbH, Von-der-Tann-Str. 54, 86159 Augsburg, Germany) to analyze usage data, in order to improve the app experience. The use is based on Art. 6 para. 1 lit. b GDPR, as we require reliable and efficient tools for collecting app usage data in order to fulfill the contract with you, our customer.
+Phone numbers and email addresses are not stored. When you tap to call, message, or email someone, the app looks the number or address up in your Contacts at that moment.
 
-### What data is transferred?
-The data processed by TelemetryDeck is completely anonymized and does not allow any conclusions to be drawn about personal information.
+The data is kept with iOS file protection (available once you have unlocked your device after a restart). It is not sent to us or to any server. The app has no cloud sync. If you use iCloud Backup, iOS may include the app's data in your device backup, which Apple manages.
 
-The following data is collected, among other things:
-- an anonymized, untraceable user ID (per app installation),
-- actions defined by the app publisher (e.g., "app launched," "settings opened"),
-- a rounded timestamp (to the nearest hour),
-- device metadata (e.g., system version, app version, device type),
-- additional metadata defined by the app publisher (e.g., "number of items in the database").
+The database sits in a container shared between the app and its widgets, so widgets can show your reminders. Nothing leaves your device through widgets.
 
-What is not stored?
-- No IP addresses (not in logs, not in the database),
-- No cookies or tracking technologies,
-- No persistent identifiers that could be traced back to individuals.
+## Contacts
 
-The source code of the TelemetryDeck SDK is completely open source and available on GitHub: https://github.com/TelemetryDeck
+The app asks for access to your Contacts only to let you pick people to track. It reads:
 
-Further information on the exact data processing by TelemetryDeck can be found at: https://telemetrydeck.com/privacy and at https://telemetrydeck.com/docs/guides/privacy-faq/
+- name, nickname, and organization
+- birthday
+- phone numbers and email addresses, only when you tap to contact someone, and never saved
+- a small contact photo, loaded when shown and never saved
 
-## Contacts Access
-
-- The app accesses your device contacts solely to display names for relationship tracking
-- Contact data is read on-demand and never stored separately
-- Only names and identifiers are used — no phone numbers or emails are stored in app data
-
-## Local Storage
-
-- All app data is stored locally using Apple's Core Data framework
-- Data is encrypted at rest by iOS
-- No cloud sync in the current version
+You can use limited access or deny access. The app keeps working with the people you already added.
 
 ## Notifications
 
-- The app uses local notifications only
-- No push notification servers are involved
-- Notification content is generated entirely on-device
+Reminders are local notifications made on your device. No push server is involved. You can hide contact names in notifications in Settings.
+
+## Anonymous usage analytics
+
+The app uses TelemetryDeck, a privacy-focused analytics service, to count how features are used. It sends:
+
+- the name of an action, such as "app launched" or "data exported"
+- simple counts or categories, such as a number of items or an export format
+- an anonymous random ID for the installation
+- basic device details: app version, iOS version, device type
+- a timestamp
+
+It never sends names, contacts, notes, birthdays, or anything you type. TelemetryDeck does not store IP addresses and does not use cookies. More information: https://telemetrydeck.com/privacy
+
+You can turn this off at any time in Settings > Data & Privacy > Anonymous Usage Analytics. When it is off, no analytics are sent.
+
+## Purchases
+
+Keep In Touch Pro is an optional purchase handled entirely by Apple. We never see your payment details or Apple ID. The app only learns whether Pro is unlocked. You can restore a previous purchase from the Pro screen.
+
+## Exports
+
+If you export your data, the app creates a file (JSON or CSV) that includes names, groups, touch history, and notes. You decide where it goes through the iOS share sheet. We never receive it.
+
+## No tracking or ads
+
+The app has no advertising, does not sell or share your data, and does not track you across other apps or websites.
+
+## Children
+
+The app is not directed at children and collects no personal information from anyone.
+
+## Changes
+
+If this policy changes, the date above will change with it.
 
 ## Contact
 
-If you have questions about this privacy policy, contact us at slavintech@gmail.com
+Questions about privacy: kit@slavins.co
