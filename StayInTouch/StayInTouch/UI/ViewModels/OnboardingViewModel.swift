@@ -13,7 +13,7 @@ import UserNotifications
 
 @MainActor
 final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
-    enum Step {
+    enum Step: Hashable {
         case welcome
         case contactsPermission
         case contactsRequired
@@ -21,17 +21,24 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         case groupAssignment
         case lastTouchSeeding
         case notificationsPermission
-        case notificationsSkipped
     }
 
     @Published var isLoading = true
     @Published var isOnboardingCompleted = false
     @Published var isCompleting = false
     @Published var isImporting = false
-    @Published var step: Step = .welcome
-    private(set) var stepHistory: [Step] = []
 
-    var canGoBack: Bool { !stepHistory.isEmpty }
+    /// First screen of the navigation stack. Welcome until contacts are
+    /// imported; then notifications, so back can never return to the
+    /// pre-import steps and re-run the import.
+    @Published private(set) var rootStep: Step = .welcome
+    /// Steps pushed on top of `rootStep`, bound to the `NavigationStack`.
+    @Published private(set) var path: [Step] = []
+
+    /// The screen on top of the stack.
+    var step: Step { path.last ?? rootStep }
+
+    var canGoBack: Bool { !path.isEmpty && !isImporting && !isCompleting }
 
     var showsProgress: Bool { step != .welcome }
 
@@ -45,7 +52,6 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         case .groupAssignment:         return 0.5
         case .lastTouchSeeding:        return 0.7
         case .notificationsPermission: return 0.85
-        case .notificationsSkipped:    return 0.95
         }
     }
 
@@ -53,6 +59,14 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     @Published var selectedContactIds: Set<String> = []
     @Published var searchText = ""
     @Published var useDemoData = false
+
+    /// Set by the picker from `PurchaseManager`. Pro removes the free cap.
+    @Published var isPro = false {
+        didSet { if isPro { showsCapNotice = false } }
+    }
+    /// True after a free user tried to pick one person past the cap; the
+    /// picker shows an inline explanation with a way to Pro.
+    @Published private(set) var showsCapNotice = false
 
     @Published var cadences: [Cadence] = []
     @Published var selectedCadenceId: UUID?
@@ -64,6 +78,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     private let cadenceRepository: CadenceRepository
     private let settingsRepository: AppSettingsRepository
     private let contactImportService: ContactImportService
+    private let contactsAuthorizationStatus: () -> CNAuthorizationStatus
 
     private var settings: AppSettings?
 
@@ -72,8 +87,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         personRepository: PersonRepository? = nil,
         cadenceRepository: CadenceRepository? = nil,
         touchEventRepository: TouchEventRepository? = nil,
-        settingsRepository: AppSettingsRepository? = nil
+        settingsRepository: AppSettingsRepository? = nil,
+        contactsAuthorizationStatus: @escaping () -> CNAuthorizationStatus = { CNContactStore.authorizationStatus(for: .contacts) }
     ) {
+        self.contactsAuthorizationStatus = contactsAuthorizationStatus
         self.coreDataStack = coreDataStack
         let context = coreDataStack.viewContext
         let personRepo = personRepository ?? CoreDataPersonRepository(context: context)
@@ -104,14 +121,32 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         return contacts.filter { $0.displayName.localizedCaseInsensitiveContains(searchText) }
     }
 
+    /// iOS 18+ limited Contacts access: only the people the user shared.
+    var isLimitedAccess: Bool {
+        ContactImportService.isLimitedAccess(contactsAuthorizationStatus())
+    }
+
+    /// Limited access with nobody shared yet: the picker offers the system
+    /// contact access picker instead of an empty list.
+    var showsLimitedEmptyState: Bool {
+        isLimitedAccess && contacts.isEmpty
+    }
+
     func start() {
-        stepHistory = []
-        step = .welcome
+        rootStep = .welcome
+        path = []
     }
 
     func goBack() {
-        guard let previousStep = stepHistory.popLast() else { return }
-        step = previousStep
+        guard canGoBack else { return }
+        path.removeLast()
+    }
+
+    /// Writes from the `NavigationStack` (back button, swipe-back). Ignored
+    /// while importing or completing, when going back is not allowed.
+    func updatePath(_ newPath: [Step]) {
+        guard !isImporting, !isCompleting else { return }
+        path = newPath
     }
 
     func goToContactsPermission() {
@@ -151,11 +186,45 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func toggleSelection(for contactId: String) {
-        if selectedContactIds.contains(contactId) {
-            selectedContactIds.remove(contactId)
+        var newSelection = selectedContactIds
+        if newSelection.contains(contactId) {
+            newSelection.remove(contactId)
         } else {
-            selectedContactIds.insert(contactId)
+            newSelection.insert(contactId)
         }
+        updateSelection(newSelection)
+    }
+
+    /// Applies a selection from the picker. Removals always apply. A free user
+    /// can add people up to the free limit; a pick past it is not selected and
+    /// shows the cap notice instead. Continue is never blocked by the cap.
+    func updateSelection(_ newSelection: Set<String>) {
+        var result = selectedContactIds.intersection(newSelection)
+        var blocked = false
+        for contactId in newSelection.subtracting(selectedContactIds).sorted() {
+            if ContactCapGate.wouldExceedFreeLimit(currentTrackedCount: result.count, adding: 1, isPro: isPro) {
+                blocked = true
+            } else {
+                result.insert(contactId)
+            }
+        }
+
+        if blocked {
+            AnalyticsService.track("pro.cap_blocked", parameters: ["source": "onboarding", "attempted": String(result.count + 1)])
+            showsCapNotice = true
+        } else if result.count < ProConfig.freeContactLimit {
+            showsCapNotice = false
+        }
+        selectedContactIds = result
+    }
+
+    /// Called after the system contact access picker closes (limited access).
+    /// Reloads the shared contacts and selects the newly shared people, within
+    /// the free cap.
+    func contactAccessPickerDidFinish(newlySharedIds: [String]) async {
+        await loadContacts()
+        let known = Set(contacts.map(\.identifier))
+        updateSelection(selectedContactIds.union(newlySharedIds.filter(known.contains)))
     }
 
     func continueFromContactPicker() {
@@ -180,7 +249,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         Task {
             defer { isImporting = false }
             await importSelectedContacts()
-            pushAndNavigate(to: .notificationsPermission)
+            // Imported people are persisted, so the earlier steps must not be
+            // re-run: notifications becomes the new root and the path empties.
+            rootStep = .notificationsPermission
+            path = []
         }
     }
 
@@ -197,24 +269,16 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
 
         updateNotificationsEnabled(granted)
 
-        if granted {
-            completeOnboarding()
-        } else {
-            pushAndNavigate(to: .notificationsSkipped)
-        }
+        // Denied or allowed, onboarding is done; Settings can turn reminders on later.
+        completeOnboarding()
     }
 
     func skipNotifications() {
-        pushAndNavigate(to: .notificationsSkipped)
-    }
-
-    func finishFromNotificationsSkipped() {
         completeOnboarding()
     }
 
     private func pushAndNavigate(to newStep: Step) {
-        stepHistory.append(step)
-        step = newStep
+        path.append(newStep)
     }
 
     private func loadSettingsAndGroups() {
@@ -293,12 +357,11 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         }
         self.settings = settings
 
-        // Phase 1: Fill progress bar to 100%
+        // Fill the progress view, then hand off to Home (ContentView cross-fades).
+        guard !isCompleting else { return }
         isCompleting = true
-
-        // Phase 2: Transition to home after animation completes
         Task {
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: .milliseconds(Int(MotionPolicy.duration * 1000)))
             isOnboardingCompleted = true
         }
     }
