@@ -39,9 +39,12 @@ final class HomeViewModel: ObservableObject {
     /// artifact — showing "reached out to everyone" when other slices
     /// have overdue people would be misleading (parallels the fix in
     /// PR #282 for the widget's `hasTrackedPeople` under group filter).
-    /// Also suppressed on a fresh install (use `EmptyStateView`).
+    /// Also suppressed on a fresh install (use `EmptyStateView`), and when
+    /// the "Next up" summary is showing: the summary replaces the banner so
+    /// the two never stack (#382 review).
     var showsAllCaughtUpBanner: Bool {
-        overduePeople.isEmpty
+        summary == nil
+            && overduePeople.isEmpty
             && dueSoonPeople.isEmpty
             && !allGoodPeople.isEmpty
             && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

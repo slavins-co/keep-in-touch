@@ -35,6 +35,9 @@ struct WalkthroughOverlayView: View {
             .accessibilityAction(named: Text("Skip tutorial")) { coordinator.skip() }
         }
         .ignoresSafeArea()
+        .onChange(of: Set(anchors.keys), initial: true) { _, ids in
+            coordinator.updateAvailableAnchors(ids)
+        }
     }
 
     @ViewBuilder

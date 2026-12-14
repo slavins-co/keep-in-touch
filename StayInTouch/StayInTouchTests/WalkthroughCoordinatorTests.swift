@@ -63,6 +63,31 @@ final class WalkthroughCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.isPresentingDemoDetail)
     }
 
+    func test_advance_skipsHomeStepsWhoseAnchorIsAbsent() {
+        coordinator.start()
+        // Only the Later section is on screen; Reach out, Coming up and the
+        // toolbar filter did not advertise bounds.
+        coordinator.updateAvailableAnchors([TutorialAnchor.sectionAllGood])
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .homeAllGood)
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .homeSearch, "Filters skipped; search is a centered card")
+        coordinator.back()
+        XCTAssertEqual(coordinator.currentStep, .homeAllGood)
+        coordinator.back()
+        XCTAssertEqual(coordinator.currentStep, .welcome)
+    }
+
+    func test_advance_withNoHomeAnchors_goesWelcomeToSearchToDetail() {
+        coordinator.start()
+        coordinator.updateAvailableAnchors([])
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .homeSearch)
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .detailHero)
+        XCTAssertTrue(coordinator.isPresentingDemoDetail)
+    }
+
     func test_advance_atFinalStep_marksComplete_persistsFlag() async {
         coordinator.start()
         // Advance to .detailWrap (13th step, index 13).

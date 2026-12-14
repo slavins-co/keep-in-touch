@@ -145,12 +145,12 @@ struct HomeView: View {
                     AllCaughtUpView()
                         .listRowBackground(Color.clear)
                 }
-            } else {
-                personSection("Reach out", people: viewModel.overduePeople, anchor: TutorialAnchor.sectionOverdue,
-                              calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
-                personSection("Coming up", people: viewModel.dueSoonPeople, anchor: TutorialAnchor.sectionDueSoon,
-                              calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
             }
+
+            personSection("Reach out", people: viewModel.overduePeople, anchor: TutorialAnchor.sectionOverdue,
+                          calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
+            personSection("Coming up", people: viewModel.dueSoonPeople, anchor: TutorialAnchor.sectionDueSoon,
+                          calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
 
             personSection("Later", people: viewModel.allGoodPeople, anchor: TutorialAnchor.sectionAllGood,
                           calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
@@ -293,7 +293,7 @@ struct HomeView: View {
             Button(selectionCoordinator.isSelectMode ? "Done" : "Select") {
                 toggleSelectMode()
             }
-            .disabled(!hasAnyPeople && !selectionCoordinator.isSelectMode)
+            .disabled(viewModel.allPeople.isEmpty && !selectionCoordinator.isSelectMode)
             .accessibilityHint(selectionCoordinator.isSelectMode
                                ? "Leaves selection without logging"
                                : "Selects several people to log one connection for all of them")

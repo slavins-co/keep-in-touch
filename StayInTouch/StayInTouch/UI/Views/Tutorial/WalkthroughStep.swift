@@ -49,11 +49,14 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         switch self {
         case .welcome, .detailWrap:
             return nil
+        // System search (`.searchable`) lives in UIKit chrome we cannot
+        // anchor, so this step is a centered card (#382).
+        case .homeSearch:
+            return nil
         case .homeOverdue:        return TutorialAnchor.sectionOverdue
         case .homeDueSoon:        return TutorialAnchor.sectionDueSoon
         case .homeAllGood:        return TutorialAnchor.sectionAllGood
         case .homeFilters:        return TutorialAnchor.homeFilters
-        case .homeSearch:         return TutorialAnchor.searchBar
         case .detailHero:         return TutorialAnchor.personHero
         case .detailQuickActions: return TutorialAnchor.personQuickActions
         case .detailLogTouch:     return TutorialAnchor.personLogTouch
@@ -67,9 +70,9 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .welcome:                return "Welcome to Keep In Touch"
-        case .homeOverdue:            return "Overdue"
-        case .homeDueSoon:            return "Due Soon"
-        case .homeAllGood:            return "All Good"
+        case .homeOverdue:            return "Reach out"
+        case .homeDueSoon:            return "Coming up"
+        case .homeAllGood:            return "Later"
         case .homeFilters:            return "Filter your list"
         case .homeSearch:             return "Find someone fast"
         case .detailHero:             return "Meet Alex"
@@ -88,7 +91,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .welcome:
             return "Let's take a quick tour so you can get the most out of it."
         case .homeOverdue:
-            return "These are the folks you haven't reached out to in a while. They'll always sit at the top."
+            return "These are the folks you haven't reached out to in a while. They always sit at the top."
         case .homeDueSoon:
             return "Coming up on their next check-in. A gentle heads-up before they slip."
         case .homeAllGood:
@@ -96,7 +99,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .homeFilters:
             return "Narrow by Frequency to focus on a specific cadence, or by Group to zoom into a circle like Work or Family."
         case .homeSearch:
-            return "Search by name or nickname when you need to log a touch in a hurry. Let's see what a contact looks like."
+            return "Pull down on the list to search by name or nickname when you need to log a touch in a hurry. Let's see what a contact looks like."
         case .detailHero:
             return "The header shows their nickname, birthday, and how long since you last connected."
         case .detailQuickActions:
@@ -144,7 +147,6 @@ enum TutorialAnchor {
     static let sectionDueSoon        = "section-duesoon"
     static let sectionAllGood        = "section-allgood"
     static let homeFilters           = "home-filters"
-    static let searchBar             = "search-bar"
     static let personHero            = "person-hero"
     static let personQuickActions    = "person-quick-actions"
     static let personLogTouch        = "person-log-touch"
