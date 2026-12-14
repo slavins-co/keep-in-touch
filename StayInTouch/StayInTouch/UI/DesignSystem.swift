@@ -35,6 +35,12 @@ enum DS {
         /// black is about 9.5:1 on both (#404). Same in both appearances
         /// because the fills do not adapt.
         static let onStatusFill = Color.black
+        /// Row status text for overdue / due soon (#405). System red and
+        /// orange are 3.6:1 and 2.2:1 on white, so light mode uses their
+        /// increased-contrast variants (5.4:1, 5.3:1); dark mode keeps the
+        /// standard dark system colors (5.0:1, 8.3:1 on the cell).
+        static let statusOverdueText = adaptive(light: "D70015", dark: "FF453A")
+        static let statusDueSoonText = adaptive(light: "C93400", dark: "FF9F0A")
 
         // Accent & Actions
         static let accent = Color.accentColor
@@ -354,14 +360,15 @@ enum DS {
         // MARK: Theme-Aware Avatar Colors
 
         /// Returns muted background and text colors for avatars based on color scheme.
-        /// Light mode: stored hex as background, white text.
+        /// Light mode: stored hex as background, a dark same-hue ink that
+        /// passes WCAG AA (`AvatarColors.lightModeTextHex`, #405).
         /// Dark mode: muted variants per dark mode addendum spec, sourced
         /// from `AvatarColors.entries` so a new palette color resolves in
         /// both modes without a parallel edit here. Unknown hexes fall
         /// back to accent green.
         static func avatarColors(for hex: String, scheme: ColorScheme) -> (background: Color, text: Color) {
             guard scheme == .dark else {
-                return (Color(hex: hex), .white)
+                return (Color(hex: hex), Color(hex: AvatarColors.lightModeTextHex(forBackground: hex)))
             }
             guard let entry = AvatarColors.entry(forLightHex: hex) else {
                 // Accent green fallback

@@ -32,21 +32,25 @@ enum AvatarColors {
         let darkBackgroundHex: String
         /// Dark-mode text color on the dark background.
         let darkTextHex: String
+        /// Light-mode initials color on `lightHex`. A dark ink of the same
+        /// hue: white failed WCAG AA on every pastel here (1.4-2.8:1, #405).
+        let lightTextHex: String
     }
 
-    /// Palette entries. Values **byte-identical** to the prior
-    /// `palette: [String]` and the prior `DS.Colors.avatarColors(for:scheme:)`
-    /// switch. See `Color.normalize(hex:)` for the normalization used to
+    /// Palette entries. `lightHex` and the dark values are unchanged from
+    /// the prior `palette: [String]` and `DS.Colors.avatarColors` switch;
+    /// `lightTextHex` reuses each dark background as ink (green needs a
+    /// deeper one to clear 4.5:1). See `Color.normalize(hex:)` for the normalization used to
     /// match a stored hex against an entry.
     static let entries: [PaletteEntry] = [
-        PaletteEntry(lightHex: "#FF6B6B", darkBackgroundHex: "3D2010", darkTextHex: "FDBA74"),  // Red / Orange-ish
-        PaletteEntry(lightHex: "#4ECDC4", darkBackgroundHex: "0D3D3D", darkTextHex: "5EEAD4"),  // Teal
-        PaletteEntry(lightHex: "#95E1D3", darkBackgroundHex: "0D3D3D", darkTextHex: "5EEAD4"),  // Mint
-        PaletteEntry(lightHex: "#F38181", darkBackgroundHex: "3D2010", darkTextHex: "FDBA74"),  // Pink-Red
-        PaletteEntry(lightHex: "#AA96DA", darkBackgroundHex: "2D1B4E", darkTextHex: "D8B4FE"),  // Purple
-        PaletteEntry(lightHex: "#FCBAD3", darkBackgroundHex: "2D1B4E", darkTextHex: "D8B4FE"),  // Light Pink
-        PaletteEntry(lightHex: "#FFD93D", darkBackgroundHex: "3D2E10", darkTextHex: "FCD34D"),  // Yellow / Amber
-        PaletteEntry(lightHex: "#6BCB77", darkBackgroundHex: "2D5040", darkTextHex: "4ADE80")   // Green
+        PaletteEntry(lightHex: "#FF6B6B", darkBackgroundHex: "3D2010", darkTextHex: "FDBA74", lightTextHex: "3D2010"),  // Red / Orange-ish
+        PaletteEntry(lightHex: "#4ECDC4", darkBackgroundHex: "0D3D3D", darkTextHex: "5EEAD4", lightTextHex: "0D3D3D"),  // Teal
+        PaletteEntry(lightHex: "#95E1D3", darkBackgroundHex: "0D3D3D", darkTextHex: "5EEAD4", lightTextHex: "0D3D3D"),  // Mint
+        PaletteEntry(lightHex: "#F38181", darkBackgroundHex: "3D2010", darkTextHex: "FDBA74", lightTextHex: "3D2010"),  // Pink-Red
+        PaletteEntry(lightHex: "#AA96DA", darkBackgroundHex: "2D1B4E", darkTextHex: "D8B4FE", lightTextHex: "2D1B4E"),  // Purple
+        PaletteEntry(lightHex: "#FCBAD3", darkBackgroundHex: "2D1B4E", darkTextHex: "D8B4FE", lightTextHex: "2D1B4E"),  // Light Pink
+        PaletteEntry(lightHex: "#FFD93D", darkBackgroundHex: "3D2E10", darkTextHex: "FCD34D", lightTextHex: "3D2E10"),  // Yellow / Amber
+        PaletteEntry(lightHex: "#6BCB77", darkBackgroundHex: "2D5040", darkTextHex: "4ADE80", lightTextHex: "1F3D30")   // Green
     ]
 
     /// Hexes the legacy `palette: [String]` exposed — retained for
@@ -57,6 +61,35 @@ enum AvatarColors {
 
     static func randomHex() -> String {
         palette.randomElement() ?? "#FF6B6B"
+    }
+
+    /// Near-black ink for unknown light backgrounds (system label black).
+    static let darkInkHex = "1C1C1E"
+
+    /// Initials color for a light-mode avatar background: the entry's own
+    /// ink, or for a hex outside the palette, whichever of white and
+    /// `darkInkHex` has the higher contrast.
+    static func lightModeTextHex(forBackground hex: String) -> String {
+        if let entry = entry(forLightHex: hex) { return entry.lightTextHex }
+        let white = "FFFFFF"
+        return contrastRatio(hex, white) >= contrastRatio(hex, darkInkHex) ? white : darkInkHex
+    }
+
+    /// WCAG 2 contrast ratio between two `RRGGBB` hexes (1...21).
+    static func contrastRatio(_ a: String, _ b: String) -> Double {
+        let la = relativeLuminance(a)
+        let lb = relativeLuminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+
+    private static func relativeLuminance(_ hex: String) -> Double {
+        var value: UInt64 = 0
+        Scanner(string: Color.normalize(hex: hex)).scanHexInt64(&value)
+        let channels = [(value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF].map { raw -> Double in
+            let c = Double(raw) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
     }
 
     /// Looks up a palette entry whose `lightHex` matches the supplied
