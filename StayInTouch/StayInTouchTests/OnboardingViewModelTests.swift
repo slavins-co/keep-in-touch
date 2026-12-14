@@ -379,6 +379,37 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(sut.step, .notificationsPermission)
     }
 
+    func testFailedImportKeepsBackPathForRetry() async throws {
+        // An empty in-memory store has no cadences, so the import service cannot
+        // assign one and reports failure: nothing is saved, so back must still work.
+        let emptyStack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let vm = OnboardingViewModel(
+            coreDataStack: emptyStack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo
+        )
+        let contact = ContactSummary(identifier: "abc123", displayName: "Alice", initials: "AL")
+        vm.contacts = [contact]
+        vm.selectedContactIds = ["abc123"]
+        vm.continueFromContactPicker()
+        vm.continueFromGroupAssignment()
+        XCTAssertEqual(vm.step, .lastTouchSeeding)
+
+        vm.continueFromLastTouchSeeding()
+        // Poll for the import Task to finish instead of a fixed sleep (CI timing).
+        let deadline = Date().addingTimeInterval(5)
+        while vm.isImporting || !vm.canGoBack, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        XCTAssertFalse(vm.isImporting)
+        XCTAssertEqual(vm.step, .lastTouchSeeding, "A failed import stays on this step so the user can retry")
+        XCTAssertTrue(vm.canGoBack, "A failed import must keep the back path")
+        vm.goBack()
+        XCTAssertEqual(vm.step, .groupAssignment)
+    }
+
     func testProgressFractionAtLastTouchSeeding() {
         let contact = ContactSummary(identifier: "abc123", displayName: "Alice", initials: "AL")
         sut.contacts = [contact]

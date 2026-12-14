@@ -171,7 +171,18 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         if granted {
             await loadContacts()
             pushAndNavigate(to: .contactPicker)
+        } else {
+            // The status just changed to denied; re-render so the button
+            // switches to "Open Settings".
+            refreshContactsAccessStatus()
         }
+    }
+
+    /// `contactsAccessNeedsSettings` reads live system state that SwiftUI
+    /// cannot observe; call this when that state may have changed (after a
+    /// prompt, or on returning to the foreground from Settings).
+    func refreshContactsAccessStatus() {
+        objectWillChange.send()
     }
 
     func continueFromContactsRequired() {
@@ -210,10 +221,16 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         isImporting = true
         Task {
             defer { isImporting = false }
-            await importSelectedContacts()
-            // Imported people are persisted; earlier steps must not be re-run.
-            stepHistory = []
-            step = .notificationsPermission
+            if await importSelectedContacts() {
+                // Imported people are persisted; earlier steps must not be re-run.
+                stepHistory = []
+                step = .notificationsPermission
+            } else {
+                // Nothing was saved: stay on this step with the back path intact so
+                // the user can retry (the import service de-dups by cnIdentifier and
+                // cleans up partial saves, so a retry is safe).
+                ErrorToastManager.shared.show(.saveFailed("Onboarding"))
+            }
         }
     }
 
@@ -266,10 +283,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         contacts = result
     }
 
-    private func importSelectedContacts() async {
-        guard !selectedContactIds.isEmpty else { return }
+    private func importSelectedContacts() async -> Bool {
+        guard !selectedContactIds.isEmpty else { return true }
         let selected = contacts.filter { selectedContactIds.contains($0.identifier) }
-        await contactImportService.importSelectedContacts(
+        return await contactImportService.importSelectedContacts(
             selected,
             groupAssignments: contactGroupSelections,
             lastTouchSelections: contactLastTouchSelections
