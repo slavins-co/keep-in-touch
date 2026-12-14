@@ -9,7 +9,9 @@ import CoreData
 import Foundation
 
 enum ContactsSyncService {
-    /// - Parameters (test seams, defaults are production wiring):
+    /// All parameters are test seams; the defaults are the production wiring.
+    ///
+    /// - Parameters:
     ///   - isAuthorized: whether Contacts access is already granted.
     ///   - fetch: reads all contacts; may throw.
     ///   - context: background context to sync into.
@@ -64,6 +66,7 @@ enum ContactsSyncService {
             // An empty result while tracked people hold cnIdentifiers is
             // indistinguishable from a silent fetch failure; skip the diff.
             if byId.isEmpty, people.contains(where: { $0.cnIdentifier != nil }) {
+                AppLogger.logWarning("Contacts fetch returned no contacts while tracked people are linked; skipping sync diff", category: AppLogger.contacts)
                 return []
             }
             let now = Date()
