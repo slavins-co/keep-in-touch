@@ -210,7 +210,7 @@ final class PersonStatusServiceTests: XCTestCase {
     /// Equivalence test: partition() must produce the SAME sets the prior
     /// HomeViewModel.applyFilters() implementation produced — i.e. matches
     /// the existing `overduePeople`/`dueSoonPeople` helpers exactly, plus a
-    /// "lastTouchAt desc" sort for the All Good bucket.
+    /// "soonest due first" sort for the All Good bucket.
     func testPartitionMatchesLegacyComputation() {
         let cadenceId = UUID()
         let now = Date()
@@ -249,14 +249,14 @@ final class PersonStatusServiceTests: XCTestCase {
         let legacyAllGood = people
             .filter { !$0.isPaused }
             .filter { FrequencyCalculator(referenceDate: now).status(for: $0, in: [cadence]) == .onTrack }
-            .sorted { ($0.lastTouchAt ?? .distantPast) > ($1.lastTouchAt ?? .distantPast) }
+            .sorted { ($0.lastTouchAt ?? .distantPast) < ($1.lastTouchAt ?? .distantPast) }
 
         XCTAssertEqual(buckets.overdue.map { $0.id }, legacyOverdue.map { $0.id }, "Overdue bucket must match legacy ordering and membership")
         XCTAssertEqual(buckets.dueSoon.map { $0.id }, legacyDueSoon.map { $0.id }, "Due Soon bucket must match legacy ordering and membership")
         XCTAssertEqual(buckets.onTrack.map { $0.id }, legacyAllGood.map { $0.id }, "All Good bucket must match legacy ordering and membership")
     }
 
-    func testPartitionOnTrackSortedByLastTouchDescending() {
+    func testPartitionOnTrackSortedByDueDateAscending() {
         let cadenceId = UUID()
         let now = Date()
         let cal = Calendar.current
@@ -273,14 +273,41 @@ final class PersonStatusServiceTests: XCTestCase {
             modifiedAt: now
         )
 
+        // Touched longest ago = due soonest, so it leads (the old sort put
+        // the most recently touched first).
         let oldest = makePerson(name: "Oldest", cadenceId: cadenceId, lastTouchAt: cal.date(byAdding: .day, value: -10, to: now))
         let middle = makePerson(name: "Middle", cadenceId: cadenceId, lastTouchAt: cal.date(byAdding: .day, value: -5, to: now))
         let newest = makePerson(name: "Newest", cadenceId: cadenceId, lastTouchAt: cal.date(byAdding: .day, value: -1, to: now))
 
         let service = PersonStatusService(referenceDate: now)
-        let buckets = service.partition([oldest, newest, middle], cadences: [cadence])
+        let buckets = service.partition([newest, oldest, middle], cadences: [cadence])
 
-        XCTAssertEqual(buckets.onTrack.map { $0.displayName }, ["Newest", "Middle", "Oldest"])
+        XCTAssertEqual(buckets.onTrack.map { $0.displayName }, ["Oldest", "Middle", "Newest"])
+    }
+
+    func testPartitionOnTrackTiesBreakByName() {
+        let cadenceId = UUID()
+        let now = Date()
+        let touched = Calendar.current.date(byAdding: .day, value: -2, to: now)
+
+        let cadence = Cadence(
+            id: cadenceId,
+            name: "Monthly",
+            frequencyDays: 30,
+            warningDays: 3,
+            colorHex: nil,
+            isDefault: true,
+            sortOrder: 0,
+            createdAt: now,
+            modifiedAt: now
+        )
+
+        let zed = makePerson(name: "Zed", cadenceId: cadenceId, lastTouchAt: touched)
+        let amy = makePerson(name: "Amy", cadenceId: cadenceId, lastTouchAt: touched)
+
+        let buckets = PersonStatusService(referenceDate: now).partition([zed, amy], cadences: [cadence])
+
+        XCTAssertEqual(buckets.onTrack.map { $0.displayName }, ["Amy", "Zed"])
     }
 
     func testPartitionEmptyInputReturnsEmptyBuckets() {

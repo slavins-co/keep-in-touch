@@ -44,8 +44,9 @@ struct PersonStatusService {
     ///   effectiveLastTouchDate asc, then displayName asc.
     /// - `dueSoon`: status == .dueSoon, sorted by daysUntilDue asc, then
     ///   effectiveLastTouchDate asc, then displayName asc.
-    /// - `onTrack`: status == .onTrack, sorted by `lastTouchAt` desc
-    ///   (most-recently touched first; nil treated as `.distantPast`).
+    /// - `onTrack`: status == .onTrack, sorted like `dueSoon` (daysUntilDue
+    ///   asc, then effectiveLastTouchDate asc, then displayName asc) so the
+    ///   Home "Later" section reads soonest-due first (#382).
     /// - Paused people are excluded from all three buckets.
     /// - `.unknown` status (no cadence match / no effective due date)
     ///   is excluded from all three buckets.
@@ -77,7 +78,7 @@ struct PersonStatusService {
 
         overdue.sort { sortOverdue($0, $1, cadencesById: cadencesById) }
         dueSoon.sort { sortDueSoon($0, $1, cadencesById: cadencesById) }
-        onTrack.sort { ($0.lastTouchAt ?? .distantPast) > ($1.lastTouchAt ?? .distantPast) }
+        onTrack.sort { sortDueSoon($0, $1, cadencesById: cadencesById) }
 
         return (overdue, dueSoon, onTrack)
     }
