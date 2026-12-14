@@ -1,11 +1,11 @@
 # iOS 27 SDK + iPhone Duo readiness plan
 
 - Created: 2026-10-18
-- Status: **approved** (2026-10-18: Brad approved all 13 decisions as recommended; every issue is open, #366-#391; implementation not started)
+- Status: **approved** (2026-10-18: Brad approved all 13 decisions as recommended; issues #366-#391; implementation started with #371 on `feature/371-privacy-manifest-userdefaults`)
 - Milestone: GitHub milestone 4 "iOS 27 + iPhone Duo readiness" (due 2027-03-31 as the working deadline for Apple's "April 2027" rules)
 - Epic: #377
 - Research (local, gitignored): `tasks/research/ios27-duo/` - `research-iphone-duo.md`, `research-ios27-sdk.md`, `research-ios27-adoption.md`, `audit-codebase.md`. Every claim there carries an Apple URL or is marked UNVERIFIED.
-- This file is gitignored (`tasks/`); `git add -f` it in the first implementation PR.
+- This file sits under gitignored `tasks/` but is tracked (force-added with #371); later edits commit normally.
 
 ## Summary
 
@@ -44,7 +44,7 @@ Small ones (approved as a batch):
 - [ ] #366 Xcode 27.1 / iOS 27.1 SDK first clean build, `@State` fix, TabView guard, docs
 - [ ] #367 CI: pin Xcode; add Xcode 27.1 job on `xcode-27`
 - [ ] #370 Bug: dead `applicationWillEnterForeground` hook
-- [ ] #371 Privacy manifest CA92.1
+- [x] #371 Privacy manifest CA92.1 (`NSPrivacyAccessedAPICategoryUserDefaults`; app target only - the widget never touches UserDefaults; PR pending)
 - [ ] #376 App Store Connect checklist (age rating, DPLA, review notes for the sandbox Pro grant, Duo screenshot sizes)
 
 ### Phase 1 - first Duo-ready release (27.1 SDK, full screen, vertical bars) - OPEN
