@@ -16,7 +16,7 @@ struct HomeView: View {
     var recentGroups: [RecentGroup]
     var selectPerson: (Person) -> Void
     @StateObject private var settingsViewModel = SettingsViewModel()
-    @State private var allCaughtUpTip = AllCaughtUpTip()
+    @State private var logCatchUpTip = LogCatchUpTip()
     @State private var collapsedSections: Set<String> = ["all-good"]
     @State private var savedCollapsedSections: Set<String>?
     @State private var showNewContactsPicker = false
@@ -102,7 +102,16 @@ struct HomeView: View {
             // here would double-fetch on first cold render. Notification-driven
             // reloads (`.personDidChange`, `.contactsDidSync`) still fire.
             viewModel.recordAppOpen()
+            Task { await LogCatchUpTip.homeAppeared.donate() }
         }
+        .onChange(of: hasAnyPeople, initial: true) { _, newValue in
+            LogCatchUpTip.hasPeople = newValue
+        }
+        .popoverTip(logCatchUpTip)
+    }
+
+    private var hasAnyPeople: Bool {
+        !(viewModel.overduePeople.isEmpty && viewModel.dueSoonPeople.isEmpty && viewModel.allGoodPeople.isEmpty)
     }
 
     // MARK: - Header
@@ -347,7 +356,6 @@ struct HomeView: View {
                 } else {
                     if viewModel.showsAllCaughtUpBanner && !selectionCoordinator.isSelectMode {
                         AllCaughtUpView()
-                            .popoverTip(allCaughtUpTip)
                     } else {
                         ContactListSection(
                             title: "Overdue",
