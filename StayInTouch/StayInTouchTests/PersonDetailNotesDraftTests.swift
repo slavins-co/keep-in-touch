@@ -117,4 +117,58 @@ final class PersonDetailNotesDraftTests: XCTestCase {
 
         XCTAssertEqual(personRepo.savedPersons.count, savesAfterDebounce)
     }
+
+    // MARK: - Review fixes (#407)
+
+    func test_openingLongStoredNotes_isNotClampedOrSaved() async throws {
+        let long = String(repeating: "x", count: 600)
+        person.nextTouchNotes = long
+        personRepo.people = [person]
+        let sut = makeSUT(delay: .milliseconds(10))
+        let savesBefore = personRepo.savedPersons.count
+
+        // The card loads the stored text; the field's onChange reports it.
+        let shown = PersonConversationContextCard.normalizedEdit(long, stored: long)
+        XCTAssertEqual(shown, long, "stored text is never truncated on open")
+        sut.update(shown)
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(personRepo.savedPersons.count, savesBefore, "no save without an edit")
+        XCTAssertEqual(viewModel.person.nextTouchNotes, long)
+    }
+
+    func test_typedTextOverLimit_isClamped() {
+        let typed = String(repeating: "y", count: 501)
+        let shown = PersonConversationContextCard.normalizedEdit(typed, stored: "short")
+        XCTAssertEqual(shown.count, PersonConversationContextCard.maxLength)
+    }
+
+    func test_pendingDraft_isNotSavedAfterPersonRemoved() {
+        let sut = makeSUT()
+        sut.update("Typed just before removing")
+        let savesBefore = personRepo.savedPersons.count
+
+        XCTAssertNotNil(viewModel.removePerson())
+        sut.flush() // the card's onDisappear
+
+        XCTAssertEqual(personRepo.savedPersons.count, savesBefore, "deleted person must not be re-saved")
+        XCTAssertNil(personRepo.fetch(id: person.id))
+    }
+
+    func test_notesSave_postsNoListReloadUntilNotifyCalled() {
+        let sut = makeSUT()
+        final class Counter: @unchecked Sendable { var n = 0 }
+        let counter = Counter()
+        let token = NotificationCenter.default.addObserver(
+            forName: .personDidChange, object: nil, queue: nil
+        ) { _ in counter.n += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        sut.update("Typing")
+        sut.flush()
+        XCTAssertEqual(counter.n, 0)
+
+        viewModel.notifyPersonChanged()
+        XCTAssertEqual(counter.n, 1)
+    }
 }

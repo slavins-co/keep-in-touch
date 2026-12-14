@@ -55,6 +55,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let messengerAvailability: MessengerAvailabilityChecking
     /// Removal and Undo both go through this one store.
     private let removalStore: PersonRemovalStore
+    /// Set once the person is deleted; later saves are ignored (#407).
+    private(set) var isRemoved = false
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -229,11 +231,19 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func saveNextTouchNotes(_ notes: String?) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updated = person
         updated.nextTouchNotes = notes?.isEmpty == true ? nil : notes
         updated.modifiedAt = Date()
-        savePerson(updated)
+        // Quiet: the notes card saves per typing pause, and the one
+        // list reload happens when the card disappears (#407).
+        savePerson(updated, notify: false)
+    }
+
+    /// Posts the one list refresh for notes saved quietly while typing.
+    func notifyPersonChanged() {
+        if isPreview || isRemoved { return }
+        NotificationCenter.default.post(name: .personDidChange, object: person.id)
     }
 
     func snooze(until date: Date) {
@@ -419,9 +429,13 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         if isPreview { return nil }
         AnalyticsService.track("person.deleted")
         let useCase = removalUseCase
-        return handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
+        let removed = handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
             try useCase.remove(person)
         }
+        // A pending notes draft flushes when the sheet closes; it must not
+        // re-save the person who was just deleted (#407).
+        if removed != nil { isRemoved = true }
+        return removed
     }
 
     /// Resolves which messenger should handle a `.message` tap for the current person.
@@ -590,7 +604,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// `.personDidChange` so downstream observers (NotificationScheduler,
     /// HomeView, ContactsListView) still see every mutation — the debounce on
     /// the scheduler side coalesces bursts without dropping any.
-    private func savePerson(_ updated: Person) {
+    private func savePerson(_ updated: Person, notify: Bool = true) {
+        if isRemoved { return }
         let previous = person
         handleRepositoryWrite("PersonDetailViewModel.savePerson", fallback: .saveFailed("PersonDetail")) {
             try personRepository.save(updated)
@@ -604,7 +619,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
                 availableGroups = groups.filter { !updated.groupIds.contains($0.id) }
             }
 
-            NotificationCenter.default.post(name: .personDidChange, object: updated.id)
+            if notify {
+                NotificationCenter.default.post(name: .personDidChange, object: updated.id)
+            }
         }
     }
 

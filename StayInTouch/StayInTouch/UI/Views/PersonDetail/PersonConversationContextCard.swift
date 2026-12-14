@@ -13,7 +13,7 @@ struct PersonConversationContextCard: View {
     @State private var nextTouchNotesText: String = ""
     @FocusState private var isNextTouchNotesFocused: Bool
 
-    private static let maxLength = 500
+    static let maxLength = 500
 
     init(viewModel: PersonDetailViewModel) {
         self.viewModel = viewModel
@@ -25,6 +25,15 @@ struct PersonConversationContextCard: View {
 
     /// Saves only real changes, so loading the stored text into the field
     /// does not write the person back.
+    /// What the field should hold after an edit. Text equal to what is stored
+    /// is the card loading it, not typing, so it is never clamped: older
+    /// notes longer than the limit must survive just opening the detail.
+    /// Only text the user typed is clamped.
+    static func normalizedEdit(_ newValue: String, stored: String?) -> String {
+        guard newValue != (stored ?? ""), newValue.count > maxLength else { return newValue }
+        return String(newValue.prefix(maxLength))
+    }
+
     static func save(_ text: String, to viewModel: PersonDetailViewModel) {
         guard text != (viewModel.person.nextTouchNotes ?? "") else { return }
         viewModel.saveNextTouchNotes(text)
@@ -51,8 +60,9 @@ struct PersonConversationContextCard: View {
             .background(Color(.secondarySystemBackground))
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
             .onChange(of: nextTouchNotesText) { _, newValue in
-                guard newValue.count <= Self.maxLength else {
-                    nextTouchNotesText = String(newValue.prefix(Self.maxLength))
+                let normalized = Self.normalizedEdit(newValue, stored: viewModel.person.nextTouchNotes)
+                guard normalized == newValue else {
+                    nextTouchNotesText = normalized
                     return
                 }
                 draft.update(newValue)
@@ -73,7 +83,10 @@ struct PersonConversationContextCard: View {
         }
         // A swipe-down while the field is focused tears the view down without
         // a focus change, so save on the way out too (#407).
-        .onDisappear(perform: draft.flush)
+        .onDisappear {
+            draft.flush()
+            viewModel.notifyPersonChanged()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { draft.flush() }
         }

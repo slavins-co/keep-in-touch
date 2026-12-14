@@ -30,6 +30,12 @@ enum DS {
         static let statusDueSoon = Color(hex: "FF9500")
         static let statusAllGood = Color(hex: "34C759")
         static let statusUnknown = Color(hex: "8E8E93")
+        /// Overdue red for text on the page background. Plain system red is
+        /// about 3.6:1 on white; this is about 5.5:1 in light (#407).
+        static let overdueText = adaptiveColor(
+            light: UIColor(Color(hex: "C8281E")),
+            dark: UIColor.systemRed
+        )
         /// Label/icon color for text sitting on a solid `statusAllGood` or
         /// `statusDueSoon` fill (banners). White on those fills is about 2.2:1;
         /// black is about 9.5:1 on both (#404). Same in both appearances
