@@ -224,6 +224,10 @@ struct PersonHeroSection: View {
         if viewModel.person.isSnoozed() {
             return DS.Colors.textMuted
         }
+        // #395: the label says "Not logged yet", so don't paint it the "All good" color.
+        if viewModel.person.lastTouchAt == nil, currentStatus == .onTrack {
+            return DS.Colors.statusColor(for: .unknown)
+        }
         return DS.Colors.statusColor(for: currentStatus)
     }
 

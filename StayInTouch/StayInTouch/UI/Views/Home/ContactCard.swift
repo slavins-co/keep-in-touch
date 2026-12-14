@@ -171,7 +171,10 @@ struct ContactCard: View {
                 parts.append("no contact yet")
             }
 
-            if status != .unknown {
+            if person.lastTouchAt == nil {
+                // #395: timeAgo reads "Not logged yet" here; never voice "last contacted Not logged yet".
+                if status != .unknown { parts.append("not logged yet") }
+            } else if status != .unknown {
                 parts.append("last contacted \(timeAgo)")
             }
 
