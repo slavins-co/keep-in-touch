@@ -699,4 +699,128 @@ final class OnboardingViewModelTests: XCTestCase {
             XCTAssertEqual(vm.contactsAccessNeedsSettings, expected, "status \(status.rawValue)")
         }
     }
+
+    // MARK: - O2/O3 review fixes (#401)
+
+    private func makeContactsVM(
+        status: StatusBox,
+        granted: Bool,
+        requests: RequestCounter = RequestCounter()
+    ) -> OnboardingViewModel {
+        OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { status.value },
+            requestContactsAccess: {
+                await requests.record()
+                // Long enough for a second tap to arrive mid-request.
+                try? await Task.sleep(for: .milliseconds(100))
+                return granted
+            },
+            fetchContacts: { [ContactSummary(identifier: "s1", displayName: "Sample Person", initials: "SP")] }
+        )
+    }
+
+    func testDenialFromRequiredSwitchesToOpenSettings() async {
+        let status = StatusBox(.notDetermined)
+        let vm = makeContactsVM(status: status, granted: false)
+        vm.skipContactsPermission()
+        XCTAssertFalse(vm.contactsAccessNeedsSettings)
+
+        status.value = .denied
+        await vm.requestContactsPermissionFromRequired()
+
+        XCTAssertTrue(vm.contactsAccessNeedsSettings)
+        XCTAssertEqual(vm.step, .contactsRequired)
+    }
+
+    func testReturningFromSettingsWithAccessContinuesToPicker() async {
+        let status = StatusBox(.denied)
+        let vm = makeContactsVM(status: status, granted: false)
+        vm.skipContactsPermission()
+        XCTAssertTrue(vm.contactsAccessNeedsSettings)
+
+        status.value = .authorized
+        await vm.contactsAuthorizationMayHaveChanged()
+
+        XCTAssertFalse(vm.contactsAccessNeedsSettings)
+        XCTAssertEqual(vm.step, .contactPicker)
+        XCTAssertEqual(vm.contacts.map(\.identifier), ["s1"])
+    }
+
+    func testReturningFromSettingsStillDeniedStays() async {
+        let status = StatusBox(.denied)
+        let vm = makeContactsVM(status: status, granted: false)
+        vm.skipContactsPermission()
+
+        await vm.contactsAuthorizationMayHaveChanged()
+
+        XCTAssertEqual(vm.step, .contactsRequired)
+    }
+
+    func testAuthorizationChangeOffRequiredScreenDoesNotNavigate() async {
+        let status = StatusBox(.authorized)
+        let vm = makeContactsVM(status: status, granted: true)
+        vm.goToContactsPermission()
+
+        await vm.contactsAuthorizationMayHaveChanged()
+
+        XCTAssertEqual(vm.step, .contactsPermission)
+    }
+
+    func testContinueWithoutContactsSkipsSampleData() {
+        sut.useDemoData = true
+        sut.skipContactsPermission()
+
+        sut.continueWithoutContacts()
+
+        XCTAssertFalse(sut.useDemoData)
+        XCTAssertEqual(sut.step, .notificationsPermission)
+        XCTAssertNotEqual(settingsRepo.settings?.demoModeEnabled, true)
+    }
+
+    func testDoubleTapContinueOnContactsPermissionPushesPickerOnce() async {
+        let requests = RequestCounter()
+        let vm = makeContactsVM(status: StatusBox(.authorized), granted: true, requests: requests)
+        vm.goToContactsPermission()
+
+        async let first: Void = vm.requestContactsPermission()
+        async let second: Void = vm.requestContactsPermission()
+        _ = await (first, second)
+
+        XCTAssertEqual(vm.path, [.contactsPermission, .contactPicker])
+        let count = await requests.count
+        XCTAssertEqual(count, 1)
+    }
+
+    func testSharedValuesUseRowFallbacksWhenUnseeded() {
+        sut.contacts = [
+            ContactSummary(identifier: "a", displayName: "Sample Person A", initials: "SA"),
+            ContactSummary(identifier: "b", displayName: "Sample Person B", initials: "SB")
+        ]
+        sut.selectedContactIds = ["a", "b"]
+        sut.contactLastTouchSelections["a"] = .cantRemember
+
+        XCTAssertEqual(sut.sharedCadenceId, monthlyGroupId)
+        XCTAssertEqual(sut.sharedLastTouch, .cantRemember)
+    }
+
+    func testSkippingNotificationsDoesNotCelebrate() {
+        sut.skipNotifications()
+        XCTAssertTrue(sut.isCompleting)
+        XCTAssertFalse(sut.celebratesFinish)
+    }
+}
+
+/// Mutable Contacts status for tests that change it mid-flow.
+@MainActor
+private final class StatusBox {
+    var value: CNAuthorizationStatus
+    init(_ value: CNAuthorizationStatus) { self.value = value }
+}
+
+private actor RequestCounter {
+    private(set) var count = 0
+    func record() { count += 1 }
 }

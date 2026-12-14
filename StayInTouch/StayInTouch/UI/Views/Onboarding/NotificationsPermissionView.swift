@@ -8,8 +8,9 @@
 import SwiftUI
 
 /// Last onboarding step. Its primary button carries the one signature
-/// moment: when onboarding completes, the trailing arrow becomes a checkmark
-/// with a success haptic, then ContentView cross-fades to Home.
+/// moment: when onboarding completes with notifications granted, the trailing
+/// arrow becomes a checkmark with a success haptic, then ContentView
+/// cross-fades to Home. "Not Now" or a denial finishes without it.
 struct NotificationsPermissionView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
@@ -21,7 +22,7 @@ struct NotificationsPermissionView: View {
             OnboardingHeroSymbol(systemName: "bell.badge")
         } actions: {
             Button(action: allowNotifications) {
-                FinishButtonLabel(title: "Allow Notifications", isFinished: viewModel.isCompleting)
+                FinishButtonLabel(title: "Allow Notifications", isFinished: viewModel.celebratesFinish)
             }
             .buttonStyle(.borderedProminent)
 
@@ -33,8 +34,8 @@ struct NotificationsPermissionView: View {
         // Not `.disabled`: a greyed-out button would mute the finish moment.
         // The view model also guards against a second request.
         .allowsHitTesting(!viewModel.isImporting && !viewModel.isCompleting)
-        .sensoryFeedback(.success, trigger: viewModel.isCompleting) { _, isCompleting in
-            isCompleting
+        .sensoryFeedback(.success, trigger: viewModel.celebratesFinish) { _, celebrates in
+            celebrates
         }
     }
 

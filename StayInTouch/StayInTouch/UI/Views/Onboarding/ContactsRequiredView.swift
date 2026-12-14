@@ -10,11 +10,13 @@ import UIKit
 
 /// Shown when Contacts was skipped or denied. After a denial the system
 /// prompt cannot reappear, so the primary action opens Settings; otherwise it
-/// asks again. Sample data lets the user look around first.
+/// asks again. Sample data lets the user look around first, or they can go on
+/// without contacts. Coming back from Settings re-reads the status.
 struct ContactsRequiredView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let needsSettings = viewModel.contactsAccessNeedsSettings
@@ -38,6 +40,16 @@ struct ContactsRequiredView: View {
                 OnboardingPrimaryLabel(title: "Try with sample data")
             }
             .buttonStyle(.borderless)
+
+            Button(action: viewModel.continueWithoutContacts) {
+                OnboardingPrimaryLabel(title: "Continue without contacts")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await viewModel.contactsAuthorizationMayHaveChanged() }
         }
     }
 
