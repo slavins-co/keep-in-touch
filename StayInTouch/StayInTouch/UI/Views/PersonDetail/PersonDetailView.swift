@@ -20,6 +20,12 @@ struct PersonDetailView: View {
     @State private var activeSheet: PersonDetailSheet?
     @State private var activeAlert: PersonDetailAlert?
 
+    // Contact Settings sheet (#406). Sheets and alerts its rows open are
+    // presented from inside that sheet, so they use their own state.
+    @State private var showContactSettings = false
+    @State private var settingsSheet: PersonDetailSheet?
+    @State private var settingsAlert: PersonDetailAlert?
+
     // Inline toggles
     @State private var showFullHistory = false
     @State private var settingsExpanded: Bool
@@ -35,10 +41,6 @@ struct PersonDetailView: View {
     @State private var pendingQuickActionTouch: TouchEvent?
     @State private var showQuickActionUndo = false
 
-    // Remove undo state
-    @State private var showRemoveUndo = false
-    @State private var pendingRemoveTask: Task<Void, Never>?
-
     init(person: Person, mode: PersonDetailViewModel.Mode = .normal) {
         _viewModel = StateObject(wrappedValue: PersonDetailViewModel(person: person, mode: mode))
         // No declaration default: with @State as a macro (27 SDK) an init assignment
@@ -50,6 +52,17 @@ struct PersonDetailView: View {
     static func initialSettingsExpanded(for mode: PersonDetailViewModel.Mode) -> Bool {
         if case .preview = mode { return true }
         return false
+    }
+
+    /// The walkthrough (preview mode) anchors on the inline settings rows, so
+    /// it keeps them. Normal mode reaches Contact Settings from the toolbar.
+    static func showsInlineSettings(for mode: PersonDetailViewModel.Mode) -> Bool {
+        if case .preview = mode { return true }
+        return false
+    }
+
+    static func removedToastMessage(for person: Person) -> String {
+        "Removed \(person.displayName)"
     }
 
     var body: some View {
@@ -100,14 +113,17 @@ struct PersonDetailView: View {
                     .tutorialAnchor(TutorialAnchor.personTimeline)
                     .tutorialScrollID(TutorialAnchor.personTimeline, isPreview: viewModel.isPreview)
 
-                    SubtleDivider()
+                    // TIER 3: Settings Zone. Walkthrough only; normal mode
+                    // opens it from the toolbar's Edit button.
+                    if Self.showsInlineSettings(for: viewModel.mode) {
+                        SubtleDivider()
 
-                    // TIER 3: Settings Zone
-                    PersonSettingsSection(
-                        viewModel: viewModel,
-                        settingsExpanded: $settingsExpanded,
-                        onAction: { handleSettingsAction($0) }
-                    )
+                        PersonSettingsSection(
+                            viewModel: viewModel,
+                            settingsExpanded: $settingsExpanded,
+                            onAction: { handleSettingsAction($0) }
+                        )
+                    }
                 }
                 .padding(.horizontal, DS.Spacing.lg)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,24 +135,17 @@ struct PersonDetailView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            fixedBottomCTA
-        }
+        .personDetailBottomBar { logConnectionButton }
+        .navigationTitle(viewModel.person.displayName)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { detailToolbar }
         .sheet(item: $activeSheet) { sheet in
             sheetContent(for: sheet)
         }
-        .alert(
-            alertTitle,
-            isPresented: Binding(
-                get: { activeAlert != nil },
-                set: { if !$0 { activeAlert = nil } }
-            ),
-            presenting: activeAlert
-        ) { alert in
-            alertActions(for: alert)
-        } message: { alert in
-            alertMessage(for: alert)
+        .sheet(isPresented: $showContactSettings, onDismiss: { settingsSheet = nil; settingsAlert = nil }) {
+            contactSettingsSheet
         }
+        .detailAlert($activeAlert, actions: alertActions(for:), message: alertMessage(for:))
         .confirmationDialog("Choose a number", isPresented: $viewModel.showPhonePicker) {
             ForEach(viewModel.phoneNumbers) { phone in
                 Button("\(phone.label): \(phone.value)") {
@@ -167,13 +176,8 @@ struct PersonDetailView: View {
                 quickActionUndoBanner(method: method)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
-            if showRemoveUndo {
-                removeUndoBanner
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
         }
-        .animation(.easeInOut(duration: DS.Motion.expressive), value: showQuickActionUndo)
-        .animation(.easeInOut(duration: DS.Motion.expressive), value: showRemoveUndo)
+        .motion(value: showQuickActionUndo)
         .onAppear {
             viewModel.load()
         }
@@ -181,10 +185,8 @@ struct PersonDetailView: View {
             await viewModel.refreshContactInfo()
         }
         .onDisappear {
-            if showRemoveUndo {
-                pendingRemoveTask?.cancel()
-                viewModel.deletePerson()
-            }
+            // Never delete here (#406): a removal has already happened, with
+            // its undo on the Home toast, before the sheet closes.
             NotificationCenter.default.post(name: .personDidChange, object: viewModel.person.id)
         }
         .onChange(of: scenePhase) { _, newPhase in
@@ -198,30 +200,74 @@ struct PersonDetailView: View {
         }
     }
 
-    // MARK: - Fixed Bottom CTA
+    // MARK: - Toolbar
 
-    private var fixedBottomCTA: some View {
-        VStack(spacing: 0) {
-            DS.Colors.borderMedium.frame(height: 1)
-            Button {
-                activeSheet = .logTouch
-            } label: {
-                Text("Log Connection")
-                    .font(DS.Typography.ctaButton)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(DS.Colors.heroAccentGreen)
-                    .clipShape(Capsule())
+    @ToolbarContentBuilder
+    private var detailToolbar: some ToolbarContent {
+        if !viewModel.isPreview {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Edit") { showContactSettings = true }
+                    .accessibilityLabel("Edit contact settings")
+
+                Menu {
+                    Button("Remove from Keep In Touch", systemImage: "trash", role: .destructive) {
+                        activeAlert = .removeConfirm
+                    }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .accessibilityLabel("More actions")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Log connection with \(viewModel.person.displayName)")
-            .shadow(color: DS.Colors.ctaShadow, radius: 8, y: 2)
-            .tutorialAnchor(TutorialAnchor.personLogTouch)
-            .padding(.horizontal, DS.Spacing.lg)
-            .padding(.vertical, DS.Spacing.md)
         }
-        .background(DS.Colors.ctaContainerBg)
+    }
+
+    // MARK: - Log Connection
+
+    private var logConnectionButton: some View {
+        Button {
+            activeSheet = .logTouch
+        } label: {
+            Text("Log Connection")
+                .font(DS.Typography.ctaButton)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .accessibilityLabel("Log connection with \(viewModel.person.displayName)")
+        .tutorialAnchor(TutorialAnchor.personLogTouch)
+        .padding(.horizontal, DS.Spacing.lg)
+        .padding(.vertical, DS.Spacing.md)
+    }
+
+    // MARK: - Contact Settings Sheet
+
+    private var contactSettingsSheet: some View {
+        NavigationStack {
+            ScrollView {
+                PersonSettingsSection(
+                    viewModel: viewModel,
+                    settingsExpanded: .constant(true),
+                    onAction: { handleSettingsAction($0) },
+                    collapsible: false
+                )
+                .padding(.horizontal, DS.Spacing.lg)
+                .padding(.vertical, DS.Spacing.md)
+            }
+            .background(DS.Colors.pageBg)
+            .navigationTitle("Contact Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showContactSettings = false }
+                }
+            }
+            .sheet(item: $settingsSheet) { sheet in
+                sheetContent(for: sheet)
+            }
+            .detailAlert($settingsAlert, actions: alertActions(for:), message: alertMessage(for:))
+        }
+        .environmentObject(purchaseManager)
     }
 
     // MARK: - Sheet Content
@@ -231,12 +277,12 @@ struct PersonDetailView: View {
         switch sheet {
         case .logTouch:
             LogTouchModal { method, notes, date, timeOfDay in
-                viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay); activeSheet = nil
+                viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay); closeSheet()
             }
         case .editTouch(let touch):
             EditTouchModal(touch: touch, onSave: { method, notes, timeOfDay in
-                viewModel.updateTouch(touch, method: method, notes: notes, timeOfDay: timeOfDay); activeSheet = nil
-            }, onDelete: { viewModel.deleteTouch(touch); activeSheet = nil })
+                viewModel.updateTouch(touch, method: method, notes: notes, timeOfDay: timeOfDay); closeSheet()
+            }, onDelete: { viewModel.deleteTouch(touch); closeSheet() })
         case .changeCadence:
             CadencePickerSheet(cadences: viewModel.cadences, selectedId: viewModel.person.cadenceId,
                              onSelect: { viewModel.changeCadence(to: $0) }).presentationDetents([.medium])
@@ -255,8 +301,8 @@ struct PersonDetailView: View {
             datePickerSheet("Due Date", selection: $pickedCustomDueDate, minDate: Date()) { viewModel.setCustomDueDate(pickedCustomDueDate) }
         case .birthdayEditor:
             BirthdayEditorSheet(birthday: viewModel.displayBirthday,
-                                onSave: { viewModel.setBirthday($0); activeSheet = nil },
-                                onClear: { viewModel.setBirthday(nil); activeSheet = nil })
+                                onSave: { viewModel.setBirthday($0); closeSheet() },
+                                onClear: { viewModel.setBirthday(nil); closeSheet() })
         case .paywall(let source):
             PaywallView(source: source).environmentObject(purchaseManager)
         }
@@ -264,28 +310,19 @@ struct PersonDetailView: View {
 
     // MARK: - Alert Content
 
-    private var alertTitle: String {
-        switch activeAlert {
-        case .resumePrompt: return "Resume tracking?"
-        case .deleteConfirm: return "Delete connection?"
-        case .removeConfirm: return "Remove contact?"
-        case .none: return ""
-        }
-    }
-
     @ViewBuilder
     private func alertActions(for alert: PersonDetailAlert) -> some View {
         switch alert {
         case .resumePrompt:
             Button("Today") { viewModel.resumeAndUpdateLastTouch(date: Date()) }
-            Button("Pick Date") { pickedResumeDate = Date(); activeSheet = .resumeDatePicker }
+            Button("Pick Date") { pickedResumeDate = Date(); presentSheet(.resumeDatePicker) }
             Button("Skip") { viewModel.resumeAndUpdateLastTouch(date: nil) }
             Button("Cancel", role: .cancel) {}
         case .deleteConfirm(let touch):
             Button("Delete", role: .destructive) { Haptics.medium(); viewModel.deleteTouch(touch) }
             Button("Cancel", role: .cancel) {}
         case .removeConfirm:
-            Button("Remove", role: .destructive) { startPendingRemove() }
+            Button("Remove", role: .destructive) { removeAndClose() }
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -294,7 +331,7 @@ struct PersonDetailView: View {
         switch alert {
         case .resumePrompt: return Text("When did you last connect?")
         case .deleteConfirm: return Text("This can't be undone.")
-        case .removeConfirm: return Text("This will remove them from Keep In Touch.")
+        case .removeConfirm: return Text("This removes them and their history from Keep In Touch. You can undo for a few seconds.")
         }
     }
 
@@ -302,22 +339,22 @@ struct PersonDetailView: View {
 
     private func handleSettingsAction(_ action: PersonSettingsAction) {
         switch action {
-        case .changeCadence: activeSheet = .changeCadence
-        case .manageGroups: activeSheet = .manageGroups
-        case .resumePrompt: activeAlert = .resumePrompt
-        case .removeConfirm: activeAlert = .removeConfirm
-        case .birthdayEditor: activeSheet = .birthdayEditor
+        case .changeCadence: presentSheet(.changeCadence)
+        case .manageGroups: presentSheet(.manageGroups)
+        case .resumePrompt: presentAlert(.resumePrompt)
+        case .removeConfirm: presentAlert(.removeConfirm)
+        case .birthdayEditor: presentSheet(.birthdayEditor)
         // Pro-gated SET actions. PersonSettingsSection shows a lock and routes
         // non-Pro taps to `.requestPaywall`, but we ALSO gate here so that when
         // an ex-Pro user is shown the active row (to keep clear/undo reachable —
         // never trap created data) any *set* path still requires Pro. Clear /
         // unpause / remove call the view model directly and stay free.
         case .reminderTimePicker:
-            purchaseManager.isPro ? (activeSheet = .reminderTimePicker) : presentPaywall("custom_notification_time")
+            purchaseManager.isPro ? presentSheet(.reminderTimePicker) : presentPaywall("custom_notification_time")
         case .snoozeDatePicker(let d):
-            if purchaseManager.isPro { pickedSnoozeDate = d; activeSheet = .snoozeDatePicker } else { presentPaywall("snooze") }
+            if purchaseManager.isPro { pickedSnoozeDate = d; presentSheet(.snoozeDatePicker) } else { presentPaywall("snooze") }
         case .customDueDatePicker(let d):
-            if purchaseManager.isPro { pickedCustomDueDate = d; activeSheet = .customDueDatePicker } else { presentPaywall("custom_due_date") }
+            if purchaseManager.isPro { pickedCustomDueDate = d; presentSheet(.customDueDatePicker) } else { presentPaywall("custom_due_date") }
         case .requestPause:
             purchaseManager.isPro ? viewModel.togglePause() : presentPaywall("pause")
         case .requestPaywall(let source):
@@ -327,7 +364,22 @@ struct PersonDetailView: View {
 
     private func presentPaywall(_ source: String) {
         AnalyticsService.track("pro.gate_tapped", parameters: ["source": source])
-        activeSheet = .paywall(source: source)
+        presentSheet(.paywall(source: source))
+    }
+
+    /// Settings rows can fire from the inline zone (walkthrough) or from the
+    /// Contact Settings sheet; a sheet must present from whichever is on top.
+    private func presentSheet(_ sheet: PersonDetailSheet) {
+        if showContactSettings { settingsSheet = sheet } else { activeSheet = sheet }
+    }
+
+    private func presentAlert(_ alert: PersonDetailAlert) {
+        if showContactSettings { settingsAlert = alert } else { activeAlert = alert }
+    }
+
+    private func closeSheet() {
+        activeSheet = nil
+        settingsSheet = nil
     }
 
     // MARK: - Date Picker Sheet Helper
@@ -360,12 +412,12 @@ struct PersonDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { activeSheet = nil }
+                    Button("Cancel") { closeSheet() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
                         onSave()
-                        activeSheet = nil
+                        closeSheet()
                     }
                 }
             }
@@ -480,13 +532,7 @@ struct PersonDetailView: View {
         pendingQuickActionTouch = nil
     }
 
-    // MARK: - Remove Undo
-
-    private var removeUndoBanner: some View {
-        undoBanner(icon: "trash.fill", text: "Contact removed", color: DS.Colors.destructive) {
-            cancelPendingRemove()
-        }
-    }
+    // MARK: - Undo Banner
 
     private func undoBanner(icon: String, text: String, color: Color, onUndo: @escaping () -> Void) -> some View {
         HStack(spacing: DS.Spacing.sm) {
@@ -508,22 +554,35 @@ struct PersonDetailView: View {
         .padding(.top, DS.Spacing.sm)
     }
 
-    private func startPendingRemove() {
-        Haptics.medium()
-        showRemoveUndo = true
-        pendingRemoveTask = Task {
-            try? await Task.sleep(nanoseconds: DS.nanoseconds(DS.Timing.undoBannerSeconds))
-            guard !Task.isCancelled else { return }
-            showRemoveUndo = false
-            viewModel.deletePerson()
-            dismiss()
-        }
-    }
+    // MARK: - Remove
 
-    private func cancelPendingRemove() {
-        pendingRemoveTask?.cancel()
-        pendingRemoveTask = nil
-        showRemoveUndo = false
+    /// Removes now, closes the detail, and offers Undo on the Home toast
+    /// (#406). Nothing is left pending on this view, so a swipe-down can
+    /// neither lose nor force the removal.
+    private func removeAndClose() {
+        Haptics.medium()
+        guard let removed = viewModel.removePerson() else { return }
+        showContactSettings = false
+        dismiss()
+
+        let useCase = PersonRemovalUseCase(
+            personRepository: dependencies.personRepository,
+            touchEventRepository: dependencies.touchEventRepository
+        )
+        let message = Self.removedToastMessage(for: removed.person)
+        SuccessToastManager.shared.show(message, actionTitle: "Undo") {
+            do {
+                try useCase.restore(removed)
+            } catch {
+                AppLogger.logError(error, category: AppLogger.viewModel, context: "PersonDetailView.undoRemove")
+                ErrorToastManager.shared.show(AppError(message: "Couldn't restore this contact."))
+            }
+        }
+        // Announce after the sheet's own screen change, which would cut it off.
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            AccessibilityNotification.Announcement("\(message). Undo is available.").post()
+        }
     }
 
     // MARK: - Helpers
