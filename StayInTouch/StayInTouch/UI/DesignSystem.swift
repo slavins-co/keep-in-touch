@@ -30,11 +30,18 @@ enum DS {
         static let statusDueSoon = Color(hex: "FF9500")
         static let statusAllGood = Color(hex: "34C759")
         static let statusUnknown = Color(hex: "8E8E93")
+        /// Label/icon color for text sitting on a solid `statusAllGood` or
+        /// `statusDueSoon` fill (banners). White on those fills is about 2.2:1;
+        /// black is about 9.5:1 on both (#404). Same in both appearances
+        /// because the fills do not adapt.
+        static let onStatusFill = Color.black
 
         // Accent & Actions
         static let accent = Color.accentColor
         static let destructive = Color.red
         static let muted = Color(.systemGray4)
+        /// Opacity for controls when `!isEnabled` (#404).
+        static let disabledOpacity: Double = 0.4
 
         // Dividers
         static let separator = Color(.separator)
@@ -183,6 +190,7 @@ enum DS {
             light: UIColor.systemGray4,
             dark: UIColor.white.withAlphaComponent(0.15)
         )
+        // Deprecated: purple snooze tint (#404). Use `accent` or `.secondary`; kept until the units that reference it migrate.
         static let settingsSnoozeActive = adaptiveColor(
             light: UIColor.systemPurple,
             dark: UIColor(Color(hex: "C084FC"))
@@ -216,6 +224,7 @@ enum DS {
             light: UIColor.tertiaryLabel,
             dark: UIColor(Color(hex: "9CA3AF"))
         )
+        // Deprecated: custom green focus ring (#404). Use the system focus treatment; kept until the units that reference it migrate.
         // DESIGN: Light/dark structural difference — search focus ring: accent green light / gray-600 dark
         static let searchBarFocusRing = adaptiveColor(
             light: UIColor(BrandColors.heroAccentGreen),
@@ -232,6 +241,7 @@ enum DS {
 
         // MARK: Filters
 
+        // Deprecated: use `accent` (dark now resolves to #4E9A66); kept until the units that reference it migrate.
         static let filterAccent = adaptive(light: BrandColors.heroAccentGreenHex, dark: "6BCB77")
 
         // MARK: Detail Hero
@@ -246,6 +256,7 @@ enum DS {
             light: UIColor.systemBackground,
             dark: UIColor(Color(hex: "1C1C1E"))
         )
+        // Deprecated: CTA glow shadow (#404). Remove the shadow at call sites; kept until the units that reference it migrate.
         static let ctaShadow = adaptiveColor(
             light: UIColor(BrandColors.heroAccentGreen.opacity(0.3)),
             dark: UIColor(Color(hex: "064E3B").opacity(0.2))
@@ -503,6 +514,7 @@ enum DS {
 
     // MARK: - Touch Method Icons
 
+    // Deprecated: `.fill` glyphs (#403). Use `Symbols` outline names; kept until the redesign units migrate.
     static func touchMethodIcon(_ method: TouchMethod) -> String {
         switch method {
         case .text: return "message.fill"
@@ -669,8 +681,10 @@ extension View {
 // MARK: - Button Styles
 
 /// Primary CTA button for onboarding and full-width actions.
-/// Capsule shape, accent green background, white text.
+/// Capsule shape, accent green background, white text. Dims when disabled.
 struct OnboardingPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(DS.Typography.ctaButton)
@@ -679,5 +693,6 @@ struct OnboardingPrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, DS.Spacing.md)
             .background(configuration.isPressed ? DS.Colors.accent.opacity(0.8) : DS.Colors.accent)
             .clipShape(Capsule())
+            .opacity(isEnabled ? 1 : DS.Colors.disabledOpacity)
     }
 }
