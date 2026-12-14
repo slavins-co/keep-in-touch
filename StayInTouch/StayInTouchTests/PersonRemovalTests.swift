@@ -7,6 +7,7 @@
 //  detail sheet can then neither lose nor force a pending removal.
 //
 
+import CoreData
 import XCTest
 @testable import StayInTouch
 
@@ -25,7 +26,9 @@ final class PersonRemovalTests: XCTestCase {
     }
 
     private var useCase: PersonRemovalUseCase {
-        PersonRemovalUseCase(personRepository: personRepo, touchEventRepository: touchRepo)
+        PersonRemovalUseCase(store: RepositoryPersonRemovalStore(
+            personRepository: personRepo, touchEventRepository: touchRepo
+        ))
     }
 
     // MARK: - Use case
@@ -123,5 +126,63 @@ final class PersonRemovalTests: XCTestCase {
             groupRepository: MockGroupRepository(),
             touchRepository: touchRepo
         )
+    }
+
+    // MARK: - Atomic Core Data store
+
+    func test_coreDataStore_removeIsOneSaveAndRestoreIsOneSave() throws {
+        let context = CoreDataTestStack().container.viewContext
+        let people = CoreDataPersonRepository(context: context)
+        let events = CoreDataTouchEventRepository(context: context)
+        let e1 = TestFactory.makeTouchEvent(personId: person.id, method: .call)
+        let e2 = TestFactory.makeTouchEvent(personId: person.id, method: .text)
+        try people.save(person)
+        try events.batchSave([e1, e2])
+        let store = CoreDataPersonRemovalStore(context: context)
+
+        // performAndWait delivers the notification synchronously on this thread.
+        final class Counter: @unchecked Sendable { var value = 0 }
+        let counter = Counter()
+        let token = NotificationCenter.default.addObserver(
+            forName: .NSManagedObjectContextDidSave, object: context, queue: nil
+        ) { _ in counter.value += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        let removed = try store.remove(person)
+
+        XCTAssertEqual(counter.value, 1, "Events and person must go in one save")
+        XCTAssertNil(people.fetch(id: person.id))
+        XCTAssertTrue(events.fetchAll(for: person.id).isEmpty)
+        XCTAssertEqual(Set(removed.touchEvents.map(\.id)), [e1.id, e2.id])
+
+        try store.restore(removed)
+
+        XCTAssertEqual(counter.value, 2, "Restore must be one save too")
+        XCTAssertEqual(people.fetch(id: person.id)?.id, person.id)
+        XCTAssertEqual(Set(events.fetchAll(for: person.id).map(\.id)), [e1.id, e2.id])
+    }
+
+    func test_coreDataStore_removeLeavesOtherPeoplesEventsAlone() throws {
+        let context = CoreDataTestStack().container.viewContext
+        let people = CoreDataPersonRepository(context: context)
+        let events = CoreDataTouchEventRepository(context: context)
+        let other = TestFactory.makePerson(name: "Other Person")
+        let otherEvent = TestFactory.makeTouchEvent(personId: other.id, method: .call)
+        try people.save(person)
+        try people.save(other)
+        try events.save(otherEvent)
+
+        _ = try CoreDataPersonRemovalStore(context: context).remove(person)
+
+        XCTAssertNotNil(people.fetch(id: other.id))
+        XCTAssertEqual(events.fetchAll(for: other.id).map(\.id), [otherEvent.id])
+    }
+
+    // MARK: - Toast timing
+
+    func test_toastDuration_extendsOnlyForActionUnderVoiceOver() {
+        XCTAssertEqual(SuccessToastManager.displayDuration(hasAction: true, voiceOverRunning: false), 5)
+        XCTAssertEqual(SuccessToastManager.displayDuration(hasAction: false, voiceOverRunning: true), 5)
+        XCTAssertEqual(SuccessToastManager.displayDuration(hasAction: true, voiceOverRunning: true), 10)
     }
 }

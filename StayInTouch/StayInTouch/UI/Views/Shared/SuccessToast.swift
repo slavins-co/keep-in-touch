@@ -31,13 +31,23 @@ final class SuccessToastManager: ObservableObject {
     /// without making the modifier generic. Cleared on dismiss.
     private var actionHandler: (() -> Void)?
 
+    /// How long a toast stays up. VoiceOver users need time to find and
+    /// activate the action, so a toast with an action stays longer then.
+    static func displayDuration(hasAction: Bool, voiceOverRunning: Bool) -> TimeInterval {
+        hasAction && voiceOverRunning ? 10 : 5
+    }
+
     func show(_ message: String, actionTitle: String? = nil, onAction: (() -> Void)? = nil) {
         let payload = Payload(message: message, actionTitle: actionTitle)
         current = payload
         actionHandler = onAction
+        let duration = Self.displayDuration(
+            hasAction: actionTitle != nil,
+            voiceOverRunning: UIAccessibility.isVoiceOverRunning
+        )
 
         Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            try? await Task.sleep(for: .seconds(duration))
             guard let self else { return }
             if self.current?.id == payload.id {
                 self.current = nil

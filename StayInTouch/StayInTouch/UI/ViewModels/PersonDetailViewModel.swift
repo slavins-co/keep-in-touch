@@ -53,6 +53,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let groupRepository: GroupRepository
     private let touchRepository: TouchEventRepository
     private let messengerAvailability: MessengerAvailabilityChecking
+    /// Removal and Undo both go through this one store.
+    private let removalStore: PersonRemovalStore
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -66,6 +68,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         cadenceRepository: CadenceRepository = AppDependencies.shared.cadenceRepository,
         groupRepository: GroupRepository = AppDependencies.shared.groupRepository,
         touchRepository: TouchEventRepository = AppDependencies.shared.touchEventRepository,
+        removalStore: PersonRemovalStore? = nil,
         messengerAvailability: MessengerAvailabilityChecking = SystemMessengerAvailability()
     ) {
         self.person = person
@@ -75,6 +78,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         self.groupRepository = groupRepository
         self.touchRepository = touchRepository
         self.messengerAvailability = messengerAvailability
+        self.removalStore = removalStore ?? RepositoryPersonRemovalStore(
+            personRepository: personRepository,
+            touchEventRepository: touchRepository
+        )
         self.availableMessengers = messengerAvailability.availableMessengers()
         load()
         if case .normal = mode {
@@ -88,7 +95,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             personRepository: dependencies.personRepository,
             cadenceRepository: dependencies.cadenceRepository,
             groupRepository: dependencies.groupRepository,
-            touchRepository: dependencies.touchEventRepository
+            touchRepository: dependencies.touchEventRepository,
+            removalStore: dependencies.personRemovalStore
         )
     }
 
@@ -397,6 +405,12 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         _ = removePerson()
     }
 
+    /// The use case Undo must run through, so restore hits the store the
+    /// removal used.
+    var removalUseCase: PersonRemovalUseCase {
+        PersonRemovalUseCase(store: removalStore)
+    }
+
     /// Deletes the person and their touch history now and returns a snapshot
     /// for the Home undo toast. Nil in preview mode or when the write fails
     /// (the failure toast is already shown).
@@ -404,10 +418,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     func removePerson() -> PersonRemovalUseCase.RemovedPerson? {
         if isPreview { return nil }
         AnalyticsService.track("person.deleted")
-        let useCase = PersonRemovalUseCase(
-            personRepository: personRepository,
-            touchEventRepository: touchRepository
-        )
+        let useCase = removalUseCase
         return handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
             try useCase.remove(person)
         }
