@@ -180,7 +180,7 @@ struct SmallWidgetView: View {
                 birthdayLayout(cohort)
                     .widgetURL(cohort.tapURL)
             } else {
-                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople)
+                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
                     .widgetURL(DeepLinkRoute.overdue.url())
             }
         }
@@ -297,7 +297,7 @@ struct MediumWidgetView: View {
 
     var body: some View {
         if snapshot.featured.isEmpty && birthdayCohorts.isEmpty {
-            EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople)
+            EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
                 .widgetURL(DeepLinkRoute.overdue.url())
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -405,13 +405,14 @@ private struct GroupChip: View {
 
 struct EmptyStateView: View {
     let hasTrackedPeople: Bool
+    var hasLoggedTouch: Bool = true
 
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: hasTrackedPeople ? "hand.wave.fill" : "person.crop.circle.badge.plus")
                 .font(.title)
                 .foregroundStyle(hasTrackedPeople ? BrandColors.heroAccentGreen : .secondary)
-            Text(hasTrackedPeople ? "You've reached out to everyone.\nWay to go!" : "Add someone to track")
+            Text(WidgetDataProvider.emptyStateMessage(hasTrackedPeople: hasTrackedPeople, hasLoggedTouch: hasLoggedTouch))
                 .font(.caption)
                 .fontWeight(.medium)
                 .multilineTextAlignment(.center)

@@ -186,6 +186,11 @@ enum WidgetDataProvider {
         let dueSoonCount: Int
         let featured: [OverduePerson]
         let hasTrackedPeople: Bool
+        /// True when any tracked, non-demo person has ever been logged
+        /// (`lastTouchAt != nil`). Ignores the group filter, like
+        /// `hasTrackedPeople`. Lets the empty state avoid praising the user
+        /// ("You've reached out to everyone") before any touch exists (#395).
+        var hasLoggedTouch: Bool = true
         /// Total tracked, non-paused, non-demo people in scope (after group
         /// filter). Used as the denominator for the accessory circular
         /// widget's gauge fill (`atRisk / trackedCount`).
@@ -212,6 +217,7 @@ enum WidgetDataProvider {
     ) -> Snapshot {
         context.performAndWait {
             let hasTrackedPeople = countTrackedPeople(context: context) > 0
+            let hasLoggedTouch = countTrackedPeople(context: context, loggedOnly: true) > 0
             let people = fetchTrackedPeople(context: context, groupFilter: groupFilter)
             let groupsByID = fetchGroupsByID(context: context)
             let themeOverride = fetchAppTheme(context: context)
@@ -263,12 +269,20 @@ enum WidgetDataProvider {
                 dueSoonCount: dueSoonCount,
                 featured: featured,
                 hasTrackedPeople: hasTrackedPeople,
+                hasLoggedTouch: hasLoggedTouch,
                 trackedCount: people.count,
                 themeOverride: themeOverride,
                 upcomingBirthdays: birthdays,
                 birthdaysFillWidget: showBirthdays
             )
         }
+    }
+
+    /// Home-widget empty-state copy. Praise only when someone has actually
+    /// been logged; otherwise stay neutral (#395).
+    static func emptyStateMessage(hasTrackedPeople: Bool, hasLoggedTouch: Bool) -> String {
+        guard hasTrackedPeople else { return "Add someone to track" }
+        return hasLoggedTouch ? "You've reached out to everyone.\nWay to go!" : "No one is due yet"
     }
 
     /// The next local midnight strictly after `date`. Widget timelines emit
@@ -398,9 +412,16 @@ enum WidgetDataProvider {
     /// only to distinguish "widget configured to an empty group" from
     /// "user has not added anyone yet" — and therefore ignores the
     /// group filter.
-    private static func countTrackedPeople(context: NSManagedObjectContext) -> Int {
+    private static func countTrackedPeople(
+        context: NSManagedObjectContext,
+        loggedOnly: Bool = false
+    ) -> Int {
         let request: NSFetchRequest<PersonEntity> = PersonEntity.fetchRequest()
-        request.predicate = NSPredicate(format: "isTracked == YES AND isDemoData != YES")
+        request.predicate = NSPredicate(
+            format: loggedOnly
+                ? "isTracked == YES AND isDemoData != YES AND lastTouchAt != nil"
+                : "isTracked == YES AND isDemoData != YES"
+        )
         return (try? context.count(for: request)) ?? 0
     }
 
