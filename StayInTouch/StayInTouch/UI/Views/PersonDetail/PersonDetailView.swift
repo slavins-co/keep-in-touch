@@ -42,7 +42,11 @@ struct PersonDetailView: View {
     @State private var showQuickActionUndo = false
 
     init(person: Person, mode: PersonDetailViewModel.Mode = .normal) {
-        _viewModel = StateObject(wrappedValue: PersonDetailViewModel(person: person, mode: mode))
+        _viewModel = StateObject(wrappedValue: PersonDetailViewModel(
+            person: person,
+            mode: mode,
+            removalStore: AppDependencies.shared.personRemovalStore
+        ))
         // No declaration default: with @State as a macro (27 SDK) an init assignment
         // is discarded when an inline default exists (TN3211).
         self.settingsExpanded = Self.initialSettingsExpanded(for: mode)
@@ -260,6 +264,7 @@ struct PersonDetailView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { showContactSettings = false }
+                        .accessibilityLabel("Close contact settings")
                 }
             }
             .sheet(item: $settingsSheet) { sheet in
@@ -324,6 +329,8 @@ struct PersonDetailView: View {
         case .removeConfirm:
             Button("Remove", role: .destructive) { removeAndClose() }
             Button("Cancel", role: .cancel) {}
+        case .removeFailed:
+            Button("OK", role: .cancel) {}
         }
     }
 
@@ -332,6 +339,7 @@ struct PersonDetailView: View {
         case .resumePrompt: return Text("When did you last connect?")
         case .deleteConfirm: return Text("This can't be undone.")
         case .removeConfirm: return Text("This removes them and their history from Keep In Touch. You can undo for a few seconds.")
+        case .removeFailed: return Text("Nothing was removed. Please try again.")
         }
     }
 
@@ -561,14 +569,17 @@ struct PersonDetailView: View {
     /// neither lose nor force the removal.
     private func removeAndClose() {
         Haptics.medium()
-        guard let removed = viewModel.removePerson() else { return }
-        showContactSettings = false
-        dismiss()
+        guard let removed = viewModel.removePerson() else {
+            // The error toast would sit behind this sheet, so say it here.
+            // Presented on the next turn, after the confirmation alert closes.
+            if !viewModel.isPreview {
+                Task { @MainActor in presentAlert(.removeFailed) }
+            }
+            return
+        }
 
-        let useCase = PersonRemovalUseCase(
-            personRepository: dependencies.personRepository,
-            touchEventRepository: dependencies.touchEventRepository
-        )
+        // Undo runs through the store the removal used.
+        let useCase = viewModel.removalUseCase
         let message = Self.removedToastMessage(for: removed.person)
         SuccessToastManager.shared.show(message, actionTitle: "Undo") {
             do {
@@ -578,10 +589,16 @@ struct PersonDetailView: View {
                 ErrorToastManager.shared.show(AppError(message: "Couldn't restore this contact."))
             }
         }
-        // Announce after the sheet's own screen change, which would cut it off.
-        Task {
+
+        // Dismiss on the next turn: the confirmation alert is still closing
+        // when this action runs, and dismissing under it can leave the sheet
+        // open over a deleted contact.
+        Task { @MainActor in
+            showContactSettings = false
+            dismiss()
+            // Announce after the sheet's own screen change, which would cut it off.
             try? await Task.sleep(for: .milliseconds(600))
-            AccessibilityNotification.Announcement("\(message). Undo is available.").post()
+            AccessibilityNotification.Announcement("\(message). Undo available.").post()
         }
     }
 

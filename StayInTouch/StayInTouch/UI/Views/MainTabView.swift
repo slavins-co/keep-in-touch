@@ -143,9 +143,10 @@ struct MainTabView: View {
     private var closeDetailButton: some View {
         if #available(iOS 26.0, *) {
             Button(role: .close) { selectedPerson = nil }
-                .accessibilityLabel("Close")
+                .accessibilityLabel("Close contact details")
         } else {
             Button("Done") { selectedPerson = nil }
+                .accessibilityLabel("Close contact details")
         }
     }
 

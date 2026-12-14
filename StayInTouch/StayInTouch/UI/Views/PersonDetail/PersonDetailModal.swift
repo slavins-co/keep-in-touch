@@ -41,12 +41,14 @@ enum PersonDetailAlert: Identifiable {
     case resumePrompt
     case deleteConfirm(TouchEvent)
     case removeConfirm
+    case removeFailed
 
     var id: String {
         switch self {
         case .resumePrompt: return "resumePrompt"
         case .deleteConfirm(let t): return "deleteConfirm-\(t.id)"
         case .removeConfirm: return "removeConfirm"
+        case .removeFailed: return "removeFailed"
         }
     }
 
@@ -55,6 +57,7 @@ enum PersonDetailAlert: Identifiable {
         case .resumePrompt: return "Resume tracking?"
         case .deleteConfirm: return "Delete connection?"
         case .removeConfirm: return "Remove contact?"
+        case .removeFailed: return "Couldn't remove contact"
         }
     }
 }
