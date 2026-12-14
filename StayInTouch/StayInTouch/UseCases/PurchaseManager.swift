@@ -32,12 +32,14 @@ final class PurchaseManager: ObservableObject {
     }
 
     /// The most recent purchase or restore activity (#410). `purchasing` and
-    /// `restoring` are in flight; `pending` is Ask to Buy waiting on approval;
+    /// `restoring` are in flight; `unlocking` is a completed purchase waiting for
+    /// the entitlement to appear; `pending` is Ask to Buy waiting on approval;
     /// `purchased` means the action ended with Pro unlocked.
     enum PurchaseState: Equatable {
         case idle
         case purchasing
         case restoring
+        case unlocking
         case pending
         case purchased
     }
@@ -52,8 +54,12 @@ final class PurchaseManager: ObservableObject {
 
     /// Display info for the Pro product (nil until loaded, or if loading failed).
     var proProduct: ProProduct? { productState.product }
-    /// True while a purchase or restore is in flight.
-    var isProcessing: Bool { purchaseState == .purchasing || purchaseState == .restoring }
+    /// True while a purchase, restore or post-purchase unlock is in flight.
+    var isProcessing: Bool {
+        purchaseState == .purchasing || purchaseState == .restoring || purchaseState == .unlocking
+    }
+    /// True while an Ask to Buy purchase awaits approval; buying again is blocked.
+    var isPurchasePending: Bool { purchaseState == .pending }
 
     private let gateway: StoreKitGateway
     private let settingsRepository: AppSettingsRepository
@@ -64,14 +70,25 @@ final class PurchaseManager: ObservableObject {
     private let grantsProForTesting: Bool
     private var updatesTask: Task<Void, Never>?
     private var isLoadingProduct = false
+    /// Bumped when a load starts or times out, so a stale load can't overwrite state.
+    private var loadGeneration = 0
+    /// How long a product load may run before the paywall shows "Try Again" (#410).
+    private let loadTimeout: Duration
+    /// Pause before the one extra entitlement check after a purchase succeeds but
+    /// Pro hasn't appeared yet (#410).
+    private let entitlementRecheckDelay: Duration
 
     init(
         gateway: StoreKitGateway,
         settingsRepository: AppSettingsRepository,
         writeCache: @escaping (Bool) -> Void = { EntitlementCache.write(isPro: $0) },
         reloadWidgets: @escaping () -> Void = WidgetRefresher.reloadAllTimelines,
-        grantsProForTesting: Bool = BuildEnvironment.grantsProForTesting
+        grantsProForTesting: Bool = BuildEnvironment.grantsProForTesting,
+        loadTimeout: Duration = .seconds(15),
+        entitlementRecheckDelay: Duration = .seconds(2)
     ) {
+        self.loadTimeout = loadTimeout
+        self.entitlementRecheckDelay = entitlementRecheckDelay
         self.gateway = gateway
         self.settingsRepository = settingsRepository
         self.writeCache = writeCache
@@ -102,24 +119,46 @@ final class PurchaseManager: ObservableObject {
         Task { await self.loadProductAndRefresh() }
     }
 
-    /// Load the Pro product display info and refresh entitlement state.
+    /// Load the Pro product display info and refresh entitlement state. Gives up
+    /// after `loadTimeout` so a hung StoreKit call lands on `.failed` ("Try Again")
+    /// instead of an endless spinner.
     func loadProductAndRefresh() async {
         guard !isLoadingProduct else { return }
         isLoadingProduct = true
-        defer { isLoadingProduct = false }
+        loadGeneration += 1
+        let generation = loadGeneration
         if productState.product == nil { productState = .loading }
 
+        let work = Task { await self.fetchProductState() }
+        let timeout = Task { [weak self, loadTimeout] in
+            try? await Task.sleep(for: loadTimeout)
+            guard !Task.isCancelled else { return }
+            work.cancel()
+            self?.loadTimedOut(generation)
+        }
+        let result = await work.value
+        timeout.cancel()
+        guard generation == loadGeneration else { return } // timed out meanwhile
+        isLoadingProduct = false
+        productState = result
+    }
+
+    private func fetchProductState() async -> ProductState {
         await refreshEntitlements()
         do {
             let products = try await gateway.loadProducts(ids: [ProConfig.proProductID])
-            if let product = products.first(where: { $0.id == ProConfig.proProductID }) ?? products.first {
-                productState = .loaded(product)
-            } else {
-                productState = .failed
+            if let product = products.first(where: { $0.id == ProConfig.proProductID }) {
+                return .loaded(product)
             }
-        } catch {
-            productState = .failed
-        }
+        } catch {}
+        return .failed
+    }
+
+    private func loadTimedOut(_ generation: Int) {
+        guard generation == loadGeneration else { return }
+        loadGeneration += 1
+        isLoadingProduct = false
+        if productState.product == nil { productState = .failed }
     }
 
     /// The paywall's "Try Again": drop any stale message, then reload the product.
@@ -128,11 +167,16 @@ final class PurchaseManager: ObservableObject {
         await loadProductAndRefresh()
     }
 
-    /// Reset leftovers from an earlier presentation so the paywall opens clean.
+    /// Reset leftovers from an earlier presentation so the paywall opens clean,
+    /// and make sure a price load is running. An Ask to Buy `pending` state and its
+    /// message survive reopening: the purchase is still waiting on approval.
     func paywallAppeared() {
-        statusMessage = nil
-        if purchaseState == .pending || purchaseState == .purchased {
-            purchaseState = .idle
+        if purchaseState != .pending {
+            statusMessage = nil
+            if purchaseState == .purchased { purchaseState = .idle }
+        }
+        if productState == .loading && !isLoadingProduct {
+            Task { await loadProductAndRefresh() }
         }
     }
 
@@ -158,7 +202,7 @@ final class PurchaseManager: ObservableObject {
 
     /// Purchase the Pro unlock.
     func purchase() async {
-        guard !isProcessing else { return }
+        guard !isProcessing, !isPurchasePending else { return }
         statusMessage = nil
         purchaseState = .purchasing
 
@@ -167,7 +211,19 @@ final class PurchaseManager: ObservableObject {
             switch outcome {
             case .success:
                 await refreshEntitlements()
-                purchaseState = isPro ? .purchased : .idle
+                if !isPro {
+                    // The purchase went through but the entitlement hasn't shown up
+                    // yet: show "Unlocking Pro..." and look once more.
+                    purchaseState = .unlocking
+                    try? await Task.sleep(for: entitlementRecheckDelay)
+                    await refreshEntitlements()
+                }
+                if isPro {
+                    purchaseState = .purchased
+                } else {
+                    purchaseState = .idle
+                    statusMessage = "Your purchase went through, but Pro hasn't unlocked yet. Tap Restore Purchases in a moment."
+                }
                 AnalyticsService.track("pro.purchased")
             case .pending:
                 purchaseState = .pending
@@ -185,6 +241,8 @@ final class PurchaseManager: ObservableObject {
     /// Restore a previous purchase (explicit user action).
     func restore() async {
         guard !isProcessing else { return }
+        let wasPending = isPurchasePending
+        let pendingMessage = statusMessage
         statusMessage = nil
         purchaseState = .restoring
 
@@ -194,12 +252,15 @@ final class PurchaseManager: ObservableObject {
             AnalyticsService.track("pro.restored", parameters: ["result": isPro ? "pro" : "none"])
             if isPro {
                 purchaseState = .purchased
+            } else if wasPending {
+                purchaseState = .pending
+                statusMessage = pendingMessage
             } else {
                 purchaseState = .idle
                 statusMessage = "No previous purchase found."
             }
         } catch {
-            purchaseState = .idle
+            purchaseState = wasPending ? .pending : .idle
             statusMessage = "Restore couldn't be completed. Please try again."
             AnalyticsService.track("pro.restore_failed")
         }

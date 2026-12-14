@@ -7,7 +7,7 @@
 //  everywhere. Reads the shared `PurchaseManager` from the environment; dismisses
 //  itself once Pro is unlocked. The buy button reflects `productState` (loading,
 //  loaded with the StoreKit price, failed) and `purchaseState` (purchasing,
-//  restoring). Restore Purchases lives only here.
+//  restoring). Restore Purchases is here and in Settings.
 //
 
 import SwiftUI
@@ -158,11 +158,12 @@ struct PaywallView: View {
                     Task { await purchaseManager.retryProductLoad() }
                 } label: {
                     Text("Try Again")
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .disabled(purchaseManager.isProcessing)
+                .accessibilityLabel("Try again to load the price")
             }
 
         case .loading:
@@ -182,21 +183,27 @@ struct PaywallView: View {
                 SwiftUI.Group {
                     if purchaseManager.purchaseState == .purchasing {
                         ProgressView()
+                    } else if purchaseManager.purchaseState == .unlocking {
+                        Text("Unlocking Pro...")
                     } else {
                         Text("Unlock Pro for \(product.displayPrice)")
                             .multilineTextAlignment(.center)
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(purchaseManager.isProcessing)
-            .accessibilityLabel(
-                purchaseManager.purchaseState == .purchasing
-                    ? "Purchasing"
-                    : "Unlock Pro for \(product.displayPrice)"
-            )
+            .disabled(purchaseManager.isProcessing || purchaseManager.isPurchasePending)
+            .accessibilityLabel(buyAccessibilityLabel(for: product))
+        }
+    }
+
+    private func buyAccessibilityLabel(for product: ProProduct) -> String {
+        switch purchaseManager.purchaseState {
+        case .purchasing: "Purchasing"
+        case .unlocking: "Unlocking Pro"
+        default: "Unlock Pro for \(product.displayPrice)"
         }
     }
 
@@ -204,15 +211,17 @@ struct PaywallView: View {
         Button {
             Task { await purchaseManager.restore() }
         } label: {
-            if purchaseManager.purchaseState == .restoring {
-                ProgressView()
-            } else {
-                Text("Restore Purchases")
+            SwiftUI.Group {
+                if purchaseManager.purchaseState == .restoring {
+                    ProgressView()
+                } else {
+                    Text("Restore Purchases")
+                }
             }
+            .frame(minHeight: 44)
         }
         .buttonStyle(.borderless)
         .tint(DS.Colors.accent)
-        .frame(minHeight: 44)
         .disabled(purchaseManager.isProcessing)
         .accessibilityLabel(
             purchaseManager.purchaseState == .restoring ? "Restoring purchases" : "Restore Purchases"

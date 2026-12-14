@@ -24,16 +24,25 @@ final class PurchaseManagerTests: XCTestCase {
         var grantOnSuccess = true
         var purchaseError: Error?
         var loadError: Error?
+        /// Makes `loadProducts` hang (until cancelled) to exercise the load timeout.
+        var hangLoad = false
+        var loadCalls = 0
+        var lagEntitlementReads = 0
         /// Runs inside `purchase` before it returns, so a test can observe the
         /// manager's in-flight state (#410).
         var duringPurchase: (@MainActor @Sendable () -> Void)?
         private(set) var syncCalled = false
 
         func loadProducts(ids: [String]) async throws -> [ProProduct] {
+            loadCalls += 1
+            if hangLoad { try await Task.sleep(for: .seconds(30)) }
             if let loadError { throw loadError }
             return products
         }
-        func ownedProductIDs() async -> Set<String> { owned }
+        func ownedProductIDs() async -> Set<String> {
+            if lagEntitlementReads > 0 { lagEntitlementReads -= 1; return [] }
+            return owned
+        }
         func purchase(productID: String) async throws -> PurchaseOutcome {
             if let duringPurchase { await duringPurchase() }
             if let purchaseError { throw purchaseError }
@@ -97,7 +106,8 @@ final class PurchaseManagerTests: XCTestCase {
         grandfathered: Bool,
         recorder: CacheRecorder,
         reloadRecorder: ReloadRecorder? = nil,
-        grantsProForTesting: Bool = false
+        grantsProForTesting: Bool = false,
+        loadTimeout: Duration = .seconds(15)
     ) -> PurchaseManager {
         PurchaseManager(
             gateway: gateway,
@@ -108,7 +118,9 @@ final class PurchaseManagerTests: XCTestCase {
             reloadWidgets: { reloadRecorder?.count += 1 },
             // Explicit default keeps every existing test hermetic (independent of the
             // real bundle / #362 override); the override tests pass true.
-            grantsProForTesting: grantsProForTesting
+            grantsProForTesting: grantsProForTesting,
+            loadTimeout: loadTimeout,
+            entitlementRecheckDelay: .milliseconds(1)
         )
     }
 
@@ -392,7 +404,7 @@ final class PurchaseManagerTests: XCTestCase {
         XCTAssertNil(manager.statusMessage)
     }
 
-    func testPaywallAppeared_resetsPendingToIdle() async {
+    func testPaywallAppeared_keepsPendingStateAndMessage() async {
         let gateway = FakeGateway()
         gateway.nextOutcome = .pending
         let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
@@ -401,7 +413,85 @@ final class PurchaseManagerTests: XCTestCase {
 
         manager.paywallAppeared()
 
+        XCTAssertEqual(manager.purchaseState, .pending)
+        XCTAssertNotNil(manager.statusMessage)
+        XCTAssertTrue(manager.isPurchasePending)
+    }
+
+    func testPurchase_whilePending_isIgnored() async {
+        let gateway = FakeGateway()
+        gateway.nextOutcome = .pending
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        await manager.purchase()
+        gateway.nextOutcome = .success
+
+        await manager.purchase()
+
+        XCTAssertEqual(manager.purchaseState, .pending)
+        XCTAssertFalse(manager.isPro)
+    }
+
+    func testLoad_timesOut_movesToFailed() async {
+        let gateway = FakeGateway()
+        gateway.hangLoad = true
+        let manager = makeManager(
+            gateway: gateway, grandfathered: false, recorder: CacheRecorder(),
+            loadTimeout: .milliseconds(50)
+        )
+
+        await manager.loadProductAndRefresh()
+
+        XCTAssertEqual(manager.productState, .failed)
+        gateway.hangLoad = false
+        await manager.retryProductLoad()
+        XCTAssertEqual(manager.productState.product?.displayPrice, "$7.99")
+    }
+
+    func testPaywallAppeared_whileLoadingAndNoLoadRunning_startsLoad() async {
+        let gateway = FakeGateway()
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        XCTAssertEqual(manager.productState, .loading)
+
+        manager.paywallAppeared()
+        for _ in 0..<200 where manager.productState == .loading {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        XCTAssertEqual(manager.productState.product?.displayPrice, "$7.99")
+        XCTAssertEqual(gateway.loadCalls, 1)
+    }
+
+    func testProductState_wrongProductOnly_isFailedNotFallback() async {
+        let gateway = FakeGateway()
+        gateway.products = [ProProduct(id: "some.other.product", displayName: "Other", displayPrice: "$1.99")]
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.loadProductAndRefresh()
+
+        XCTAssertEqual(manager.productState, .failed)
+    }
+
+    func testPurchase_success_laggingEntitlement_recheckUnlocks() async {
+        let gateway = FakeGateway()
+        gateway.lagEntitlementReads = 1
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.purchase()
+
+        XCTAssertTrue(manager.isPro)
+        XCTAssertEqual(manager.purchaseState, .purchased)
+    }
+
+    func testPurchase_success_entitlementNeverArrives_suggestsRestore() async {
+        let gateway = FakeGateway()
+        gateway.grantOnSuccess = false
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+
+        await manager.purchase()
+
+        XCTAssertFalse(manager.isPro)
         XCTAssertEqual(manager.purchaseState, .idle)
+        XCTAssertTrue(manager.statusMessage?.contains("Restore") == true)
     }
 
     func testPurchase_inFlight_isPurchasing() async {
