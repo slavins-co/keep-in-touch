@@ -17,8 +17,8 @@ final class CoreDataStoreMigratorTests: XCTestCase {
     private var groupDir: URL!
     private var fileManager: FileManager!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         fileManager = FileManager.default
 
         let base = fileManager.temporaryDirectory.appendingPathComponent(
@@ -31,10 +31,10 @@ final class CoreDataStoreMigratorTests: XCTestCase {
         try fileManager.createDirectory(at: legacyDir, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         let parent = legacyDir.deletingLastPathComponent()
         try? fileManager.removeItem(at: parent)
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     // MARK: - Fresh install
