@@ -20,7 +20,7 @@ struct PersonHeroStatusView: View {
             if let nextDue = lines.nextDue {
                 Text(nextDue)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(lines.isOverdue ? Color.red : DS.Colors.primaryText)
+                    .foregroundStyle(lines.isOverdue ? DS.Colors.overdueText : DS.Colors.primaryText)
             }
         }
         .multilineTextAlignment(.center)

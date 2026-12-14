@@ -6,36 +6,29 @@
 //  snapshot that `restore` writes back. The undo lives in the Home toast, so
 //  nothing about the removal depends on the detail view staying on screen
 //  (issue #406: swiping the sheet away during the old undo window deleted
-//  at once).
+//  at once). Removal and restore each go through one `PersonRemovalStore`
+//  write, and Undo reuses the store the removal used.
 //
 
 import Foundation
 
-struct PersonRemovalUseCase {
+struct PersonRemovalUseCase: Sendable {
     /// Everything needed to put a removed person back exactly as they were.
     struct RemovedPerson: Equatable, Sendable {
         let person: Person
         let touchEvents: [TouchEvent]
     }
 
-    let personRepository: PersonRepository
-    let touchEventRepository: TouchEventRepository
+    let store: PersonRemovalStore
 
-    /// Deletes the person's touch events (one save) and then the person.
     func remove(_ person: Person) throws -> RemovedPerson {
-        let events = touchEventRepository.fetchAll(for: person.id)
-        try touchEventRepository.batchDelete(ids: events.map(\.id))
-        try personRepository.delete(id: person.id)
+        let removed = try store.remove(person)
         NotificationCenter.default.post(name: .personDidChange, object: person.id)
-        return RemovedPerson(person: person, touchEvents: events)
+        return removed
     }
 
-    /// Writes the snapshot back. Both repositories upsert by id.
     func restore(_ removed: RemovedPerson) throws {
-        try personRepository.save(removed.person)
-        if !removed.touchEvents.isEmpty {
-            try touchEventRepository.batchSave(removed.touchEvents)
-        }
+        try store.restore(removed)
         NotificationCenter.default.post(name: .personDidChange, object: removed.person.id)
     }
 }

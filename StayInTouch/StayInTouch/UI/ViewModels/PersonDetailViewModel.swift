@@ -53,6 +53,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let groupRepository: GroupRepository
     private let touchRepository: TouchEventRepository
     private let messengerAvailability: MessengerAvailabilityChecking
+    /// Removal and Undo both go through this one store.
+    private let removalStore: PersonRemovalStore
+    /// Set once the person is deleted; later saves are ignored (#407).
+    private(set) var isRemoved = false
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -66,6 +70,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         cadenceRepository: CadenceRepository = AppDependencies.shared.cadenceRepository,
         groupRepository: GroupRepository = AppDependencies.shared.groupRepository,
         touchRepository: TouchEventRepository = AppDependencies.shared.touchEventRepository,
+        removalStore: PersonRemovalStore? = nil,
         messengerAvailability: MessengerAvailabilityChecking = SystemMessengerAvailability()
     ) {
         self.person = person
@@ -75,6 +80,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         self.groupRepository = groupRepository
         self.touchRepository = touchRepository
         self.messengerAvailability = messengerAvailability
+        self.removalStore = removalStore ?? RepositoryPersonRemovalStore(
+            personRepository: personRepository,
+            touchEventRepository: touchRepository
+        )
         self.availableMessengers = messengerAvailability.availableMessengers()
         load()
         if case .normal = mode {
@@ -88,7 +97,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             personRepository: dependencies.personRepository,
             cadenceRepository: dependencies.cadenceRepository,
             groupRepository: dependencies.groupRepository,
-            touchRepository: dependencies.touchEventRepository
+            touchRepository: dependencies.touchEventRepository,
+            removalStore: dependencies.personRemovalStore
         )
     }
 
@@ -221,11 +231,19 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func saveNextTouchNotes(_ notes: String?) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updated = person
         updated.nextTouchNotes = notes?.isEmpty == true ? nil : notes
         updated.modifiedAt = Date()
-        savePerson(updated)
+        // Quiet: the notes card saves per typing pause, and the one
+        // list reload happens when the card disappears (#407).
+        savePerson(updated, notify: false)
+    }
+
+    /// Posts the one list refresh for notes saved quietly while typing.
+    func notifyPersonChanged() {
+        if isPreview || isRemoved { return }
+        NotificationCenter.default.post(name: .personDidChange, object: person.id)
     }
 
     func snooze(until date: Date) {
@@ -402,6 +420,12 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         _ = removePerson()
     }
 
+    /// The use case Undo must run through, so restore hits the store the
+    /// removal used.
+    var removalUseCase: PersonRemovalUseCase {
+        PersonRemovalUseCase(store: removalStore)
+    }
+
     /// Deletes the person and their touch history now and returns a snapshot
     /// for the Home undo toast. Nil in preview mode or when the write fails
     /// (the failure toast is already shown).
@@ -409,13 +433,14 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     func removePerson() -> PersonRemovalUseCase.RemovedPerson? {
         if isPreview { return nil }
         AnalyticsService.track("person.deleted")
-        let useCase = PersonRemovalUseCase(
-            personRepository: personRepository,
-            touchEventRepository: touchRepository
-        )
-        return handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
+        let useCase = removalUseCase
+        let removed = handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
             try useCase.remove(person)
         }
+        // A pending notes draft flushes when the sheet closes; it must not
+        // re-save the person who was just deleted (#407).
+        if removed != nil { isRemoved = true }
+        return removed
     }
 
     /// Resolves which messenger should handle a `.message` tap for the current person.
@@ -584,7 +609,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// `.personDidChange` so downstream observers (NotificationScheduler,
     /// HomeView, ContactsListView) still see every mutation — the debounce on
     /// the scheduler side coalesces bursts without dropping any.
-    private func savePerson(_ updated: Person) {
+    private func savePerson(_ updated: Person, notify: Bool = true) {
+        if isRemoved { return }
         let previous = person
         handleRepositoryWrite("PersonDetailViewModel.savePerson", fallback: .saveFailed("PersonDetail")) {
             try personRepository.save(updated)
@@ -598,7 +624,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
                 availableGroups = groups.filter { !updated.groupIds.contains($0.id) }
             }
 
-            NotificationCenter.default.post(name: .personDidChange, object: updated.id)
+            if notify {
+                NotificationCenter.default.post(name: .personDidChange, object: updated.id)
+            }
         }
     }
 
