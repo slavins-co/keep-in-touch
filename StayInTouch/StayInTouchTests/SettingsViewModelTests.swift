@@ -863,7 +863,9 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
         XCTAssertTrue(sut.showNotificationsSettingsAlert)
     }
 
-    func testToggleStaysOnWhileAuthorizationNotDetermined() async {
+    func testStoredOnToggleShowsOffWhenNeverAsked() async {
+        // e.g. settings restored to a new device: nothing is scheduled, so no "on".
+
         var stored = TestFactory.makeSettings(birthdayNotificationsEnabled: true)
         stored.notificationsEnabled = true
         settingsRepo.settings = stored
@@ -872,9 +874,40 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
 
         await sut.refreshAuthorization()
 
-        XCTAssertTrue(sut.effectiveNotificationsEnabled)
-        XCTAssertTrue(sut.effectiveBirthdayNotificationsEnabled)
+        XCTAssertFalse(sut.effectiveNotificationsEnabled)
+        XCTAssertFalse(sut.effectiveBirthdayNotificationsEnabled)
         XCTAssertFalse(sut.notificationsDeniedInSystem)
+        XCTAssertTrue(sut.settings.notificationsEnabled)
+    }
+
+    func testToggleStaysOnWhileSystemPromptIsUp() async {
+        sut.load()
+        center.status = .notDetermined
+        await sut.refreshAuthorization()
+        let viewModel = sut!
+        let seen = expectation(description: "prompt")
+        center.duringRequest = { @MainActor in
+            XCTAssertTrue(viewModel.effectiveDigestEnabled)
+            seen.fulfill()
+        }
+
+        await sut.setDigestEnabled(true)
+
+        await fulfillment(of: [seen], timeout: 1)
+        XCTAssertTrue(sut.effectiveDigestEnabled)
+    }
+
+    func testDeniedPromptRestoresOnlyTheToggledSetting() async {
+        sut.load()
+        center.status = .notDetermined
+        center.grantOnRequest = false
+        let viewModel = sut!
+        center.duringRequest = { @MainActor in viewModel.setDigestDay(.monday) }
+
+        await sut.setDigestEnabled(true)
+
+        XCTAssertFalse(sut.settings.digestEnabled)
+        XCTAssertEqual(sut.settings.digestDay, .monday)
     }
 
     func testToggleTapWhileDeniedKeepsStoredPreference() async {

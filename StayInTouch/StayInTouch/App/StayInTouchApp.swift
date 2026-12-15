@@ -70,12 +70,12 @@ struct KeepInTouchApp: App {
                 .onOpenURL { url in
                     DeepLinkRouter.shared.handleURL(url)
                 }
-                .onChange(of: scenePhase) { _, newPhase in
+                .onChange(of: scenePhase, initial: true) { _, newPhase in
                     // Scene-based apps never get applicationWillEnterForeground,
                     // so the foreground re-arm runs here (#370).
                     guard foregroundTracker.shouldRearm(
                         on: newPhase,
-                        launchScheduledInForeground: AppDelegate.launchScheduledInForeground
+                        sinceLaunchSchedule: Date().timeIntervalSince(AppDelegate.launchScheduledAt)
                     ) else { return }
                     AnalyticsService.track("app.foregrounded")
                     Task { await NotificationScheduler.shared.scheduleAll() }

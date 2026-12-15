@@ -54,16 +54,25 @@ final class ForegroundActivationTrackerTests: XCTestCase {
         XCTAssertEqual(count, 3)
     }
 
-    func testFirstActivationAfterBackgroundLaunchRearms() {
+    func testFirstActivationLongAfterLaunchScheduleRearms() {
+        // A background launch: the app is first opened well after it scheduled.
         var tracker = ForegroundActivationTracker()
-        XCTAssertFalse(tracker.shouldRearm(on: .inactive, launchScheduledInForeground: false))
-        XCTAssertTrue(tracker.shouldRearm(on: .active, launchScheduledInForeground: false))
-        // Only the first activation is special.
-        XCTAssertFalse(tracker.shouldRearm(on: .active, launchScheduledInForeground: false))
+        XCTAssertFalse(tracker.shouldRearm(on: .inactive, sinceLaunchSchedule: 3_600))
+        XCTAssertTrue(tracker.shouldRearm(on: .active, sinceLaunchSchedule: 3_600))
+        // Only the first activation is judged by the launch schedule.
+        XCTAssertFalse(tracker.shouldRearm(on: .active, sinceLaunchSchedule: 3_600))
     }
 
-    func testForegroundLaunchStillSkipsFirstActivationWhenFlagTrue() {
+    func testSlowColdLaunchStillSkipsFirstActivation() {
         var tracker = ForegroundActivationTracker()
-        XCTAssertFalse(tracker.shouldRearm(on: .active, launchScheduledInForeground: true))
+        XCTAssertFalse(tracker.shouldRearm(on: .active, sinceLaunchSchedule: 30))
+    }
+
+    func testInitialActivePhaseThenReturnRearms() {
+        // With `initial: true` an already-active launch is seen as the first activation.
+        var tracker = ForegroundActivationTracker()
+        XCTAssertFalse(tracker.shouldRearm(on: .active))
+        _ = tracker.shouldRearm(on: .background)
+        XCTAssertTrue(tracker.shouldRearm(on: .active))
     }
 }

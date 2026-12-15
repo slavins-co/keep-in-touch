@@ -11,15 +11,17 @@ import UserNotifications
 import BackgroundTasks
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    /// True when this process launched into the foreground, so launch scheduling
-    /// already covers the first `.active`. False for background launches (#370).
-    @MainActor static var launchScheduledInForeground = true
+    /// When launch scheduling ran. A first activation long after it follows a
+    /// background launch and needs a fresh schedule (#370). `applicationState`
+    /// can't tell the two apart: a scene-based app reads `.background` here on
+    /// an ordinary icon launch too.
+    @MainActor static var launchScheduledAt = Date()
 
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        AppDelegate.launchScheduledInForeground = application.applicationState != .background
+        AppDelegate.launchScheduledAt = Date()
         AnalyticsService.initialize()
         AnalyticsService.track("app.launched")
         ContactsChangeObserver.shared.start()
@@ -52,7 +54,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
            let personId = UUID(uuidString: personIdString) {
             // Returning from this async method is what tells the system the
             // action is done, so the reschedule inside is awaited first.
-            await logConnectionFromNotification(personId: personId)
+            await LogConnectionActionHandler
+                .live(stack: .shared, rescheduler: NotificationScheduler.shared)
+                .handle(personId: personId)
             return
         }
 
@@ -63,22 +67,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             NotificationIdentifier.UserInfoKey.category.rawValue: userInfo[NotificationIdentifier.UserInfoKey.category.rawValue] as? String ?? ""
         ]
         DeepLinkRouter.shared.handleNotification(userInfo: sanitized)
-    }
-
-    private func logConnectionFromNotification(personId: UUID) async {
-        // Use background context - notification handlers may run off main thread
-        let context = CoreDataStack.shared.newBackgroundContext()
-        let handler = LogConnectionActionHandler(
-            personRepository: CoreDataPersonRepository(context: context),
-            touchEventRepository: CoreDataTouchEventRepository(context: context),
-            rescheduler: NotificationScheduler.shared,
-            mergeBarrier: {
-                // The scheduler reads on the view context; wait for the
-                // background save to merge into it before rescheduling.
-                await CoreDataStack.shared.viewContext.perform {}
-            }
-        )
-        await handler.handle(personId: personId)
     }
 
     private func registerBackgroundTasks() {

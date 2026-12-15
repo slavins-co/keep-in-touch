@@ -22,6 +22,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     @Published var showNotificationsSettingsAlert = false
     /// Last system authorization status read from iOS; nil until the first read.
     @Published private(set) var authorizationStatus: UNAuthorizationStatus?
+    /// True while a toggle is waiting on the system permission prompt.
+    @Published private var isRequestingAuthorization = false
     @Published var pendingNewContacts: [ContactSummary] = []
     @Published var contactAccessDenied = false
     @Published var contactAccessLimited = false
@@ -129,12 +131,12 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     // The toggles show "on" only when the stored preference is on AND iOS will
     // deliver. Before the first status read (nil) and while the permission
-    // prompt is still pending (.notDetermined) the stored value is trusted, so
-    // the switch does not snap off behind the prompt. The stored preference is never rewritten by a status
+    // prompt is up the stored value is trusted, so the switch does not snap off
+    // behind the prompt. The stored preference is never rewritten by a status
     // read, so re-enabling in iOS Settings restores the user's choices.
     private var systemAllowsDelivery: Bool {
         guard let status = authorizationStatus else { return true }
-        return status == .notDetermined || status.allowsDelivery
+        return status.allowsDelivery || (status == .notDetermined && isRequestingAuthorization)
     }
     var effectiveNotificationsEnabled: Bool { settings.notificationsEnabled && systemAllowsDelivery }
     var effectiveDigestEnabled: Bool { settings.digestEnabled && systemAllowsDelivery }
@@ -161,29 +163,32 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func setNotificationsEnabled(_ enabled: Bool) async {
         AnalyticsService.track("settings.notifications.toggled", parameters: ["enabled": String(enabled)])
-        await setNotificationToggle(enabled) { $0.notificationsEnabled = $1 }
+        await setNotificationToggle(enabled, \.notificationsEnabled)
     }
 
     /// Applies a notification toggle. Turning one on requires permission; when
     /// it is not granted the toggle ends off and the Open Settings alert shows.
     private func setNotificationToggle(
         _ enabled: Bool,
-        apply: (inout AppSettings, Bool) -> Void
+        _ toggle: WritableKeyPath<AppSettings, Bool>
     ) async {
         guard enabled else {
-            apply(&settings, false)
+            settings[keyPath: toggle] = false
             save()
             return
         }
         // Optimistic in-memory value so the switch doesn't snap back while the
         // system prompt is up; persisted only once the result is known. When
         // permission is not granted the stored preference is left as it was.
-        let previous = settings
-        apply(&settings, true)
+        let previous = settings[keyPath: toggle]
+        isRequestingAuthorization = true
+        defer { isRequestingAuthorization = false }
+        settings[keyPath: toggle] = true
         if await ensureAuthorized() {
             save()
         } else {
-            settings = previous
+            // Only this field: other settings may have changed during the prompt.
+            settings[keyPath: toggle] = previous
             showNotificationsSettingsAlert = true
         }
     }
@@ -194,7 +199,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func setDigestEnabled(_ enabled: Bool) async {
-        await setNotificationToggle(enabled) { $0.digestEnabled = $1 }
+        await setNotificationToggle(enabled, \.digestEnabled)
     }
 
     func setDigestDay(_ day: DayOfWeek) {
@@ -224,7 +229,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func setBirthdayNotificationsEnabled(_ enabled: Bool) async {
         AnalyticsService.track("settings.birthdayNotifications.toggled", parameters: ["enabled": String(enabled)])
-        await setNotificationToggle(enabled) { $0.birthdayNotificationsEnabled = $1 }
+        await setNotificationToggle(enabled, \.birthdayNotificationsEnabled)
     }
 
     func setBirthdayNotificationTime(_ time: LocalTime) {

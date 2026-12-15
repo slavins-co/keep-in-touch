@@ -24,9 +24,15 @@ struct LogConnectionActionHandler {
     let personRepository: PersonRepository
     let touchEventRepository: TouchEventRepository
     let rescheduler: NotificationRescheduling
-    /// Completes once the saved changes are visible to the context the
-    /// scheduler reads from.
-    var mergeBarrier: @MainActor () async -> Void = {}
+    /// The app's wiring. Saves on the view context, which is what the
+    /// scheduler reads, so there is no background merge to wait for.
+    static func live(stack: CoreDataStack, rescheduler: NotificationRescheduling) -> LogConnectionActionHandler {
+        LogConnectionActionHandler(
+            personRepository: CoreDataPersonRepository(context: stack.viewContext),
+            touchEventRepository: CoreDataTouchEventRepository(context: stack.viewContext),
+            rescheduler: rescheduler
+        )
+    }
 
     func handle(personId: UUID) async {
         guard var person = personRepository.fetch(id: personId) else { return }
@@ -56,7 +62,6 @@ struct LogConnectionActionHandler {
             return
         }
 
-        await mergeBarrier()
         await rescheduler.rescheduleAll()
         NotificationCenter.default.post(name: .personDidChange, object: personId)
     }

@@ -93,8 +93,12 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
         lock.withLock { _authorizationStatus }
     }
 
+    /// Runs while the "system prompt" is up.
+    var duringRequest: (@MainActor @Sendable () -> Void)?
+
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool {
-        lock.withLock {
+        if let duringRequest { await duringRequest() }
+        return lock.withLock {
             _requestCount += 1
             // Like the real center: the prompt only appears when undetermined.
             if _authorizationStatus == .notDetermined {
