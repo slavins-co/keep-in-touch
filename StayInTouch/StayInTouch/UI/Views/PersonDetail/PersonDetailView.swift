@@ -43,6 +43,7 @@ struct PersonDetailView: View {
     @State private var pendingQuickActionMethod: TouchMethod?
     @State private var pendingQuickActionTouch: TouchEvent?
     @State private var showQuickActionUndo = false
+    @State private var quickActionUndoTimer: Task<Void, Never>?
 
     init(person: Person, mode: PersonDetailViewModel.Mode = .normal) {
         _viewModel = StateObject(wrappedValue: PersonDetailViewModel(
@@ -210,8 +211,11 @@ struct PersonDetailView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active, pendingQuickActionMethod != nil {
                 showQuickActionUndo = true
-                Task {
+                // One timer at a time, so an earlier action's can't close this banner.
+                quickActionUndoTimer?.cancel()
+                quickActionUndoTimer = Task {
                     try? await Task.sleep(nanoseconds: DS.nanoseconds(DS.Timing.undoBannerSeconds))
+                    guard !Task.isCancelled else { return }
                     dismissQuickActionUndo()
                 }
             }
@@ -296,7 +300,14 @@ struct PersonDetailView: View {
         switch sheet {
         case .logTouch:
             LogTouchModal { method, notes, date, timeOfDay in
-                viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay); closeSheet()
+                // Close only after a successful save; otherwise the sheet stays
+                // open with the typed notes and says so (#369).
+                guard viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
+                    return false
+                }
+                Haptics.success()
+                closeSheet()
+                return true
             }
         case .editTouch(let touch):
             EditTouchModal(touch: touch, onSave: { method, notes, timeOfDay in
@@ -532,15 +543,22 @@ struct PersonDetailView: View {
 
     private func logTouchAndArmUndo(method: TouchMethod) {
         Haptics.light()
-        viewModel.logTouch(method: method, notes: nil, date: Date())
-        pendingQuickActionTouch = viewModel.touchEvents.first
+        // Arm Undo only for the touch this tap saved. Drop any earlier pending
+        // Undo first: if this save fails, the banner must not point at it (#369).
+        dismissQuickActionUndo()
+        guard let touch = viewModel.saveNewTouch(method: method, notes: nil, date: Date()) else {
+            // The error toast sits behind this sheet, so say it here too.
+            if !viewModel.isPreview { viewModel.quickActionMessage = "Couldn't log that connection." }
+            return
+        }
+        pendingQuickActionTouch = touch
         pendingQuickActionMethod = method
     }
 
     private func quickActionUndoBanner(method: TouchMethod) -> some View {
         undoBanner(
             icon: "checkmark.circle.fill",
-            text: "Logged \(method.rawValue.lowercased()). Didn't connect?",
+            text: "Logged \(method.displayName.lowercased()). Didn't connect?",
             color: DS.Colors.statusAllGood
         ) {
             if let touch = pendingQuickActionTouch { viewModel.deleteTouch(touch) }
@@ -549,6 +567,8 @@ struct PersonDetailView: View {
     }
 
     private func dismissQuickActionUndo() {
+        quickActionUndoTimer?.cancel()
+        quickActionUndoTimer = nil
         showQuickActionUndo = false
         pendingQuickActionMethod = nil
         pendingQuickActionTouch = nil

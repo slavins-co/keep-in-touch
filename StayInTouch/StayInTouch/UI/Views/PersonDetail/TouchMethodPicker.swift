@@ -10,7 +10,7 @@ import SwiftUI
 /// Picker for the touch method. Used by both `LogTouchModal` (new touches)
 /// and `EditTouchModal` (existing touches).
 ///
-/// Layout: 4-tile primary row (Text / Call / IRL / More…). The 4th tile
+/// Layout: 4-tile primary row (Text / Call / In person / More…). The 4th tile
 /// opens a sheet with secondary methods (FaceTime / Email / Other). When a
 /// secondary method is currently selected, the 4th tile renders as that
 /// method with a checkmark so the current selection stays visible without
@@ -45,13 +45,14 @@ struct TouchMethodPicker: View {
         } label: {
             tileLabel(
                 icon: DS.touchMethodIcon(method),
-                text: method.rawValue,
+                text: method.displayName,
                 isSelected: selection == method
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(method.rawValue)\(selection == method ? ", selected" : "")")
-        .accessibilityHint("Sets connection type to \(method.rawValue)")
+        .accessibilityLabel(method.displayName)
+        .accessibilityAddTraits(selection == method ? .isSelected : [])
+        .accessibilityHint("Sets connection type to \(method.displayName)")
     }
 
     @ViewBuilder
@@ -63,7 +64,7 @@ struct TouchMethodPicker: View {
             if let method = selectedSecondary {
                 tileLabel(
                     icon: DS.touchMethodIcon(method),
-                    text: method.rawValue,
+                    text: method.displayName,
                     isSelected: true
                 )
             } else {
@@ -76,8 +77,9 @@ struct TouchMethodPicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
-            selectedSecondary.map { "More, currently \($0.rawValue)" } ?? "More connection types"
+            selectedSecondary.map { "More, currently \($0.displayName)" } ?? "More connection types"
         )
+        .accessibilityAddTraits(selectedSecondary != nil ? .isSelected : [])
         .accessibilityHint("Opens picker with FaceTime, Email, and Other")
     }
 
@@ -85,17 +87,32 @@ struct TouchMethodPicker: View {
         VStack(spacing: DS.Spacing.xs) {
             Image(systemName: icon)
                 .font(.title2)
+                .foregroundStyle(isSelected ? DS.Colors.accent : DS.Colors.primaryText)
+            // Two lines and a growing tile, so "In person" is not clipped to
+            // "In p..." at large Dynamic Type on narrow phones (#369).
+            // Primary text keeps the selected label readable in dark mode.
             Text(text)
                 .font(DS.Typography.caption)
-                .lineLimit(1)
+                .fontWeight(isSelected ? .semibold : .regular)
+                .foregroundStyle(DS.Colors.primaryText)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, DS.Spacing.sm)
+        // Filled tint plus a hairline accent edge so "selected" reads as
+        // chosen, not disabled, in light and dark (#369).
         .background(
-            isSelected ? DS.Colors.accent.opacity(0.12) : Color.clear
+            RoundedRectangle(cornerRadius: DS.Radius.sm)
+                .fill(isSelected ? DS.Colors.accent.opacity(0.15) : Color.clear)
         )
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.sm))
-        .foregroundStyle(isSelected ? DS.Colors.accent : DS.Colors.secondaryText)
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: DS.Radius.sm)
+                    .strokeBorder(DS.Colors.accent, lineWidth: 1)
+            }
+        }
     }
 
     @ViewBuilder
@@ -112,7 +129,7 @@ struct TouchMethodPicker: View {
                                 .font(.body)
                                 .frame(width: 24)
                                 .foregroundStyle(DS.Colors.secondaryText)
-                            Text(method.rawValue)
+                            Text(method.displayName)
                                 .foregroundStyle(Color.primary)
                             Spacer()
                             if selection == method {
@@ -121,14 +138,15 @@ struct TouchMethodPicker: View {
                             }
                         }
                     }
-                    .accessibilityLabel("\(method.rawValue)\(selection == method ? ", selected" : "")")
-                    .accessibilityHint("Sets connection type to \(method.rawValue)")
+                    .accessibilityLabel(method.displayName)
+                    .accessibilityAddTraits(selection == method ? .isSelected : [])
+                    .accessibilityHint("Sets connection type to \(method.displayName)")
                 }
             }
             .navigationTitle("More")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { showingMoreSheet = false }
                 }
             }

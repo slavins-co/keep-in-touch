@@ -180,7 +180,7 @@ struct ContactCard: View {
             }
 
             if let method = lastMethod {
-                parts.append("via \(method.rawValue)")
+                parts.append("via \(method.displayName)")
             }
 
             if person.customDueDate != nil {
