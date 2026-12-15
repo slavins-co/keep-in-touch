@@ -43,6 +43,7 @@ struct PersonDetailView: View {
     @State private var pendingQuickActionMethod: TouchMethod?
     @State private var pendingQuickActionTouch: TouchEvent?
     @State private var showQuickActionUndo = false
+    @State private var quickActionUndoTimer: Task<Void, Never>?
 
     init(person: Person, mode: PersonDetailViewModel.Mode = .normal) {
         _viewModel = StateObject(wrappedValue: PersonDetailViewModel(
@@ -210,8 +211,11 @@ struct PersonDetailView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active, pendingQuickActionMethod != nil {
                 showQuickActionUndo = true
-                Task {
+                // One timer at a time, so an earlier action's can't close this banner.
+                quickActionUndoTimer?.cancel()
+                quickActionUndoTimer = Task {
                     try? await Task.sleep(nanoseconds: DS.nanoseconds(DS.Timing.undoBannerSeconds))
+                    guard !Task.isCancelled else { return }
                     dismissQuickActionUndo()
                 }
             }
@@ -542,7 +546,11 @@ struct PersonDetailView: View {
         // Arm Undo only for the touch this tap saved. Drop any earlier pending
         // Undo first: if this save fails, the banner must not point at it (#369).
         dismissQuickActionUndo()
-        guard let touch = viewModel.saveNewTouch(method: method, notes: nil, date: Date()) else { return }
+        guard let touch = viewModel.saveNewTouch(method: method, notes: nil, date: Date()) else {
+            // The error toast sits behind this sheet, so say it here too.
+            if !viewModel.isPreview { viewModel.quickActionMessage = "Couldn't log that connection." }
+            return
+        }
         pendingQuickActionTouch = touch
         pendingQuickActionMethod = method
     }
@@ -559,6 +567,8 @@ struct PersonDetailView: View {
     }
 
     private func dismissQuickActionUndo() {
+        quickActionUndoTimer?.cancel()
+        quickActionUndoTimer = nil
         showQuickActionUndo = false
         pendingQuickActionMethod = nil
         pendingQuickActionTouch = nil

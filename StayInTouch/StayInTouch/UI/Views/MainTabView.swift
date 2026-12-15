@@ -276,7 +276,7 @@ struct MainTabView: View {
         date: Date,
         timeOfDay: TimeOfDay?,
         finalPersonIds: [UUID]
-    ) {
+    ) -> Bool {
         let useCase = BulkLogTouchUseCase(
             personRepository: dependencies.personRepository,
             touchEventRepository: dependencies.touchEventRepository
@@ -384,11 +384,12 @@ struct MainTabView: View {
             // `batchEditContext` is cleared by the centralized onChange
             // handler when isSelectMode flips to false on exit().
             selectionCoordinator.exit()
+            return true
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "MainTabView.handleBulkSave")
-            ErrorToastManager.shared.show(AppError(message: "Couldn't log touches. Please try again."))
-            // Keep the sheet open so the user can retry without losing
-            // their typed notes or selection.
+            // The sheet stays open with its own alert (a toast would sit
+            // behind it), so typed notes and selection survive a retry.
+            return false
         }
     }
 

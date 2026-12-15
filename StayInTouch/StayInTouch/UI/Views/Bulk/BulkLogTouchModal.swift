@@ -25,7 +25,8 @@ struct BulkLogTouchModal: View {
 
     /// Callback fires per Done. `(method, notes, date, timeOfDay, peopleIds)`.
     /// `peopleIds` reflects the current chip set (post any removals).
-    let onSave: (TouchMethod, String?, Date, TimeOfDay?, [UUID]) -> Void
+    /// Returns false when nothing was saved; the sheet then stays open.
+    let onSave: (TouchMethod, String?, Date, TimeOfDay?, [UUID]) -> Bool
     /// Notifies the parent that the user removed someone from the chips,
     /// so the parent's selection state can stay in sync.
     let onRemove: (UUID) -> Void
@@ -35,6 +36,7 @@ struct BulkLogTouchModal: View {
     @State private var notes: String
     @State private var touchDate: Date
     @State private var selectedTimeOfDay: TimeOfDay?
+    @State private var showSaveFailed = false
 
     init(
         people: [Person],
@@ -42,7 +44,7 @@ struct BulkLogTouchModal: View {
         initialNotes: String = "",
         initialDate: Date = Date(),
         initialTimeOfDay: TimeOfDay? = nil,
-        onSave: @escaping (TouchMethod, String?, Date, TimeOfDay?, [UUID]) -> Void,
+        onSave: @escaping (TouchMethod, String?, Date, TimeOfDay?, [UUID]) -> Bool,
         onRemove: @escaping (UUID) -> Void
     ) {
         self.initialPeople = people
@@ -93,17 +95,23 @@ struct BulkLogTouchModal: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        onSave(
+                        let saved = onSave(
                             selectedMethod,
                             notes.isEmpty ? nil : notes,
                             touchDate,
                             selectedTimeOfDay,
                             people.map(\.id)
                         )
+                        if !saved { showSaveFailed = true }
                     }
                     .disabled(people.isEmpty)
                 }
             }
+        }
+        .alert("Couldn't save", isPresented: $showSaveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your selection is still here. Try again.")
         }
         .presentationDetents([.medium, .large])
     }

@@ -62,7 +62,7 @@ struct MethodBreakdownChart: View {
                     Image(systemName: DS.touchMethodIcon(row.method))
                         .foregroundStyle(color(for: row.method))
                         .frame(width: 18)
-                    Text(row.method.rawValue)
+                    Text(row.method.displayName)
                         .font(DS.Typography.metadata)
                     Spacer()
                     Text("\(Int((row.percent * 100).rounded()))%")
@@ -70,7 +70,7 @@ struct MethodBreakdownChart: View {
                         .foregroundStyle(DS.Colors.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(row.method.rawValue): \(row.count) connection\(row.count == 1 ? "" : "s"), \(Int((row.percent * 100).rounded())) percent")
+                .accessibilityLabel("\(row.method.displayName): \(row.count) connection\(row.count == 1 ? "" : "s"), \(Int((row.percent * 100).rounded())) percent")
             }
         }
     }
