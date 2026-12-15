@@ -191,7 +191,8 @@ struct DataSettingsView: View {
 
     /// Hosted privacy policy (GitHub Pages from `main/docs`; same URL set in
     /// App Store Connect). A hardcoded, known-valid literal — safe to unwrap.
-    private static let privacyPolicyURL = URL(string: "https://slavins-co.github.io/keep-in-touch/privacy-policy")!
+    /// Also used by the About section in `SettingsView`.
+    static let privacyPolicyURL = URL(string: "https://slavins-co.github.io/keep-in-touch/privacy-policy")!
 
     private var privacySection: some View {
         Section {

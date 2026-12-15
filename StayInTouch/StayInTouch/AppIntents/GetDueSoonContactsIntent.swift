@@ -24,6 +24,9 @@ struct GetDueSoonContactsIntent: AppIntent {
 
     static var openAppWhenRun: Bool { false }
 
+    /// Names and overdue lists stay on this iPhone: require unlock before Siri or a shortcut touches them (#384).
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
+
     static var parameterSummary: some ParameterSummary {
         Summary("Get due-soon contacts")
     }
