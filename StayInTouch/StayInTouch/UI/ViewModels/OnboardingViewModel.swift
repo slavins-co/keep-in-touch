@@ -9,6 +9,7 @@ import Combine
 import Contacts
 import CoreData
 import Foundation
+import UIKit
 import UserNotifications
 
 @MainActor
@@ -88,8 +89,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     private let contactsAuthorizationStatus: () -> CNAuthorizationStatus
     private let requestContactsAccess: @Sendable () async -> Bool
     private let fetchContacts: @Sendable () -> [ContactSummary]
-    /// Guards against a double tap pushing the picker twice.
+    /// True while a Contacts request and load are running, so a second tap
+    /// cannot run them again and push a second picker.
     private var isRequestingContacts = false
+    private let announce: @MainActor (String) -> Void
 
     private var settings: AppSettings?
     /// Set once the picked people are persisted. `start()` must not rewind
@@ -104,12 +107,14 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         settingsRepository: AppSettingsRepository? = nil,
         contactsAuthorizationStatus: @escaping () -> CNAuthorizationStatus = { CNContactStore.authorizationStatus(for: .contacts) },
         requestContactsAccess: @escaping @Sendable () async -> Bool = { await ContactsFetcher.requestAccess() },
-        fetchContacts: @escaping @Sendable () -> [ContactSummary] = { (try? ContactsFetcher.fetchAll()) ?? [] }
+        fetchContacts: @escaping @Sendable () -> [ContactSummary] = { (try? ContactsFetcher.fetchAll()) ?? [] },
+        announce: @escaping @MainActor (String) -> Void = OnboardingViewModel.postAnnouncement
     ) {
         self.contactsAuthorizationStatus = contactsAuthorizationStatus
         self.contactsStatus = contactsAuthorizationStatus()
         self.requestContactsAccess = requestContactsAccess
         self.fetchContacts = fetchContacts
+        self.announce = announce
         self.coreDataStack = coreDataStack
         let context = coreDataStack.viewContext
         let personRepo = personRepository ?? CoreDataPersonRepository(context: context)
@@ -216,6 +221,13 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         path = []
     }
 
+    static func postAnnouncement(_ message: String) {
+        UIAccessibility.post(notification: .announcement, argument: message)
+    }
+
+    /// Shown in the picker's cap notice and spoken on each blocked pick.
+    static let capMessage = "The free version keeps up to \(ProConfig.freeContactLimit) people. Unlock Pro for more."
+
     func goBack() {
         guard canGoBack else { return }
         path.removeLast()
@@ -301,6 +313,13 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         updateSelection(newSelection)
     }
 
+    /// Selection writes from the picker's `List`, which may only report the
+    /// rows it is showing: people hidden by an active search stay selected.
+    func updateVisibleSelection(_ newSelection: Set<String>) {
+        let visible = Set(filteredContacts.map(\.identifier))
+        updateSelection(newSelection.union(selectedContactIds.subtracting(visible)))
+    }
+
     /// Applies a selection from the picker. Removals always apply. A free user
     /// can add people up to the free limit; an addition that would pass it is
     /// blocked as a whole (never a partial add, per `ContactCapGate`) and
@@ -320,6 +339,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         if blocked {
             AnalyticsService.track("pro.cap_blocked", parameters: ["source": "onboarding", "attempted": String(result.count + added.count)])
             showsCapNotice = true
+            announce(Self.capMessage)
         } else if result.count < ProConfig.freeContactLimit {
             showsCapNotice = false
         }
@@ -340,6 +360,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         if ContactCapGate.wouldExceedFreeLimit(currentTrackedCount: 0, adding: selectedContactIds.count, isPro: isPro) {
             AnalyticsService.track("pro.cap_blocked", parameters: ["source": "onboarding", "attempted": String(selectedContactIds.count)])
             showsCapNotice = true
+            announce(Self.capMessage)
             return
         }
         AnalyticsService.track("onboarding.contacts.selected", parameters: ["count": String(selectedContactIds.count)])
@@ -362,17 +383,25 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         isImporting = true
         Task {
             defer { isImporting = false }
-            await importSelectedContacts()
+            // Set before the await so a re-appearing flow cannot rewind mid-import.
             hasImported = true
-            // Imported people are persisted, so the earlier steps must not be
-            // re-run: notifications becomes the new root and the path empties.
-            rootStep = .notificationsPermission
-            path = []
+            if await importSelectedContacts() {
+                // Imported people are persisted, so the earlier steps must not be
+                // re-run: notifications becomes the new root and the path empties.
+                rootStep = .notificationsPermission
+                path = []
+            } else {
+                // Nothing was saved: stay on this step with the back path intact so
+                // the user can retry (the import service de-dups by cnIdentifier and
+                // cleans up partial saves, so a retry is safe).
+                hasImported = false
+                ErrorToastManager.shared.show(.saveFailed("Onboarding"))
+            }
         }
     }
 
     func requestNotificationsPermission() async {
-        guard !isImporting else { return }
+        guard !isImporting, !isCompleting else { return }
         isImporting = true
         defer { isImporting = false }
         let center = UNUserNotificationCenter.current()
@@ -398,6 +427,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     private func pushAndNavigate(to newStep: Step) {
+        guard path.last != newStep else { return }
         path.append(newStep)
     }
 
@@ -432,10 +462,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         contacts = result
     }
 
-    private func importSelectedContacts() async {
-        guard !selectedContactIds.isEmpty else { return }
+    private func importSelectedContacts() async -> Bool {
+        guard !selectedContactIds.isEmpty else { return true }
         let selected = contacts.filter { selectedContactIds.contains($0.identifier) }
-        await contactImportService.importSelectedContacts(
+        return await contactImportService.importSelectedContacts(
             selected,
             groupAssignments: contactGroupSelections,
             lastTouchSelections: contactLastTouchSelections
@@ -484,6 +514,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     private func completeOnboarding() {
+        guard !isCompleting else { return }
         AnalyticsService.track("onboarding.completed")
         guard var settings else { return }
         settings.onboardingCompleted = true
@@ -493,7 +524,6 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         self.settings = settings
 
         // Fill the progress view, then hand off to Home (ContentView cross-fades).
-        guard !isCompleting else { return }
         isCompleting = true
         Task {
             try? await Task.sleep(for: .milliseconds(Int(MotionPolicy.duration * 1000)))

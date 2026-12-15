@@ -142,7 +142,7 @@ struct ContactPickerView: View {
     private var selectionBinding: Binding<Set<String>> {
         Binding(
             get: { viewModel.selectedContactIds },
-            set: { viewModel.updateSelection($0) }
+            set: { viewModel.updateVisibleSelection($0) }
         )
     }
 
@@ -200,7 +200,7 @@ private struct CapNotice: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("The free version keeps up to \(ProConfig.freeContactLimit) people. Unlock Pro for more.")
+            Text(OnboardingViewModel.capMessage)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Button("See Pro", action: onSeePro)

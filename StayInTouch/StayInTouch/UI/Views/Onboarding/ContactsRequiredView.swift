@@ -14,7 +14,6 @@ import UIKit
 /// without contacts. Coming back from Settings re-reads the status.
 struct ContactsRequiredView: View {
     @ObservedObject var viewModel: OnboardingViewModel
-
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
