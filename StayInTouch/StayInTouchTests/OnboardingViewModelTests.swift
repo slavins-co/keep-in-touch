@@ -590,6 +590,36 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertFalse(sut.showsCapNotice)
     }
 
+    // MARK: - Search does not drop hidden selections (#401)
+
+    private func makeSearchableContacts() {
+        sut.contacts = [
+            ContactSummary(identifier: "a", displayName: "Sample Alpha", initials: "SA"),
+            ContactSummary(identifier: "b", displayName: "Sample Bravo", initials: "SB")
+        ]
+    }
+
+    func testListSelectionKeepsPeopleHiddenBySearch() {
+        makeSearchableContacts()
+        sut.toggleSelection(for: "a")
+        sut.searchText = "Bravo"
+
+        // The List only reports rows it is showing.
+        sut.updateVisibleSelection(["b"])
+
+        XCTAssertEqual(sut.selectedContactIds, ["a", "b"])
+    }
+
+    func testListSelectionStillRemovesVisiblePeopleDuringSearch() {
+        makeSearchableContacts()
+        sut.updateSelection(["a", "b"])
+        sut.searchText = "Bravo"
+
+        sut.updateVisibleSelection([])
+
+        XCTAssertEqual(sut.selectedContactIds, ["a"])
+    }
+
     // MARK: - Limited Contacts access (#401)
 
     func testLimitedAccessWithNoSharedContactsShowsEmptyState() throws {
@@ -618,5 +648,69 @@ final class OnboardingViewModelTests: XCTestCase {
         vm.contacts = []
         XCTAssertFalse(vm.isLimitedAccess)
         XCTAssertFalse(vm.showsLimitedEmptyState)
+    }
+
+    // MARK: - Failed import and denied Contacts (#396)
+
+    func testFailedImportKeepsBackPathForRetry() async throws {
+        // An empty in-memory store has no cadences, so the import service cannot
+        // assign one and reports failure: nothing is saved, so back must still work.
+        let emptyStack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let vm = OnboardingViewModel(
+            coreDataStack: emptyStack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo
+        )
+        let contact = ContactSummary(identifier: "abc123", displayName: "Alice", initials: "AL")
+        vm.contacts = [contact]
+        vm.selectedContactIds = ["abc123"]
+        vm.continueFromContactPicker()
+        vm.continueFromGroupAssignment()
+        XCTAssertEqual(vm.step, .lastTouchSeeding)
+
+        vm.continueFromLastTouchSeeding()
+        // Poll for the import Task to finish instead of a fixed sleep (CI timing).
+        let deadline = Date().addingTimeInterval(5)
+        while vm.isImporting || !vm.canGoBack, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        XCTAssertFalse(vm.isImporting)
+        XCTAssertEqual(vm.step, .lastTouchSeeding, "A failed import stays on this step so the user can retry")
+        XCTAssertTrue(vm.canGoBack, "A failed import must keep the back path")
+        vm.goBack()
+        XCTAssertEqual(vm.step, .groupAssignment)
+    }
+
+    func testEnableContactsWhenDeniedOpensSettings() async {
+        var opened = 0
+        let vm = OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { .denied },
+            openSettings: { opened += 1 }
+        )
+
+        await vm.enableContactsFromRequired()
+
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(vm.step, .welcome)
+    }
+
+    func testEnableContactsWhenRestrictedOpensSettings() async {
+        var opened = 0
+        let vm = OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { .restricted },
+            openSettings: { opened += 1 }
+        )
+
+        await vm.enableContactsFromRequired()
+
+        XCTAssertEqual(opened, 1)
     }
 }

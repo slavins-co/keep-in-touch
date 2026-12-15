@@ -9,6 +9,7 @@ import Combine
 import Contacts
 import CoreData
 import Foundation
+import UIKit
 import UserNotifications
 
 @MainActor
@@ -79,6 +80,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     private let settingsRepository: AppSettingsRepository
     private let contactImportService: ContactImportService
     private let contactsAuthorizationStatus: () -> CNAuthorizationStatus
+    private let openSettings: @MainActor () -> Void
 
     private var settings: AppSettings?
     /// Set once the picked people are persisted. `start()` must not rewind
@@ -91,9 +93,11 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         cadenceRepository: CadenceRepository? = nil,
         touchEventRepository: TouchEventRepository? = nil,
         settingsRepository: AppSettingsRepository? = nil,
-        contactsAuthorizationStatus: @escaping () -> CNAuthorizationStatus = { CNContactStore.authorizationStatus(for: .contacts) }
+        contactsAuthorizationStatus: @escaping () -> CNAuthorizationStatus = { CNContactStore.authorizationStatus(for: .contacts) },
+        openSettings: @escaping @MainActor () -> Void = OnboardingViewModel.openSystemSettings
     ) {
         self.contactsAuthorizationStatus = contactsAuthorizationStatus
+        self.openSettings = openSettings
         self.coreDataStack = coreDataStack
         let context = coreDataStack.viewContext
         let personRepo = personRepository ?? CoreDataPersonRepository(context: context)
@@ -147,6 +151,18 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         path = []
     }
 
+    static func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
+
+    /// True when the system will not show the Contacts prompt again, so the
+    /// only way to grant access is the Settings app.
+    var contactsAccessNeedsSettings: Bool {
+        let status = contactsAuthorizationStatus()
+        return status == .denied || status == .restricted
+    }
+
     func goBack() {
         guard canGoBack else { return }
         path.removeLast()
@@ -180,12 +196,33 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         }
     }
 
+    /// Primary action on the Contacts-required screen: after a denial the
+    /// system prompt cannot reappear, so send the user to Settings instead.
+    func enableContactsFromRequired() async {
+        if contactsAccessNeedsSettings {
+            openSettings()
+        } else {
+            await requestContactsPermissionFromRequired()
+        }
+    }
+
     func requestContactsPermissionFromRequired() async {
         let granted = await ContactsFetcher.requestAccess()
         if granted {
             await loadContacts()
             pushAndNavigate(to: .contactPicker)
+        } else {
+            // The status just changed to denied; re-render so the button
+            // switches to "Open Settings".
+            refreshContactsAccessStatus()
         }
+    }
+
+    /// `contactsAccessNeedsSettings` reads live system state that SwiftUI
+    /// cannot observe; call this when that state may have changed (after a
+    /// prompt, or on returning to the foreground from Settings).
+    func refreshContactsAccessStatus() {
+        objectWillChange.send()
     }
 
     func continueFromContactsRequired() {
@@ -203,6 +240,13 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
             newSelection.insert(contactId)
         }
         updateSelection(newSelection)
+    }
+
+    /// Selection writes from the picker's `List`, which may only report the
+    /// rows it is showing: people hidden by an active search stay selected.
+    func updateVisibleSelection(_ newSelection: Set<String>) {
+        let visible = Set(filteredContacts.map(\.identifier))
+        updateSelection(newSelection.union(selectedContactIds.subtracting(visible)))
     }
 
     /// Applies a selection from the picker. Removals always apply. A free user
@@ -266,12 +310,20 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         isImporting = true
         Task {
             defer { isImporting = false }
-            await importSelectedContacts()
+            // Set before the await so a re-appearing flow cannot rewind mid-import.
             hasImported = true
-            // Imported people are persisted, so the earlier steps must not be
-            // re-run: notifications becomes the new root and the path empties.
-            rootStep = .notificationsPermission
-            path = []
+            if await importSelectedContacts() {
+                // Imported people are persisted, so the earlier steps must not be
+                // re-run: notifications becomes the new root and the path empties.
+                rootStep = .notificationsPermission
+                path = []
+            } else {
+                // Nothing was saved: stay on this step with the back path intact so
+                // the user can retry (the import service de-dups by cnIdentifier and
+                // cleans up partial saves, so a retry is safe).
+                hasImported = false
+                ErrorToastManager.shared.show(.saveFailed("Onboarding"))
+            }
         }
     }
 
@@ -316,10 +368,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         contacts = result
     }
 
-    private func importSelectedContacts() async {
-        guard !selectedContactIds.isEmpty else { return }
+    private func importSelectedContacts() async -> Bool {
+        guard !selectedContactIds.isEmpty else { return true }
         let selected = contacts.filter { selectedContactIds.contains($0.identifier) }
-        await contactImportService.importSelectedContacts(
+        return await contactImportService.importSelectedContacts(
             selected,
             groupAssignments: contactGroupSelections,
             lastTouchSelections: contactLastTouchSelections

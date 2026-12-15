@@ -142,7 +142,7 @@ struct ContactPickerView: View {
     private var selectionBinding: Binding<Set<String>> {
         Binding(
             get: { viewModel.selectedContactIds },
-            set: { viewModel.updateSelection($0) }
+            set: { viewModel.updateVisibleSelection($0) }
         )
     }
 
