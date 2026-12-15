@@ -762,7 +762,7 @@ final class OnboardingViewModelTests: XCTestCase {
         }
         defer { NotificationCenter.default.removeObserver(token) }
 
-        sut.finishFromNotificationsSkipped()
+        sut.skipNotifications()
 
         XCTAssertEqual(onboardingWasDone, true, "ContentView reloads before it first builds the main tabs")
         XCTAssertFalse(sut.isOnboardingCompleted)
