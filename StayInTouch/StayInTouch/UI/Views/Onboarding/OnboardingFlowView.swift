@@ -22,8 +22,8 @@ struct OnboardingFlowView: View {
                             .foregroundStyle(DS.Colors.accent)
                     }
                     .accessibilityLabel("Go back")
-                    .opacity(viewModel.canGoBack && !viewModel.isCompleting ? 1 : 0)
-                    .disabled(!viewModel.canGoBack || viewModel.isCompleting)
+                    .opacity(viewModel.canGoBack && !viewModel.isCompleting && !viewModel.isImporting ? 1 : 0)
+                    .disabled(!viewModel.canGoBack || viewModel.isCompleting || viewModel.isImporting)
 
                     OnboardingProgressBar(fraction: viewModel.progressFraction)
                 }

@@ -77,7 +77,7 @@ struct KeepInTouchApp: App {
                     }
                     Button("Cancel", role: .cancel) { }
                 } message: {
-                    Text("Your data couldn't be loaded. You can reset the app to start fresh, or cancel and contact support.")
+                    Text("Your data couldn't be loaded. You can reset the app to start fresh, or cancel and email kit@slavins.co for help.")
                 }
         }
     }
