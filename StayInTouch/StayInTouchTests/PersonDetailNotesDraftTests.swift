@@ -128,7 +128,7 @@ final class PersonDetailNotesDraftTests: XCTestCase {
         let savesBefore = personRepo.savedPersons.count
 
         // The card loads the stored text; the field's onChange reports it.
-        let shown = PersonConversationContextCard.normalizedEdit(long, stored: long)
+        let shown = PersonConversationContextCard.normalizedEdit(long, previous: "", stored: long)
         XCTAssertEqual(shown, long, "stored text is never truncated on open")
         sut.update(shown)
         try await Task.sleep(for: .milliseconds(300))
@@ -139,8 +139,32 @@ final class PersonDetailNotesDraftTests: XCTestCase {
 
     func test_typedTextOverLimit_isClamped() {
         let typed = String(repeating: "y", count: 501)
-        let shown = PersonConversationContextCard.normalizedEdit(typed, stored: "short")
+        let shown = PersonConversationContextCard.normalizedEdit(typed, previous: "short", stored: "short")
         XCTAssertEqual(shown.count, PersonConversationContextCard.maxLength)
+    }
+
+    func test_oneKeystrokeInLongStoredNote_keepsTheStoredText() {
+        let long = String(repeating: "x", count: 600)
+
+        let appended = PersonConversationContextCard.normalizedEdit(long + "z", previous: long, stored: long)
+        let inserted = PersonConversationContextCard.normalizedEdit("z" + long, previous: long, stored: long)
+
+        XCTAssertEqual(appended, long)
+        XCTAssertEqual(inserted, long, "typing at the start must not push the tail off")
+    }
+
+    func test_longStoredNote_canStillBeShortenedAndEdited() {
+        let long = String(repeating: "x", count: 600)
+        let shorter = String(long.dropLast(10))
+
+        XCTAssertEqual(
+            PersonConversationContextCard.normalizedEdit(shorter, previous: long, stored: long), shorter
+        )
+        XCTAssertEqual(
+            PersonConversationContextCard.normalizedEdit(shorter + "y", previous: shorter, stored: long),
+            shorter + "y",
+            "edits up to the stored length are allowed"
+        )
     }
 
     func test_pendingDraft_isNotSavedAfterPersonRemoved() {
@@ -169,6 +193,7 @@ final class PersonDetailNotesDraftTests: XCTestCase {
         XCTAssertEqual(counter.n, 0)
 
         viewModel.notifyPersonChanged()
-        XCTAssertEqual(counter.n, 1)
+        viewModel.notifyPersonChanged()
+        XCTAssertEqual(counter.n, 1, "nothing new to announce the second time")
     }
 }

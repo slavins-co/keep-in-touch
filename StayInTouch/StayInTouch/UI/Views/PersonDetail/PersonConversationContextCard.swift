@@ -23,17 +23,21 @@ struct PersonConversationContextCard: View {
         })
     }
 
-    /// Saves only real changes, so loading the stored text into the field
-    /// does not write the person back.
-    /// What the field should hold after an edit. Text equal to what is stored
-    /// is the card loading it, not typing, so it is never clamped: older
-    /// notes longer than the limit must survive just opening the detail.
-    /// Only text the user typed is clamped.
-    static func normalizedEdit(_ newValue: String, stored: String?) -> String {
-        guard newValue != (stored ?? ""), newValue.count > maxLength else { return newValue }
-        return String(newValue.prefix(maxLength))
+    /// What the field should hold after an edit. Older notes can be longer
+    /// than the limit, and no edit may cut stored text: loading it is left
+    /// alone, edits up to its length pass, and typing into a full field is
+    /// refused (a prefix would push the tail off). Only a paste into a field
+    /// still under the limit is truncated.
+    static func normalizedEdit(_ newValue: String, previous: String, stored: String?) -> String {
+        let limit = max(maxLength, stored?.count ?? 0)
+        guard newValue != (stored ?? ""), newValue.count > limit else {
+            return newValue
+        }
+        return previous.count >= maxLength ? previous : String(newValue.prefix(maxLength))
     }
 
+    /// Saves only real changes, so loading the stored text into the field
+    /// does not write the person back.
     static func save(_ text: String, to viewModel: PersonDetailViewModel) {
         guard text != (viewModel.person.nextTouchNotes ?? "") else { return }
         viewModel.saveNextTouchNotes(text)
@@ -59,8 +63,10 @@ struct PersonConversationContextCard: View {
             .frame(minHeight: DS.Spacing.tapTarget)
             .background(Color(.secondarySystemBackground))
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-            .onChange(of: nextTouchNotesText) { _, newValue in
-                let normalized = Self.normalizedEdit(newValue, stored: viewModel.person.nextTouchNotes)
+            .onChange(of: nextTouchNotesText) { oldValue, newValue in
+                let normalized = Self.normalizedEdit(
+                    newValue, previous: oldValue, stored: viewModel.person.nextTouchNotes
+                )
                 guard normalized == newValue else {
                     nextTouchNotesText = normalized
                     return

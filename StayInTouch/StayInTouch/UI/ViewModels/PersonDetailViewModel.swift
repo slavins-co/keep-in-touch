@@ -57,6 +57,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let removalStore: PersonRemovalStore
     /// Set once the person is deleted; later writes are ignored (#406, #407).
     private(set) var isRemoved = false
+    /// Notes were saved without a `.personDidChange` post (#407).
+    private var hasQuietChanges = false
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -238,11 +240,13 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         // Quiet: the notes card saves per typing pause, and the one
         // list reload happens when the card disappears (#407).
         savePerson(updated, notify: false)
+        hasQuietChanges = true
     }
 
     /// Posts the one list refresh for notes saved quietly while typing.
     func notifyPersonChanged() {
-        if isPreview || isRemoved { return }
+        if isPreview || isRemoved || !hasQuietChanges { return }
+        hasQuietChanges = false
         NotificationCenter.default.post(name: .personDidChange, object: person.id)
     }
 
