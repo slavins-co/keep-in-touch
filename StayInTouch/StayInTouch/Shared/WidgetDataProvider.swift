@@ -189,7 +189,7 @@ enum WidgetDataProvider {
         /// True when any tracked, non-paused, non-demo person in the widget's
         /// scope (after the group filter) has ever been logged
         /// (`lastTouchAt != nil`). Lets empty states avoid praising the user
-        /// ("You've reached out to everyone", "All caught up") before any
+        /// ("All caught up") before any
         /// touch exists (#395). Defaults false so fallbacks stay neutral.
         var hasLoggedTouch: Bool = false
         /// Total tracked, non-paused, non-demo people in scope (after group
@@ -283,7 +283,7 @@ enum WidgetDataProvider {
     /// been logged; otherwise stay neutral (#395).
     static func emptyStateMessage(hasTrackedPeople: Bool, hasLoggedTouch: Bool) -> String {
         guard hasTrackedPeople else { return "Add someone to track" }
-        return hasLoggedTouch ? "You've reached out to everyone.\nWay to go!" : "No one is due yet"
+        return hasLoggedTouch ? "All caught up.\nNo one needs a nudge today." : "No one is due yet"
     }
 
     /// The next local midnight strictly after `date`. Widget timelines emit
