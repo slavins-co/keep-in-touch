@@ -7,35 +7,29 @@
 
 import SwiftUI
 
+/// Explains what the app reads from Contacts before the system prompt.
+/// Its only action leads to that prompt.
 struct ContactsPermissionView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
     var body: some View {
-        VStack(spacing: DS.Spacing.xxl) {
-            Spacer()
-            Image(systemName: "person.crop.circle.badge.questionmark")
-                .font(DS.Typography.onboardingIcon)
-                .foregroundStyle(DS.Colors.accent)
-            Text("Connect Your Contacts")
-                .font(DS.Typography.title)
-            Text("We'll help you pick who you want to stay close with. Your contacts never leave your device.")
-                .font(DS.Typography.metadata)
-                .foregroundStyle(DS.Colors.secondaryText)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-
-            Button("Allow Access to Contacts") {
-                Task { await viewModel.requestContactsPermission() }
+        OnboardingStepLayout(
+            title: "Choose your people",
+            message: "Keep In Touch reads names, nicknames, companies, birthdays and photos from your contacts, and looks up phone numbers and emails when you reach out. Your contacts are never sent to us."
+        ) {
+            OnboardingHeroSymbol(systemName: "person.crop.rectangle.stack")
+        } actions: {
+            Button(action: requestAccess) {
+                OnboardingPrimaryLabel(title: "Continue")
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-
-            Button("Skip for Now") {
-                viewModel.skipContactsPermission()
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(DS.Colors.secondaryText)
-            Spacer()
+            .buttonStyle(.borderedProminent)
+            // No "Not Now": App Review (5.1.1(iv)) expects a pre-permission
+            // screen to always lead to the system prompt. Declining there
+            // still reaches Contacts Required (sample data or continue without).
         }
-        .padding()
+    }
+
+    private func requestAccess() {
+        Task { await viewModel.requestContactsPermission() }
     }
 }
