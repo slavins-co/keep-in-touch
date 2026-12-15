@@ -553,10 +553,17 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         AnalyticsService.track("onboarding.completed")
         guard var settings else { return }
         settings.onboardingCompleted = true
+        // #402: stamp the tour as seen in the same save so ContentView never
+        // mounts WalkthroughHost on the first post-onboarding render.
+        settings.tutorialCompleted = true
+        settings.tutorialVersion = WalkthroughCoordinator.currentVersion
         handleWrite("OnboardingViewModel.completeOnboarding", fallback: .saveFailed("Onboarding")) {
             try settingsRepository.save(settings)
         }
         self.settings = settings
+        // ContentView reloads now, so the main tabs are first built with the
+        // tour already marked as seen.
+        NotificationCenter.default.post(name: .settingsDidChange, object: nil)
 
         // Fill the progress view, then hand off to Home (ContentView cross-fades).
         isCompleting = true

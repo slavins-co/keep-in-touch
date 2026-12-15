@@ -171,9 +171,116 @@ final class WalkthroughCoordinatorTests: XCTestCase {
     }
 }
 
+// MARK: - Auto-start suppression (#402)
+
+@MainActor
+final class WalkthroughAutoStartTests: XCTestCase {
+    private var repo: MockSettingsRepository!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        repo = MockSettingsRepository()
+        repo.settings = MockSettingsRepository.makeSettings()
+    }
+
+    func test_freshInstall_onboardingDone_isStampedCompleted() {
+        XCTAssertFalse(repo.settings?.tutorialCompleted ?? true)
+        XCTAssertNil(repo.settings?.tutorialVersion)
+
+        let result = WalkthroughAutoStart.suppress(repository: repo)
+
+        XCTAssertEqual(result?.tutorialCompleted, true, "ContentView mounts WalkthroughHost only while this is false")
+        XCTAssertEqual(result?.tutorialVersion, WalkthroughCoordinator.currentVersion)
+        XCTAssertEqual(repo.settings?.tutorialCompleted, true)
+        XCTAssertEqual(repo.settings?.tutorialVersion, WalkthroughCoordinator.currentVersion)
+    }
+
+    func test_saveFailure_stillReturnsStampedSettings() {
+        final class FailingRepo: AppSettingsRepository, @unchecked Sendable {
+            struct Boom: Error {}
+            var settings: AppSettings?
+            func fetch() -> AppSettings? { settings }
+            func save(_ settings: AppSettings) throws { throw Boom() }
+        }
+        let failing = FailingRepo()
+        failing.settings = MockSettingsRepository.makeSettings()
+
+        let result = WalkthroughAutoStart.suppress(repository: failing)
+
+        XCTAssertEqual(result?.tutorialCompleted, true, "A failed stamp must not let the tour auto-start")
+        XCTAssertEqual(result?.tutorialVersion, WalkthroughCoordinator.currentVersion)
+    }
+
+    func test_logCatchUpTip_gating() {
+        func eligible(banner: Bool = false, select: Bool = false, row: Bool = true) -> Bool {
+            LogCatchUpTip.isTipEligible(showsAllCaughtUpBanner: banner, isSelectMode: select, hasVisibleRow: row)
+        }
+        XCTAssertTrue(eligible())
+        XCTAssertFalse(eligible(banner: true))
+        XCTAssertFalse(eligible(select: true))
+        XCTAssertFalse(eligible(row: false), "An empty or fully collapsed list has nothing to point at")
+    }
+
+    func test_replay_withoutStampedVersion_isNotRestamped() {
+        // A failed stamp save leaves tutorialVersion nil.
+        repo.settings?.tutorialCompleted = true
+        let settingsViewModel = SettingsViewModel(
+            settingsRepository: repo,
+            cadenceRepository: MockCadenceRepository(),
+            groupRepository: MockGroupRepository(),
+            personRepository: MockPersonRepository(),
+            touchEventRepository: MockTouchEventRepository()
+        )
+
+        settingsViewModel.replayTutorial()
+        let result = WalkthroughAutoStart.suppress(repository: repo)
+
+        XCTAssertEqual(result?.tutorialCompleted, false, "Replay must still reach WalkthroughHost")
+    }
+
+    func test_onboardingNotDone_isLeftAlone() {
+        repo.settings?.onboardingCompleted = false
+        let result = WalkthroughAutoStart.suppress(repository: repo)
+        XCTAssertEqual(result?.tutorialCompleted, false)
+        XCTAssertNil(result?.tutorialVersion)
+        XCTAssertEqual(repo.saveCount, 0)
+    }
+
+    func test_replay_afterStamp_isNotRestamped() {
+        WalkthroughAutoStart.suppress(repository: repo)
+        let savesAfterStamp = repo.saveCount
+        // Settings > Replay Tutorial flips only tutorialCompleted.
+        repo.settings?.tutorialCompleted = false
+
+        let result = WalkthroughAutoStart.suppress(repository: repo)
+
+        XCTAssertEqual(result?.tutorialCompleted, false, "Replay must still reach WalkthroughHost")
+        XCTAssertEqual(repo.saveCount, savesAfterStamp)
+    }
+
+    func test_alreadyCompleted_isNoOp() {
+        repo.settings?.tutorialCompleted = true
+        repo.settings?.tutorialVersion = "0.9"
+        WalkthroughAutoStart.suppress(repository: repo)
+        XCTAssertEqual(repo.saveCount, 0)
+        XCTAssertEqual(repo.settings?.tutorialVersion, "0.9")
+    }
+
+    func test_whatsNewUpgradePath_doesNotReopenTutorial() {
+        WalkthroughAutoStart.suppress(repository: repo)
+        repo.settings?.lastSeenAppVersion = "0.1.0"
+
+        _ = WhatsNewService.contentToPresent(repository: repo, currentVersion: "9.9.9")
+        let result = WalkthroughAutoStart.suppress(repository: repo)
+
+        XCTAssertEqual(result?.tutorialCompleted, true)
+        XCTAssertEqual(result?.tutorialVersion, WalkthroughCoordinator.currentVersion)
+    }
+}
+
 // MARK: - Test helpers
 
-private extension MockSettingsRepository {
+extension MockSettingsRepository {
     static func makeSettings() -> AppSettings {
         AppSettings(
             id: AppSettings.singletonId,
