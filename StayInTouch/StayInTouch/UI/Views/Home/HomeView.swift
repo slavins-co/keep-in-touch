@@ -16,7 +16,7 @@ struct HomeView: View {
     var recentGroups: [RecentGroup]
     var selectPerson: (Person) -> Void
     @StateObject private var settingsViewModel = SettingsViewModel()
-    @State private var allCaughtUpTip = AllCaughtUpTip()
+    @State private var logCatchUpTip = LogCatchUpTip()
     @State private var collapsedSections: Set<String> = ["all-good"]
     @State private var savedCollapsedSections: Set<String>?
     @State private var showNewContactsPicker = false
@@ -102,7 +102,23 @@ struct HomeView: View {
             // here would double-fetch on first cold render. Notification-driven
             // reloads (`.personDidChange`, `.contactsDidSync`) still fire.
             viewModel.recordAppOpen()
+            Task { await LogCatchUpTip.homeAppeared.donate() }
         }
+    }
+
+    private var tipEligible: Bool {
+        LogCatchUpTip.isTipEligible(
+            showsAllCaughtUpBanner: viewModel.showsAllCaughtUpBanner,
+            isSelectMode: selectionCoordinator.isSelectMode,
+            hasVisibleRow: hasVisibleRow
+        )
+    }
+
+    /// At least one row is listed in an expanded section.
+    private var hasVisibleRow: Bool {
+        (!viewModel.overduePeople.isEmpty && !collapsedSections.contains("overdue"))
+            || (!viewModel.dueSoonPeople.isEmpty && !collapsedSections.contains("due-soon"))
+            || (!viewModel.allGoodPeople.isEmpty && !collapsedSections.contains("all-good"))
     }
 
     // MARK: - Header
@@ -345,9 +361,12 @@ struct HomeView: View {
                         )
                     }
                 } else {
+                    if tipEligible {
+                        TipView(logCatchUpTip)
+                    }
+
                     if viewModel.showsAllCaughtUpBanner && !selectionCoordinator.isSelectMode {
                         AllCaughtUpView()
-                            .popoverTip(allCaughtUpTip)
                     } else {
                         ContactListSection(
                             title: "Overdue",
