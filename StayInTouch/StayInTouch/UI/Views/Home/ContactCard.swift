@@ -7,7 +7,8 @@
 //  One contact row for Home and the Contacts tab (#405): avatar, name,
 //  when they were last logged, and when they are due. Color appears only
 //  on the due text for overdue and due soon. From xxLarge text the row
-//  stacks so the name and due text wrap instead of truncating.
+//  stacks so the name and due text wrap instead of truncating. Below that,
+//  the due text keeps its full width beside or under the name.
 //
 
 import SwiftUI
@@ -58,13 +59,22 @@ struct ContactCard: View {
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    nameLine
+                    // The due text is never squeezed: it shares the name's
+                    // line when both fit whole, and drops below it otherwise.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
+                            nameLine
+                            Spacer(minLength: 0)
+                            dueLine
+                        }
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                            nameLine
+                            dueLine
+                        }
+                    }
                     lastLoggedLine
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                dueLine
-                    .multilineTextAlignment(.trailing)
             }
         }
         .padding(.vertical, DS.Spacing.contactCardVerticalPadding(scheme: colorScheme))
@@ -92,7 +102,6 @@ struct ContactCard: View {
             nameText
                 .font(.body.weight(.semibold))
                 .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 1)
-                .layoutPriority(1)
             if isBirthdayToday {
                 Image(systemName: Symbols.gift)
                     .foregroundStyle(.secondary)
@@ -111,7 +120,7 @@ struct ContactCard: View {
         Text(secondaryText)
             .font(.subheadline)
             .foregroundStyle(.secondary)
-            .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 1)
+            .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 2)
     }
 
     /// "Last talked 3 weeks ago", plus group names as plain text.
