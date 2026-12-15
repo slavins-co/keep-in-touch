@@ -521,4 +521,19 @@ final class OnboardingViewModelTests: XCTestCase {
 
         XCTAssertEqual(opened, 1)
     }
+    // MARK: - Settings change on completion (#402)
+
+    func testCompletionAnnouncesSettingsChangeBeforeHomeIsBuilt() {
+        var onboardingWasDone: Bool?
+        let repo = settingsRepo!
+        let token = NotificationCenter.default.addObserver(forName: .settingsDidChange, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { onboardingWasDone = repo.settings?.tutorialCompleted }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        sut.finishFromNotificationsSkipped()
+
+        XCTAssertEqual(onboardingWasDone, true, "ContentView reloads before it first builds the main tabs")
+        XCTAssertFalse(sut.isOnboardingCompleted)
+    }
 }

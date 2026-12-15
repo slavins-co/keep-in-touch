@@ -212,9 +212,30 @@ final class WalkthroughAutoStartTests: XCTestCase {
     }
 
     func test_logCatchUpTip_gating() {
-        XCTAssertTrue(LogCatchUpTip.isTipEligible(showsAllCaughtUpBanner: false, isSelectMode: false))
-        XCTAssertFalse(LogCatchUpTip.isTipEligible(showsAllCaughtUpBanner: true, isSelectMode: false))
-        XCTAssertFalse(LogCatchUpTip.isTipEligible(showsAllCaughtUpBanner: false, isSelectMode: true))
+        func eligible(banner: Bool = false, select: Bool = false, row: Bool = true) -> Bool {
+            LogCatchUpTip.isTipEligible(showsAllCaughtUpBanner: banner, isSelectMode: select, hasVisibleRow: row)
+        }
+        XCTAssertTrue(eligible())
+        XCTAssertFalse(eligible(banner: true))
+        XCTAssertFalse(eligible(select: true))
+        XCTAssertFalse(eligible(row: false), "An empty or fully collapsed list has nothing to point at")
+    }
+
+    func test_replay_withoutStampedVersion_isNotRestamped() {
+        // A failed stamp save leaves tutorialVersion nil.
+        repo.settings?.tutorialCompleted = true
+        let settingsViewModel = SettingsViewModel(
+            settingsRepository: repo,
+            cadenceRepository: MockCadenceRepository(),
+            groupRepository: MockGroupRepository(),
+            personRepository: MockPersonRepository(),
+            touchEventRepository: MockTouchEventRepository()
+        )
+
+        settingsViewModel.replayTutorial()
+        let result = WalkthroughAutoStart.suppress(repository: repo)
+
+        XCTAssertEqual(result?.tutorialCompleted, false, "Replay must still reach WalkthroughHost")
     }
 
     func test_onboardingNotDone_isLeftAlone() {

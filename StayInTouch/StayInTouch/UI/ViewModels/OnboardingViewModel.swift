@@ -346,6 +346,9 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
             try settingsRepository.save(settings)
         }
         self.settings = settings
+        // ContentView reloads now, so the main tabs are first built with the
+        // tour already marked as seen.
+        NotificationCenter.default.post(name: .settingsDidChange, object: nil)
 
         // Phase 1: Fill progress bar to 100%
         isCompleting = true

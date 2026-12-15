@@ -104,25 +104,21 @@ struct HomeView: View {
             viewModel.recordAppOpen()
             Task { await LogCatchUpTip.homeAppeared.donate() }
         }
-        .onChange(of: hasAnyPeople, initial: true) { _, newValue in
-            LogCatchUpTip.hasPeople = newValue
-        }
-        .onChange(of: tipEligible, initial: true) { _, newValue in
-            LogCatchUpTip.rowsVisible = newValue
-        }
-        .popoverTip(logCatchUpTip)
     }
 
     private var tipEligible: Bool {
         LogCatchUpTip.isTipEligible(
             showsAllCaughtUpBanner: viewModel.showsAllCaughtUpBanner,
-            isSelectMode: selectionCoordinator.isSelectMode
+            isSelectMode: selectionCoordinator.isSelectMode,
+            hasVisibleRow: hasVisibleRow
         )
     }
 
-    /// All tracked people, independent of search/filter narrowing.
-    private var hasAnyPeople: Bool {
-        !viewModel.allPeople.isEmpty
+    /// At least one row is listed in an expanded section.
+    private var hasVisibleRow: Bool {
+        (!viewModel.overduePeople.isEmpty && !collapsedSections.contains("overdue"))
+            || (!viewModel.dueSoonPeople.isEmpty && !collapsedSections.contains("due-soon"))
+            || (!viewModel.allGoodPeople.isEmpty && !collapsedSections.contains("all-good"))
     }
 
     // MARK: - Header
@@ -365,6 +361,10 @@ struct HomeView: View {
                         )
                     }
                 } else {
+                    if tipEligible {
+                        TipView(logCatchUpTip)
+                    }
+
                     if viewModel.showsAllCaughtUpBanner && !selectionCoordinator.isSelectMode {
                         AllCaughtUpView()
                     } else {
