@@ -220,6 +220,7 @@ final class PersonRemovalTests: XCTestCase {
 
         sut.saveNextTouchNotes("Ask about the trip")
         sut.logTouch(method: .call, notes: nil, date: Date())
+        sut.resumeAndUpdateLastTouch(date: Date())
 
         XCTAssertEqual(personRepo.savedPersons.count, savesAfterRemoval)
         XCTAssertNil(personRepo.fetch(id: person.id))

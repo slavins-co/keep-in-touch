@@ -13,12 +13,6 @@
 import Foundation
 
 struct PersonRemovalUseCase: Sendable {
-    /// Everything needed to put a removed person back exactly as they were.
-    struct RemovedPerson: Equatable, Sendable {
-        let person: Person
-        let touchEvents: [TouchEvent]
-    }
-
     let store: PersonRemovalStore
 
     func remove(_ person: Person) throws -> RemovedPerson {

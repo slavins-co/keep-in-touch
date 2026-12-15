@@ -278,7 +278,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func resumeAndUpdateLastTouch(date: Date?) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updated = person
         updated.isPaused = false
         updated.modifiedAt = Date()
@@ -417,7 +417,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// for the Home undo toast. Nil in preview mode or when the write fails
     /// (the failure toast is already shown).
     @discardableResult
-    func removePerson() -> PersonRemovalUseCase.RemovedPerson? {
+    func removePerson() -> RemovedPerson? {
         if isPreview { return nil }
         AnalyticsService.track("person.deleted")
         let useCase = removalUseCase

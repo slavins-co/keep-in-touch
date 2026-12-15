@@ -70,6 +70,8 @@ struct SnoozedContactsView: View {
             Text("They'll resume their normal reminder schedule.")
         }
         .onAppear { viewModel.load() }
+        // Undo of a removal lands after the detail has already popped.
+        .onReceive(NotificationCenter.default.publisher(for: .personDidChange)) { _ in viewModel.load() }
     }
 
     private func cleanupAfterUnsnooze() {
