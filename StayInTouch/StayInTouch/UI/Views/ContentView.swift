@@ -51,6 +51,9 @@ struct ContentView: View {
             WalkthroughHost(settingsRepository: dependencies.settingsRepository) {
                 MainTabView()
             }
+        } else {
+            // A real view, so `.onAppear` always has something to fire on.
+            Color.clear
         }
     }
 

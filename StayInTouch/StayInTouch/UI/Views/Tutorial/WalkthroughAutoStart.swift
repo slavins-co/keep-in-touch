@@ -32,8 +32,8 @@ enum WalkthroughAutoStart {
             try repository.save(settings)
         } catch {
             // Save failed: log it, and still return the stamped settings so
-            // the caller does not auto-start the tour this launch. The next
-            // settings load retries the save.
+            // the caller does not auto-start the tour this launch. The stamp
+            // stays pending on the context until a later save succeeds.
             AppLogger.logError(error, category: AppLogger.viewModel, context: "WalkthroughAutoStart.suppress")
         }
         return settings
