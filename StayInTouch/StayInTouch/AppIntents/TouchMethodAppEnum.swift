@@ -24,17 +24,18 @@ extension TouchMethod: AppEnum {
         ]
     }
 
-    /// Verb form used in user-facing dialog ("Logged a call with Mom").
-    /// Lives next to the AppEnum case mapping so any Siri / Shortcuts /
-    /// dialog phrasing has a single source of truth.
-    var verb: String {
+    /// Noun phrase with its article, used in spoken dialog ("Logged an email
+    /// with Mom"). Lives next to the AppEnum case mapping so any Siri /
+    /// Shortcuts / dialog phrasing has a single source of truth; the article
+    /// is part of the phrase so "a email" cannot happen.
+    var loggedPhrase: String {
         switch self {
-        case .text: return "text"
-        case .call: return "call"
-        case .irl: return "visit"
-        case .email: return "email"
-        case .facetime: return "FaceTime"
-        case .other: return "touch"
+        case .text: return "a text"
+        case .call: return "a call"
+        case .irl: return "time in person"
+        case .email: return "an email"
+        case .facetime: return "a FaceTime call"
+        case .other: return "a connection"
         }
     }
 }

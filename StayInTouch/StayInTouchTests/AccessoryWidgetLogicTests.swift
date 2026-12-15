@@ -232,6 +232,18 @@ final class AccessoryWidgetLogicTests: XCTestCase {
         XCTAssertEqual(label.text, "All caught up")
     }
 
+    func testInlineLabel_noTouchLogged_isNeutral() {
+        let snapshot = makeSnapshot(overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: true, hasLoggedTouch: false)
+        XCTAssertEqual(AccessoryWidgetLogic.inlineLabel(snapshot: snapshot).text, "No one is due yet")
+    }
+
+    func testIdleText_andAccessibilityLabel() {
+        XCTAssertEqual(AccessoryWidgetLogic.idleText(hasLoggedTouch: true), "All caught up")
+        XCTAssertEqual(AccessoryWidgetLogic.idleText(hasLoggedTouch: false), "No one is due yet")
+        XCTAssertEqual(AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: true), "Keep In Touch. All caught up.")
+        XCTAssertEqual(AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: false), "Keep In Touch. No one is due yet.")
+    }
+
     func testInlineLabel_noTrackedPeople() {
         let snapshot = makeSnapshot(overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: false)
         let label = AccessoryWidgetLogic.inlineLabel(snapshot: snapshot)
@@ -365,6 +377,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
         dueSoonCount: Int,
         featured: [OverduePerson],
         hasTrackedPeople: Bool = true,
+        hasLoggedTouch: Bool = true,
         trackedCount: Int = 5,
         upcomingBirthdays: [BirthdaySummary] = [],
         birthdaysFillWidget: Bool = true
@@ -374,6 +387,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
             dueSoonCount: dueSoonCount,
             featured: featured,
             hasTrackedPeople: hasTrackedPeople,
+            hasLoggedTouch: hasLoggedTouch,
             trackedCount: trackedCount,
             themeOverride: nil,
             upcomingBirthdays: upcomingBirthdays,

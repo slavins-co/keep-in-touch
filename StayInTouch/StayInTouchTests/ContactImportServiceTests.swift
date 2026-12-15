@@ -69,6 +69,20 @@ final class ContactImportServiceTests: XCTestCase {
         XCTAssertEqual(people.first?.cnIdentifier, "abc-123")
     }
 
+    func testImportSelectedContacts_sameIdentifiersTwice_createsOnePersonEach() async {
+        let summaries = [
+            ContactSummary(identifier: "id-1", displayName: "Sample Person One", initials: "SO"),
+            ContactSummary(identifier: "id-2", displayName: "Sample Person Two", initials: "ST")
+        ]
+
+        await sut.importSelectedContacts(summaries)
+        await sut.importSelectedContacts(summaries)
+
+        let people = personRepo.fetchAll()
+        XCTAssertEqual(people.count, 2)
+        XCTAssertEqual(Set(people.compactMap(\.cnIdentifier)), ["id-1", "id-2"])
+    }
+
     func testImportSelectedContacts_assignsGroupFromGroupAssignments() async {
         let altCadenceId = UUID()
         let altCadence = Cadence(
