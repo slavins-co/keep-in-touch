@@ -139,18 +139,18 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 - [x] Each lane runs `build-for-testing`; after D5: commit, tests. (D5: `WidgetPreviews.swift` 19 with its own fixtures, `SystemPreviews.swift` 1; all rendered. App Intents have no snippet views; TipKit tips stay empty in a static snapshot; notification and Siri strings saved to `design/audits/2026-12-15-critique/notification-wording.md`. Totals: 184 previews in 8 files.)
 
 **E. Render matrix** (orchestrator, bash only)
-- [ ] Every baseline preview in light and dark at the default size, light AX 3, dark AX 5, and increased contrast; the Bold Text previews; Home and detail on iPhone 17e and iPhone 18 Pro Max for width. `render.py OUTDIR FILE INDEX NAME light|dark ["AX 5"|-] ["Increased Contrast"|-] ["iPhone 17e"|-]`, with FILE relative to the project (`StayInTouch/StayInTouch/...`, never absolute). Run the whole matrix as one background script that writes OK, ERRS and failure counts to a file (hundreds of renders exceed Bash's 10-minute foreground limit). Any `ERRS` line is a failure: it includes RenderPreview silently using another device. Never read PNGs here.
-- [ ] Contact sheets per state with ffmpeg (`references/audit.md`), committed under `docs/screens/2026-12-15-design-audit/baseline/`; commit, tests.
+- [x] Every baseline preview in light and dark at the default size, light AX 3, dark AX 5, and increased contrast; the Bold Text previews; Home and detail on iPhone 17e and iPhone 18 Pro Max for width. `render.py OUTDIR FILE INDEX NAME light|dark ["AX 5"|-] ["Increased Contrast"|-] ["iPhone 17e"|-]`, with FILE relative to the project (`StayInTouch/StayInTouch/...`, never absolute). Run the whole matrix as one background script that writes OK, ERRS and failure counts to a file (hundreds of renders exceed Bash's 10-minute foreground limit). Any `ERRS` line is a failure: it includes RenderPreview silently using another device. Never read PNGs here.
+- [x] Contact sheets per state with ffmpeg (`references/audit.md`), committed under `docs/screens/2026-12-15-design-audit/baseline/`; commit, tests. (821 app renders OK in about 11 minutes; widget previews don't support the Contrast variant, so 19 widget contrast renders don't exist. 104 sheets of up to 10 tiles, one per area, variant and chunk, each with an `-index.md` naming its tiles; re-encoded to 13 MB. Devices sheet: Home and detail on iPhone 17e and 18 Pro Max. Scripts: `scratchpad/matrix.py`, `sheets.py`, `sheet.sh`. No Swift in this commit, so no test run.)
 
 **F. Flows** (orchestrator, attached simulator)
-- [ ] Build into `dd-flows` and launch the current app (`-uiTesting` gives an in-memory store and onboarding). Record with `xcrun simctl io <udid> recordVideo` started as a background Bash command that writes its PID to a file, and stop it with `kill -INT $(cat <pidfile>)`. Taps and swipes go through the simulator control tool (`mcp__Claude_Code_iOS_Simulator__control`, attached in prep); the mid-transition tap needs two taps back to back, so it is one script sending `DeviceInteractionSynthesize` (`t x y`) twice through xbridge after `DeviceInteractionStartSession`. If either asks for an approval, skip that part and list it. Flows: onboarding first two steps, then Sample data; open a person; log a touch from Home (swipe) and from detail. Add a mid-transition tap and a Reduce Motion pass (`xcrun simctl spawn <udid> defaults write com.apple.Accessibility ReduceMotionEnabled -bool true`, relaunch, set back to false after).
-- [ ] Frame strips by timestamp (`references/audit.md`). If the simulator tools block, skip the phase and list it.
+- [x] Build into `dd-flows` and launch the current app (`-uiTesting` gives an in-memory store and onboarding). Record with `xcrun simctl io <udid> recordVideo` started as a background Bash command that writes its PID to a file, and stop it with `kill -INT $(cat <pidfile>)`. Taps and swipes go through the simulator control tool (`mcp__Claude_Code_iOS_Simulator__control`, attached in prep); the mid-transition tap needs two taps back to back, so it is one script sending `DeviceInteractionSynthesize` (`t x y`) twice through xbridge after `DeviceInteractionStartSession`. If either asks for an approval, skip that part and list it. Flows: onboarding first two steps, then Sample data; open a person; log a touch from Home (swipe) and from detail. Add a mid-transition tap and a Reduce Motion pass (`xcrun simctl spawn <udid> defaults write com.apple.Accessibility ReduceMotionEnabled -bool true`, relaunch, set back to false after).
+- [x] Frame strips by timestamp (`references/audit.md`). If the simulator tools block, skip the phase and list it. (Done by a Sonnet general-purpose lane, about 205K tokens: 22 strips in `renders/r2/flows/strips/` with `index.md`; onboarding 6, open-person 2, log-home 4, log-detail 4, and both log flows again with Reduce Motion on. Skipped: the mid-transition tap, since each bridge tap takes about 1 s and the second landed after the 0.5 s open finished. With Reduce Motion on, the sheet and detail transitions looked about as long as without. Reduce Motion set back to off and read back.)
 
 **G. Critique** (read-only lanes, up to three at once; outputs in `design/audits/2026-12-15-critique/`)
-- [ ] G1 Stock-parts verdicts: one `kit-lens` lane, all areas.
+- [x] G1 Stock-parts verdicts: one `kit-lens` lane, all areas. (Ran early on the light baseline sheets: `g1-stock-parts.md`, 55 rows, 10 Bug, 36 Craft, 9 Identity. Check at H before proposing: the stacked-toast bug may be a preview artifact (H34 and H36 call the shared toast managers in `onAppear`); the double Continue on onboarding tiles O16 and O17 may be the fixture.)
 - [ ] G2 Lenses 1-3 (spec and house style; HIG and accessibility; layout and hierarchy) for each area: Home and logging; person detail and settings; onboarding, paywall and system surfaces. Nine `kit-lens` lanes. The spec they judge against is the hybrid DESIGN.md, so they also say how far today's app is from it.
 - [ ] G3 Lens 4 (motion) once on the flow strips; skip if F was skipped.
-- [ ] G4 Lens 5 (API correctness) per area: three `kit-code-lens` lanes.
+- [x] G4 Lens 5 (API correctness) per area: three `kit-code-lens` lanes. (`g4-code-home.md` 18 (8 Bug), `g4-code-detail-settings.md` 11 (4 Bug), `g4-code-onboarding-widgets.md` 21 (6 Bug). Repeated across lanes: toasts and walkthrough skip the `.motion` Reduce Motion helper; the error toast's close button has no label; toasts aren't announced to VoiceOver; `openAppWhenRun` deprecated in iOS 26; dead `#available` gates at the iOS 26 move.)
 - [ ] G5 `adversarial-ios-design` once: read its `SKILL.md`, `gotchas.md` and `metadata.json` in the orchestrator, pin the house-style overrides (`color-system-backgrounds`, `color-label-ladder`, plus any rule that fails only because of the hybrid's paper color or serif), then one `kit-lens` lane runs its reviewer protocol with a 400K ceiling.
 
 **H. Triage and proposals** (orchestrator)
@@ -180,14 +180,17 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 - [ ] Plan status `round 2 ready for Brad`; final message: the two pages, the decisions, what is open.
 
 ### Run log
+Times are from `date` from 02:20 on; earlier run rows are approximate.
+
 | Time | Phase | 5-hour % | Weekly % | Note |
 |---|---|---|---|---|
 | 2026-12-15 00:05 (prep) | prep | 53 | 97 | Round 1 rulings read; prep before Brad's reset |
 | 2026-12-15 (prep) | P6 | - | - | plan-reviewer HOLD, about 110K tokens: approve with changes; 15 fixes applied, P7 and P8 approved by Brad |
 | 2026-12-15 00:45 | step 0 | 64 | 99 | kickoff received; holding for Brad's weekly reset (start rule: weekly at most 45%), checking every 10 min; bridge, agents, scratchpad OK; Mac on battery at 4% |
 | 2026-12-15 01:38 | step 0 | 0 | 0 | Brad reset weekly; baseline; window resets 06:30 EST; run starts |
-| 2026-12-15 02:00 | A, C | 6 | 1 | prototyper about 100K tokens, inventory about 133K; per-lane cost far under the estimates |
-| 2026-12-15 03:15 | B, D1-D4 | 16 | 3 | spec lane about 327K tokens; preview lanes 79-102K each; context 296K of 700K |
+| 2026-12-15 01:50 | A, C | 6 | 1 | prototyper about 100K tokens, inventory about 133K; per-lane cost far under the estimates |
+| 2026-12-15 02:05 | B, D1-D4 | 16 | 3 | spec lane about 327K tokens; preview lanes 79-102K each; context 296K of 700K |
+| 2026-12-15 02:16 | D5, tests | - | - | `186856f`: 977 tests, 0 failures, exit 0; matrix started (920 renders, about 1 per second); G1 and two G4 lanes started early on light sheets and code |
 
 ### Triage table (filled in phase H)
 | # | Finding | Class | Size | Evidence | Source | Fix direction | Issue |
