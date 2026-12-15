@@ -331,42 +331,50 @@ final class FrequencyCalculatorTests: XCTestCase {
         XCTAssertEqual(FrequencyCalculator(referenceDate: now).daysUntilDue(for: person, in: [cadence]), 7)
     }
 
-    // MARK: - #395: hero status line
+    // MARK: - #395: hero status lines (merged with the two-line hero, #407)
+
+    /// Mid-year, so the short date never needs a year.
+    private var heroNow: Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 12))!
+    }
+
+    private func heroLines(for person: Person, cadenceId: UUID) -> PersonHeroSection.StatusLines {
+        let now = heroNow
+        let cadence = Cadence(id: cadenceId, name: "Monthly", frequencyDays: 30, warningDays: 7, colorHex: nil, isDefault: true, sortOrder: 0, createdAt: now, modifiedAt: now)
+        return PersonHeroSection.statusLines(for: person, cadence: cadence, referenceDate: now)
+    }
+
+    private func nextDueText(daysFromNow days: Int) -> String {
+        let cal = Calendar.current
+        let due = cal.date(byAdding: .day, value: days, to: cal.startOfDay(for: heroNow))!
+        return "Next due \(due.formatted(Date.FormatStyle().month(.abbreviated).day()))"
+    }
 
     func testHeroStatus_nilLastTouch_onTrack_isNotLoggedYetWithDueDate_neverAllGood() {
         let cadenceId = UUID()
-        let now = Date()
-        let cal = Calendar.current
         // Due in 20 days on a 30-day cadence: on track, never touched.
-        let added = cal.date(byAdding: .day, value: -10, to: now)!
-        let person = makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: added)
-        let cadence = Cadence(id: cadenceId, name: "Monthly", frequencyDays: 30, warningDays: 7, colorHex: nil, isDefault: true, sortOrder: 0, createdAt: now, modifiedAt: now)
-        let due = cal.date(byAdding: .day, value: 20, to: cal.startOfDay(for: now))!
-        let f = DateFormatter(); f.dateFormat = "MMM d"
-        let label = PersonHeroSection.statusLabel(for: person, cadence: cadence, referenceDate: now)
-        XCTAssertEqual(label, "Monthly \u{00B7} Not logged yet \u{00B7} Due \(f.string(from: due))")
-        XCTAssertFalse(label.contains("All good"))
+        let added = Calendar.current.date(byAdding: .day, value: -10, to: heroNow)!
+        let lines = heroLines(for: makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: added), cadenceId: cadenceId)
+        XCTAssertEqual(lines.lastTalked, "Not logged yet")
+        XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 20))
+        XCTAssertFalse(lines.isOverdue)
     }
 
     func testHeroStatus_nilLastTouch_dueSoon_isNotLoggedYetWithDueDate() {
         let cadenceId = UUID()
-        let now = Date()
-        let cal = Calendar.current
-        let added = cal.date(byAdding: .day, value: -29, to: now)!  // due tomorrow
-        let person = makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: added)
-        let cadence = Cadence(id: cadenceId, name: "Monthly", frequencyDays: 30, warningDays: 7, colorHex: nil, isDefault: true, sortOrder: 0, createdAt: now, modifiedAt: now)
-        let due = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
-        let f = DateFormatter(); f.dateFormat = "MMM d"
-        XCTAssertEqual(PersonHeroSection.statusLabel(for: person, cadence: cadence, referenceDate: now),
-                       "Monthly \u{00B7} Not logged yet \u{00B7} Due \(f.string(from: due))")
+        let added = Calendar.current.date(byAdding: .day, value: -29, to: heroNow)!  // due tomorrow
+        let lines = heroLines(for: makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: added), cadenceId: cadenceId)
+        XCTAssertEqual(lines.lastTalked, "Not logged yet")
+        XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 1))
+        XCTAssertFalse(lines.isOverdue)
     }
 
-    func testHeroStatus_withLastTouch_onTrack_stillAllGood() {
+    func testHeroStatus_withLastTouch_onTrack_showsLastTalkedAndNextDue() {
         let cadenceId = UUID()
-        let now = Date()
-        var person = makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: now)
-        person.lastTouchAt = now
-        let cadence = Cadence(id: cadenceId, name: "Monthly", frequencyDays: 30, warningDays: 7, colorHex: nil, isDefault: true, sortOrder: 0, createdAt: now, modifiedAt: now)
-        XCTAssertEqual(PersonHeroSection.statusLabel(for: person, cadence: cadence, referenceDate: now), "Monthly \u{00B7} All good")
+        var person = makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: heroNow)
+        person.lastTouchAt = heroNow
+        let lines = heroLines(for: person, cadenceId: cadenceId)
+        XCTAssertEqual(lines.lastTalked, "Last talked today")
+        XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 30))
     }
 }

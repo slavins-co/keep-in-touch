@@ -53,6 +53,12 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let groupRepository: GroupRepository
     private let touchRepository: TouchEventRepository
     private let messengerAvailability: MessengerAvailabilityChecking
+    /// Removal and Undo both go through this one store.
+    private let removalStore: PersonRemovalStore
+    /// Set once the person is deleted; later writes are ignored (#406, #407).
+    private(set) var isRemoved = false
+    /// Notes were saved without a `.personDidChange` post (#407).
+    private var hasQuietChanges = false
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -66,6 +72,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         cadenceRepository: CadenceRepository = AppDependencies.shared.cadenceRepository,
         groupRepository: GroupRepository = AppDependencies.shared.groupRepository,
         touchRepository: TouchEventRepository = AppDependencies.shared.touchEventRepository,
+        removalStore: PersonRemovalStore? = nil,
         messengerAvailability: MessengerAvailabilityChecking = SystemMessengerAvailability()
     ) {
         self.person = person
@@ -75,6 +82,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         self.groupRepository = groupRepository
         self.touchRepository = touchRepository
         self.messengerAvailability = messengerAvailability
+        self.removalStore = removalStore ?? RepositoryPersonRemovalStore(
+            personRepository: personRepository,
+            touchEventRepository: touchRepository
+        )
         self.availableMessengers = messengerAvailability.availableMessengers()
         load()
         if case .normal = mode {
@@ -88,7 +99,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             personRepository: dependencies.personRepository,
             cadenceRepository: dependencies.cadenceRepository,
             groupRepository: dependencies.groupRepository,
-            touchRepository: dependencies.touchEventRepository
+            touchRepository: dependencies.touchEventRepository,
+            removalStore: dependencies.personRemovalStore
         )
     }
 
@@ -221,11 +233,23 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func saveNextTouchNotes(_ notes: String?) {
-        if isPreview { return }
-        var updated = person
+        if isPreview || isRemoved { return }
+        // Start from the stored row: a widget or intent may have logged a
+        // touch since this screen loaded.
+        var updated = personRepository.fetch(id: person.id) ?? person
         updated.nextTouchNotes = notes?.isEmpty == true ? nil : notes
         updated.modifiedAt = Date()
-        savePerson(updated)
+        // Quiet: the notes card saves per typing pause, and the one
+        // list reload happens when the card disappears (#407).
+        savePerson(updated, notify: false)
+        hasQuietChanges = true
+    }
+
+    /// Posts the one list refresh for notes saved quietly while typing.
+    func notifyPersonChanged() {
+        if isPreview || isRemoved || !hasQuietChanges { return }
+        hasQuietChanges = false
+        NotificationCenter.default.post(name: .personDidChange, object: person.id)
     }
 
     func snooze(until date: Date) {
@@ -268,7 +292,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func resumeAndUpdateLastTouch(date: Date?) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updated = person
         updated.isPaused = false
         updated.modifiedAt = Date()
@@ -317,7 +341,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func logTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         AnalyticsService.track("connection.logged", parameters: ["method": method.rawValue])
         let now = Date()
         let touch = TouchEvent(
@@ -343,7 +367,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func updateTouch(_ touch: TouchEvent, method: TouchMethod, notes: String?, timeOfDay: TimeOfDay? = nil) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updatedTouch = touch
         updatedTouch.method = method
         updatedTouch.timeOfDay = timeOfDay
@@ -365,7 +389,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func deleteTouch(_ touch: TouchEvent) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         AnalyticsService.track("connection.deleted")
         handleRepositoryWrite("PersonDetailViewModel.deleteTouch", fallback: .deleteFailed("PersonDetail")) {
             try touchRepository.delete(id: touch.id)
@@ -394,19 +418,30 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func deletePerson() {
-        if isPreview { return }
+        _ = removePerson()
+    }
+
+    /// The use case Undo must run through, so restore hits the store the
+    /// removal used.
+    var removalUseCase: PersonRemovalUseCase {
+        PersonRemovalUseCase(store: removalStore)
+    }
+
+    /// Deletes the person and their touch history now and returns a snapshot
+    /// for the Home undo toast. Nil in preview mode or when the write fails
+    /// (the failure toast is already shown).
+    @discardableResult
+    func removePerson() -> RemovedPerson? {
+        if isPreview { return nil }
         AnalyticsService.track("person.deleted")
-        handleRepositoryWrite("PersonDetailViewModel.deletePerson", fallback: .deleteFailed("PersonDetail")) {
-            // E8: cascade-delete all TouchEvents for this person in one save
-            // + one widget refresh instead of N transactions / N refreshes.
-            // batchDelete is a no-op when events is empty, matching the
-            // prior loop-with-empty-array behavior.
-            let events = touchRepository.fetchAll(for: person.id)
-            let eventIds = events.map(\.id)
-            try touchRepository.batchDelete(ids: eventIds)
-            try personRepository.delete(id: person.id)
-            NotificationCenter.default.post(name: .personDidChange, object: person.id)
+        let useCase = removalUseCase
+        let removed = handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
+            try useCase.remove(person)
         }
+        // A pending notes draft flushes when the sheet closes; it must not
+        // re-save the person who was just deleted (#407).
+        if removed != nil { isRemoved = true }
+        return removed
     }
 
     /// Resolves which messenger should handle a `.message` tap for the current person.
@@ -575,7 +610,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// `.personDidChange` so downstream observers (NotificationScheduler,
     /// HomeView, ContactsListView) still see every mutation — the debounce on
     /// the scheduler side coalesces bursts without dropping any.
-    private func savePerson(_ updated: Person) {
+    private func savePerson(_ updated: Person, notify: Bool = true) {
+        if isRemoved { return }
         let previous = person
         handleRepositoryWrite("PersonDetailViewModel.savePerson", fallback: .saveFailed("PersonDetail")) {
             try personRepository.save(updated)
@@ -589,7 +625,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
                 availableGroups = groups.filter { !updated.groupIds.contains($0.id) }
             }
 
-            NotificationCenter.default.post(name: .personDidChange, object: updated.id)
+            if notify {
+                NotificationCenter.default.post(name: .personDidChange, object: updated.id)
+            }
         }
     }
 

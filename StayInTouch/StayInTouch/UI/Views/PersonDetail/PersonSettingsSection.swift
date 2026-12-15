@@ -9,10 +9,22 @@ struct PersonSettingsSection: View {
     @ObservedObject var viewModel: PersonDetailViewModel
     @Binding var settingsExpanded: Bool
     var onAction: (PersonSettingsAction) -> Void
+    /// True for the inline, collapsible zone (walkthrough preview). False when
+    /// the rows fill the Contact Settings sheet (#406): no gear header, and no
+    /// Remove row because Remove lives in the detail toolbar's menu.
+    var collapsible: Bool = true
     @Environment(\.dependencies) private var dependencies
     @EnvironmentObject private var purchaseManager: PurchaseManager
 
     var body: some View {
+        if collapsible {
+            collapsibleBody
+        } else {
+            settingsContent
+        }
+    }
+
+    private var collapsibleBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Collapsible header
             Button {
@@ -84,7 +96,9 @@ struct PersonSettingsSection: View {
                 settingsRowPauseTracking
             }
 
-            settingsRowRemoveContact
+            if collapsible {
+                settingsRowRemoveContact
+            }
         }
     }
 

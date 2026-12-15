@@ -65,6 +65,9 @@ struct KeepInTouchApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: .coreDataMigrationFailed)) { _ in
                     showMigrationAlert = true
                 }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                    purchaseManager.appWillEnterForeground()
+                }
                 .onOpenURL { url in
                     DeepLinkRouter.shared.handleURL(url)
                 }

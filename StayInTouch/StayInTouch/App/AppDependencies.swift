@@ -18,6 +18,7 @@ struct AppDependencies {
     let groupRepository: GroupRepository
     let touchEventRepository: TouchEventRepository
     let settingsRepository: AppSettingsRepository
+    let personRemovalStore: PersonRemovalStore
 
     init(context: NSManagedObjectContext) {
         self.personRepository = CoreDataPersonRepository(context: context)
@@ -25,6 +26,7 @@ struct AppDependencies {
         self.groupRepository = CoreDataGroupRepository(context: context)
         self.touchEventRepository = CoreDataTouchEventRepository(context: context)
         self.settingsRepository = CoreDataAppSettingsRepository(context: context)
+        self.personRemovalStore = CoreDataPersonRemovalStore(context: context)
     }
 
     /// Test seam — assemble dependencies from explicit (typically mock)
@@ -34,13 +36,18 @@ struct AppDependencies {
         cadenceRepository: CadenceRepository,
         groupRepository: GroupRepository,
         touchEventRepository: TouchEventRepository,
-        settingsRepository: AppSettingsRepository
+        settingsRepository: AppSettingsRepository,
+        personRemovalStore: PersonRemovalStore? = nil
     ) {
         self.personRepository = personRepository
         self.cadenceRepository = cadenceRepository
         self.groupRepository = groupRepository
         self.touchEventRepository = touchEventRepository
         self.settingsRepository = settingsRepository
+        self.personRemovalStore = personRemovalStore ?? RepositoryPersonRemovalStore(
+            personRepository: personRepository,
+            touchEventRepository: touchEventRepository
+        )
     }
 }
 
