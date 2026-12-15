@@ -74,20 +74,30 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     @Published var contactGroupSelections: [String: UUID] = [:]
     @Published var contactLastTouchSelections: [String: LastTouchOption] = [:]
 
+    /// Contacts authorization as last read. Published so the Contacts
+    /// Required screen swaps "Allow Access" for "Open Settings" after a denial.
+    @Published private(set) var contactsStatus: CNAuthorizationStatus
+    /// True once notification permission was granted; the finish moment
+    /// (checkmark and success haptic) only celebrates a grant.
+    @Published private(set) var notificationsGranted = false
+
     private let coreDataStack: CoreDataStack
     private let personRepository: PersonRepository
     private let cadenceRepository: CadenceRepository
     private let settingsRepository: AppSettingsRepository
     private let contactImportService: ContactImportService
     private let contactsAuthorizationStatus: () -> CNAuthorizationStatus
-    private let openSettings: @MainActor () -> Void
-
-    private let announce: @MainActor (String) -> Void
-
-    private var settings: AppSettings?
+    private let requestContactsAccess: @Sendable () async -> Bool
+    private let fetchContacts: @Sendable () -> [ContactSummary]
     /// True while a Contacts request and load are running, so a second tap
     /// cannot run them again and push a second picker.
     private var isRequestingContacts = false
+    private let announce: @MainActor (String) -> Void
+
+    private var settings: AppSettings?
+    /// One serial queue for seeding and removing sample data, so a removal
+    /// can never overtake the seed it is undoing.
+    private lazy var demoContext = coreDataStack.newBackgroundContext()
     /// Set once the picked people are persisted. `start()` must not rewind
     /// the flow after that, or the import could run a second time.
     private var hasImported = false
@@ -99,11 +109,14 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         touchEventRepository: TouchEventRepository? = nil,
         settingsRepository: AppSettingsRepository? = nil,
         contactsAuthorizationStatus: @escaping () -> CNAuthorizationStatus = { CNContactStore.authorizationStatus(for: .contacts) },
-        openSettings: @escaping @MainActor () -> Void = OnboardingViewModel.openSystemSettings,
+        requestContactsAccess: @escaping @Sendable () async -> Bool = { await ContactsFetcher.requestAccess() },
+        fetchContacts: @escaping @Sendable () -> [ContactSummary] = { (try? ContactsFetcher.fetchAll()) ?? [] },
         announce: @escaping @MainActor (String) -> Void = OnboardingViewModel.postAnnouncement
     ) {
         self.contactsAuthorizationStatus = contactsAuthorizationStatus
-        self.openSettings = openSettings
+        self.contactsStatus = contactsAuthorizationStatus()
+        self.requestContactsAccess = requestContactsAccess
+        self.fetchContacts = fetchContacts
         self.announce = announce
         self.coreDataStack = coreDataStack
         let context = coreDataStack.viewContext
@@ -146,6 +159,59 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         isLimitedAccess && contacts.isEmpty
     }
 
+    /// True when the system will not show the Contacts prompt again, so the
+    /// only way to grant access is the Settings app.
+    var contactsAccessNeedsSettings: Bool {
+        contactsStatus == .denied || contactsStatus == .restricted
+    }
+
+    /// The finish button's checkmark and success haptic: only when onboarding
+    /// completes with notifications actually granted.
+    var celebratesFinish: Bool {
+        isCompleting && notificationsGranted
+    }
+
+    /// The selected people in the order the picker lists them: letter
+    /// sections A-Z with "#" last, then by name within a section.
+    var selectedContactsInPickerOrder: [ContactSummary] {
+        contacts
+            .filter { selectedContactIds.contains($0.identifier) }
+            .sorted { lhs, rhs in
+                let lhsKey = Self.pickerSectionKey(for: lhs.displayName)
+                let rhsKey = Self.pickerSectionKey(for: rhs.displayName)
+                if lhsKey != rhsKey {
+                    if lhsKey == "#" { return false }
+                    if rhsKey == "#" { return true }
+                    return lhsKey < rhsKey
+                }
+                return lhs.displayName < rhs.displayName
+            }
+    }
+
+    /// The frequency everyone shares, or nil when people differ.
+    var sharedCadenceId: UUID? {
+        sharedValue(in: contactGroupSelections, fallback: selectedCadenceId ?? cadences.first?.id)
+    }
+
+    /// The last-connected answer everyone shares, or nil when people differ.
+    var sharedLastTouch: LastTouchOption? {
+        sharedValue(in: contactLastTouchSelections, fallback: .cantRemember)
+    }
+
+    /// "Set all" on the frequency step.
+    func applyCadenceToAll(_ cadenceId: UUID) {
+        for contactId in selectedContactIds {
+            contactGroupSelections[contactId] = cadenceId
+        }
+    }
+
+    /// "Set all" on the last-connected step.
+    func applyLastTouchToAll(_ option: LastTouchOption) {
+        for contactId in selectedContactIds {
+            contactLastTouchSelections[contactId] = option
+        }
+    }
+
     /// Picker toolbar action: "Skip" with nobody picked, so the list never
     /// dead-ends; "Continue" once someone is selected.
     var contactPickerContinueTitle: String {
@@ -158,24 +224,12 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         path = []
     }
 
-    static func openSystemSettings() {
-        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-        UIApplication.shared.open(url)
-    }
-
     static func postAnnouncement(_ message: String) {
         UIAccessibility.post(notification: .announcement, argument: message)
     }
 
     /// Shown in the picker's cap notice and spoken on each blocked pick.
     static let capMessage = "The free version keeps up to \(ProConfig.freeContactLimit) people. Unlock Pro for more."
-
-    /// True when the system will not show the Contacts prompt again, so the
-    /// only way to grant access is the Settings app.
-    var contactsAccessNeedsSettings: Bool {
-        let status = contactsAuthorizationStatus()
-        return status == .denied || status == .restricted
-    }
 
     func goBack() {
         guard canGoBack else { return }
@@ -202,24 +256,15 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         guard !isRequestingContacts else { return }
         isRequestingContacts = true
         defer { isRequestingContacts = false }
-        let granted = await ContactsFetcher.requestAccess()
+        let origin = step
+        let granted = await requestContactsAccess()
+        refreshContactsStatus()
         if granted {
             AnalyticsService.track("onboarding.contacts.granted")
-            await loadContacts()
-            pushAndNavigate(to: .contactPicker)
+            await showPicker(from: origin)
         } else {
             AnalyticsService.track("onboarding.contacts.denied")
-            pushAndNavigate(to: .contactsRequired)
-        }
-    }
-
-    /// Primary action on the Contacts-required screen: after a denial the
-    /// system prompt cannot reappear, so send the user to Settings instead.
-    func enableContactsFromRequired() async {
-        if contactsAccessNeedsSettings {
-            openSettings()
-        } else {
-            await requestContactsPermissionFromRequired()
+            if step == origin { pushAndNavigate(to: .contactsRequired) }
         }
     }
 
@@ -227,27 +272,50 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         guard !isRequestingContacts else { return }
         isRequestingContacts = true
         defer { isRequestingContacts = false }
-        let granted = await ContactsFetcher.requestAccess()
+        let origin = step
+        let granted = await requestContactsAccess()
+        refreshContactsStatus()
         if granted {
-            await loadContacts()
-            pushAndNavigate(to: .contactPicker)
-        } else {
-            // The status just changed to denied; re-render so the button
-            // switches to "Open Settings".
-            refreshContactsAccessStatus()
+            await showPicker(from: origin)
         }
     }
 
-    /// `contactsAccessNeedsSettings` reads live system state that SwiftUI
-    /// cannot observe; call this when that state may have changed (after a
-    /// prompt, or on returning to the foreground from Settings).
-    func refreshContactsAccessStatus() {
-        objectWillChange.send()
+    /// Loads the shared contacts, then opens the picker, unless the user moved
+    /// to another step while the request or the load was still running.
+    private func showPicker(from origin: Step) async {
+        await loadContacts()
+        guard step == origin else { return }
+        pushAndNavigate(to: .contactPicker)
+    }
+
+    /// Re-reads Contacts authorization when the app becomes active (the user
+    /// may have changed it in Settings). If access was newly granted while the
+    /// Contacts Required screen is showing, continues to the picker.
+    func contactsAuthorizationMayHaveChanged() async {
+        let hadAccess = Self.grantsAccess(contactsStatus)
+        refreshContactsStatus()
+        guard step == .contactsRequired, !isRequestingContacts else { return }
+        guard !hadAccess, Self.grantsAccess(contactsStatus) else { return }
+        isRequestingContacts = true
+        defer { isRequestingContacts = false }
+        await showPicker(from: .contactsRequired)
+    }
+
+    private static func grantsAccess(_ status: CNAuthorizationStatus) -> Bool {
+        status == .authorized || ContactImportService.isLimitedAccess(status)
+    }
+
+    /// The quiet way past Contacts Required: no access, no sample people.
+    func continueWithoutContacts() {
+        useDemoData = false
+        continueFromContactsRequired()
     }
 
     func continueFromContactsRequired() {
         if useDemoData {
             seedDemoData()
+        } else {
+            discardDemoData()
         }
         pushAndNavigate(to: .notificationsPermission)
     }
@@ -360,6 +428,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
             }
         }
 
+        notificationsGranted = granted
         updateNotificationsEnabled(granted)
 
         // Denied or allowed, onboarding is done; Settings can turn reminders on later.
@@ -370,9 +439,29 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         completeOnboarding()
     }
 
+    private func refreshContactsStatus() {
+        contactsStatus = contactsAuthorizationStatus()
+    }
+
     private func pushAndNavigate(to newStep: Step) {
         guard path.last != newStep else { return }
+        // Picking real people ends the sample-data path, however it was reached.
+        if newStep == .contactPicker { discardDemoData() }
         path.append(newStep)
+    }
+
+    private static func pickerSectionKey(for name: String) -> String {
+        let firstChar = name.prefix(1).uppercased()
+        return firstChar.rangeOfCharacter(from: CharacterSet.letters) != nil ? firstChar : "#"
+    }
+
+    /// Uses the same fallback as the rows, so "Set all" never reads "Mixed"
+    /// while every row shows the same value.
+    private func sharedValue<Value: Equatable>(in selections: [String: Value], fallback: Value?) -> Value? {
+        let values = selectedContactIds.map { selections[$0] ?? fallback }
+        guard let first = values.first, let value = first,
+              values.allSatisfy({ $0 == value }) else { return nil }
+        return value
     }
 
     private func loadSettingsAndGroups() {
@@ -384,8 +473,9 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     private func loadContacts() async {
+        let fetchContacts = fetchContacts
         let result = await Task.detached(priority: .userInitiated) { () -> [ContactSummary] in
-            return (try? ContactsFetcher.fetchAll()) ?? []
+            fetchContacts()
         }.value
 
         contacts = result
@@ -435,10 +525,26 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         }
         self.settings = settings
 
-        let backgroundContext = coreDataStack.newBackgroundContext()
-        backgroundContext.perform {
+        let context = demoContext
+        context.perform {
             // Create seeder inside closure to avoid capturing non-Sendable type
-            DemoDataSeeder(context: backgroundContext).seedIfNeeded()
+            DemoDataSeeder(context: context).seedIfNeeded()
+        }
+    }
+
+    /// Swipe-back can leave "Try with sample data" behind: remove the sample
+    /// people and turn demo mode off again.
+    private func discardDemoData() {
+        guard var settings, settings.demoModeEnabled else { return }
+        settings.demoModeEnabled = false
+        handleWrite("OnboardingViewModel.discardDemoData", fallback: .saveFailed("Onboarding")) {
+            try settingsRepository.save(settings)
+        }
+        self.settings = settings
+
+        let context = demoContext
+        context.perform {
+            DemoDataSeeder(context: context).removeAll()
         }
     }
 
