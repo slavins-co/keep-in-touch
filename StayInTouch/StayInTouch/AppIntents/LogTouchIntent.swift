@@ -21,6 +21,9 @@ struct LogTouchIntent: AppIntent {
 
     static var openAppWhenRun: Bool { false }
 
+    /// Names and overdue lists stay on this iPhone: require unlock before Siri or a shortcut touches them (#384).
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
+
     @Parameter(title: "Contact", description: "Who you connected with.")
     var person: PersonAppEntity
 
@@ -56,7 +59,7 @@ struct LogTouchIntent: AppIntent {
                 notes: notes,
                 date: when
             )
-            let dialog = IntentDialog("Logged a \(method.verb) with \(updated.displayName).")
+            let dialog = IntentDialog("Logged \(method.loggedPhrase) with \(updated.displayName).")
             return .result(dialog: dialog)
         } catch let error as IntentError {
             throw error
