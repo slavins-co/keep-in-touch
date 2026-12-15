@@ -590,6 +590,42 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertFalse(sut.showsCapNotice)
     }
 
+    // MARK: - Repeated taps (#401)
+
+    func testRepeatedPushOfSameStepDoesNotStackTwice() {
+        sut.goToContactsPermission()
+        sut.goToContactsPermission()
+        XCTAssertEqual(sut.path, [.contactsPermission])
+    }
+
+    func testSecondNotNowDoesNotCompleteOnboardingTwice() {
+        sut.skipNotifications()
+        settingsRepo.settings?.onboardingCompleted = false
+
+        sut.skipNotifications()
+
+        XCTAssertEqual(settingsRepo.settings?.onboardingCompleted, false, "The second tap must not save again")
+    }
+
+    func testEveryBlockedPickIsAnnounced() {
+        var announcements: [String] = []
+        let vm = OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            announce: { announcements.append($0) }
+        )
+        for index in 0..<ProConfig.freeContactLimit {
+            vm.toggleSelection(for: "id-\(index)")
+        }
+        XCTAssertTrue(announcements.isEmpty)
+
+        vm.toggleSelection(for: "id-extra")
+        vm.toggleSelection(for: "id-extra")
+
+        XCTAssertEqual(announcements, [OnboardingViewModel.capMessage, OnboardingViewModel.capMessage])
+    }
+
     // MARK: - Search does not drop hidden selections (#401)
 
     private func makeSearchableContacts() {

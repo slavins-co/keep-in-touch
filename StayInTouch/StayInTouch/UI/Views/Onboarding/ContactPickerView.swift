@@ -200,7 +200,7 @@ private struct CapNotice: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("The free version keeps up to \(ProConfig.freeContactLimit) people. Unlock Pro for more.")
+            Text(OnboardingViewModel.capMessage)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Button("See Pro", action: onSeePro)
