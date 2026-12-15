@@ -3,7 +3,7 @@ type: plan
 created: 2026-12-14
 updated: 2026-12-15
 status: approved
-phase: round 2 overnight run, ready to start after Brad's weekly reset
+phase: round 2 ready for Brad (overnight run done 2026-12-15 04:50)
 owner: Brad
 runbook: ~/.claude/skills/ios-design-pass (audit mode, extended from polish to redesign)
 prompt: vault _System/Prompts/2026-12-14-KIT-Bespoke-Design-Audit-Session-Prompt.md
@@ -210,14 +210,14 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 - [x] Add every proposal to the Decisions table with Brad's column blank; record both page URLs and slugs here. J1: https://claude.ai/artifact/FpyzX9E7AQXppRoP1mqZu4 (slug `78130554-c003-458d-8f80-695fc21a9d0b`; 24 visual proposals, 8 decisions from DESIGN.md's questions, 13 bugs to approve for filing, 3 device checks; 88 files). J2: https://claude.ai/artifact/21zDv36FQXNQkZ5PxExJGj (slug `083c6743-d247-4056-90cc-373f16ffc63c`; 10 strong recommendations, 5 close calls; 58 files). Both private, `db` declared, rulings in collection `rulings` with ids `r2-p<n>`, `r2-b<n>`, `r2-q<n>`, `r2-dev-<x>`. Built by an Opus lane (about 294K tokens) from `scratchpad/r2build/`, checked in headless Chromium at phone and desktop width, light and dark.
 
 **K. Bugs I44 and I46** (S3; skip if the weekly gate is near)
-- [ ] Commit the plan first: `origin/main` doesn't track it, so it is absent from the working tree on these branches; tick K's boxes after returning.
-- [ ] For each, on a local branch from `origin/main` (`bug/i44-overdue-intent`, `bug/i46-widget-group-option`, never pushed): one failing unit test, run alone with `-only-testing` into `dd-bugs`, output captured; commit the test on the bug branch before leaving it.
-- [ ] File each issue with `gh issue create` from the repo (public: the text is public): the diagnosis (file:line), the test code and its failing output, and the fix direction. I46 has two fixes, rename the option or list Groups, and both change behavior (R1.2), so its issue states both directions without picking one. Return to `feature/design-audit`.
+- [x] Commit the plan first: `origin/main` doesn't track it, so it is absent from the working tree on these branches; tick K's boxes after returning.
+- [x] For each, on a local branch from `origin/main` (`bug/i44-overdue-intent`, `bug/i46-widget-group-option`, never pushed): one failing unit test, run alone with `-only-testing` into `dd-bugs`, output captured; commit the test on the bug branch before leaving it.
+- [x] File each issue with `gh issue create` from the repo (public: the text is public): the diagnosis (file:line), the test code and its failing output, and the fix direction. I46 has two fixes, rename the option or list Groups, and both change behavior (R1.2), so its issue states both directions without picking one. Return to `feature/design-audit`. (Done 04:40 by a Sonnet lane plus the orchestrator: `bug/i44-overdue-intent` `dc32980`, test `CoreDataPersonRepositoryTests/testFetchOverdueHonorsCustomDueDateLikeHome` fails at line 203; `bug/i46-widget-group-option` `c4f4eab`, test `WidgetDataProviderTests/testSnapshot_groupFilter_matchesRealGroupMembers` fails at line 236; both local, not pushed. Filed #438 (I44) and #439 (I46) with label `bug`, after scrubbing absolute paths and Brad's name from the bodies.)
 
 **L. Run report and wrap** (orchestrator)
-- [ ] Run log complete; usage per phase; what was skipped and why, as numbered decisions for Brad.
-- [ ] Apple Reminders, list `Claude`: "Review KIT redesign round 2 pages" with both URLs and this plan's path, due at the first 09:00 after the run ends (never between 22:00 and 09:00), then `~/.claude/bin/reminder-alert <id>` and check the `Alarms:` line.
-- [ ] Plan status `round 2 ready for Brad`; final message: the two pages, the decisions, what is open.
+- [x] Run log complete; usage per phase; what was skipped and why, as numbered decisions for Brad.
+- [x] Apple Reminders, list `Claude`: "Review KIT redesign round 2 pages" with both URLs and this plan's path, due at the first 09:00 after the run ends (never between 22:00 and 09:00), then `~/.claude/bin/reminder-alert <id>` and check the `Alarms:` line. (Created `E91D7BEA-74A4-4B21-9F5B-1A49533B0835`, due 2026-12-15 09:00; alarm read back at 14:00 UTC.)
+- [x] Plan status `round 2 ready for Brad`; final message: the two pages, the decisions, what is open.
 
 ### Run log
 Times are from `date` from 02:20 on; earlier run rows are approximate.
@@ -232,6 +232,22 @@ Times are from `date` from 02:20 on; earlier run rows are approximate.
 | 2026-12-15 02:05 | B, D1-D4 | 16 | 3 | spec lane about 327K tokens; preview lanes 79-102K each; context 296K of 700K |
 | 2026-12-15 02:16 | D5, tests | - | - | `186856f`: 977 tests, 0 failures, exit 0; matrix started (920 renders, about 1 per second); G1 and two G4 lanes started early on light sheets and code |
 | 2026-12-15 02:45 | E, F, G | 35 | 5 | matrix done; flows lane about 205K; 13 lens lanes 76-160K each, adversarial 328K; context 393K of 700K |
+| 2026-12-15 03:50 | I-1 to I-4 | 53 | 7 | |
+| 2026-12-15 04:50 | H-L | 66 | 9 | triage 549K; 8 prototyper lanes 113-202K each; page builder 294K; bug lane 121K; context 534K of 700K. Run total: 01:38-04:50, one 5-hour window, no waits |
+
+### Run report (2026-12-15, 01:38-04:50)
+The run finished every phase in one 5-hour window (66% used, 9% weekly), with no waits. Commits on `feature/design-audit`: `7afafb1` to the last one below, every Swift-touching commit tested (977 tests, 0 failures at `186856f`). `design-lab` at `f75c139`. Nothing pushed; no PR.
+
+**For Brad, in order:**
+1. Review the two pages: J1 https://claude.ai/artifact/FpyzX9E7AQXppRoP1mqZu4 (visual, decisions, bugs) and J2 https://claude.ai/artifact/21zDv36FQXNQkZ5PxExJGj (behavior and flow). "Take every recommendation" is on each.
+2. P24 close call: the prototype shows the pinned purchase block takes about 55% of the screen at AX 5, not the third the proposal estimated. Weigh that before accepting the recommendation.
+3. Approve filing B1-B13 on J1 (B13 is suspected; recommendation: don't file, check on device). B1 (`-uiTesting` splits stores) undermines UI tests and the flow recordings.
+4. Device checks nobody can do from previews: Bold Text, haptics, a mid-transition tap, the dark icon's tile edge on a near-black Home Screen, the "4 of 12 free" pill on the picker.
+5. Issues #438 (I44) and #439 (I46) are filed; #439 needs your choice between renaming the option to "Frequency" and listing Groups.
+
+**Spec gaps the prototypes filled (fold into DESIGN.md after Brad's rulings; prototype names in `DLAfter*.swift` on `design-lab`):** muted stamp fields with one hue each (`AF.fields`, initials 5.5-8.0:1); postmark date rule (`AF.postmarkDate`); ledger year heading (New York headline semibold); 28 pt detail block gap (`AD.blockGap`); section headings scale to 0.75 at AX sizes instead of breaking; toast surface (material, radius 22, hairline, bottom placement, 74 pt above the safe area on detail); destructive actions in system red vs the brick-only rule; bulk sheet title in the content (needs iOS 18 `toolbar(removing: .title)`) or a shorter button; pinned bars get a solid ground and hairline at AX sizes; 44 pt and 24 pt onboarding stamps, 36 pt stamps on Paused and Snoozed rows, 41 pt walkthrough card corner; Settings icon column 28 pt, hidden at AX sizes; pace bars track and scale; widget radius 22, padding 16, type capped at AX1, small widget shows one person at AX sizes; filter badge; select check in ink, unselected circle in `stampEdge`; status body reflow during the postmark landing needs a layout animation or reserved height; copy: two-line Contacts permission ("…They never leave this phone."), empty address book body, leap-day notification title, notification body that doesn't repeat "Your turn", rectangular Lock Screen wording, remove dialog wording.
+
+**Unverified or skipped:** H5's filtered empty state (preview never filters), the full person detail outside walkthrough mode, the states listed as needing a production change in phase D (H1, H3, H10, H12, H26, H28, H33, H35, H38, H40; P10, P12, P13, P15, P16, P21, P23-P25, P36, P40; O7, O19, O23, PW6; S4, S5, S7, S10, S14, S15, S17, S21-S23, S27, S28; C2; X1-X9, X20), interruptibility (no mid-transition recording), Bold Text.
 
 ### Triage table (filled in phase H)
 | # | Finding | Class | Size | Evidence | Source | Fix direction | Issue |
