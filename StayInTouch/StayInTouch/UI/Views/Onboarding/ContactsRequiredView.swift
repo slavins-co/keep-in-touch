@@ -6,61 +6,63 @@
 //
 
 import SwiftUI
+import UIKit
 
+/// Shown when Contacts was skipped or denied. After a denial the system
+/// prompt cannot reappear, so the primary action opens Settings; otherwise it
+/// asks again. Sample data lets the user look around first, or they can go on
+/// without contacts. Coming back from Settings re-reads the status.
 struct ContactsRequiredView: View {
     @ObservedObject var viewModel: OnboardingViewModel
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        VStack(spacing: DS.Spacing.xxl) {
-            Spacer()
+        let needsSettings = viewModel.contactsAccessNeedsSettings
 
-            Image(systemName: "person.crop.circle.badge.exclamationmark")
-                .font(DS.Typography.onboardingIcon)
-                .foregroundStyle(DS.Colors.accent)
-
-            VStack(spacing: DS.Spacing.md) {
-                Text("Contacts Power the App")
-                    .font(DS.Typography.title)
-                    .multilineTextAlignment(.center)
-
-                Text("Keep In Touch needs your contacts to track check-ins and reminders. You can enable access later in Settings.")
-                    .font(DS.Typography.metadata)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                    .multilineTextAlignment(.center)
-            }
-
-            Toggle("Use demo data for now", isOn: $viewModel.useDemoData)
-                .toggleStyle(.switch)
-                .tint(DS.Colors.accent)
-                .padding(.horizontal)
-
+        OnboardingStepLayout(
+            title: "Keep In Touch starts with Contacts",
+            message: needsSettings
+                ? "Your list is built from the people in Contacts. Turn on access in Settings, or try the app with sample data first."
+                : "Your list is built from the people in Contacts. Allow access, or try the app with sample data first."
+        ) {
+            OnboardingHeroSymbol(systemName: "person.crop.rectangle.stack")
+        } actions: {
             Button {
-                Task { await viewModel.enableContactsFromRequired() }
+                primaryAction(needsSettings: needsSettings)
             } label: {
-                Text(viewModel.contactsAccessNeedsSettings ? "Open Settings" : "Enable Contacts Now")
+                OnboardingPrimaryLabel(title: needsSettings ? "Open Settings" : "Allow Access")
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-            .accessibilityHint(viewModel.contactsAccessNeedsSettings ? "Opens the Settings app to allow Contacts access" : "Asks for access to your contacts")
-            .padding(.horizontal)
+            .buttonStyle(.borderedProminent)
 
-            Button {
-                viewModel.continueFromContactsRequired()
-            } label: {
-                Text("Continue")
-                    .frame(maxWidth: .infinity)
+            Button(action: continueWithSampleData) {
+                OnboardingSecondaryLabel(title: "Try with sample data")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(DS.Colors.secondaryText)
-            .padding(.horizontal)
+            .buttonStyle(.borderless)
 
-            Spacer()
-        }
-        .padding()
-        .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active {
-                viewModel.refreshContactsAccessStatus()
+            Button(action: viewModel.continueWithoutContacts) {
+                OnboardingSecondaryLabel(title: "Continue without contacts")
             }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await viewModel.contactsAuthorizationMayHaveChanged() }
+        }
+    }
+
+    private func primaryAction(needsSettings: Bool) {
+        if needsSettings {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+            openURL(url)
+        } else {
+            Task { await viewModel.requestContactsPermissionFromRequired() }
+        }
+    }
+
+    private func continueWithSampleData() {
+        viewModel.useDemoData = true
+        viewModel.continueFromContactsRequired()
     }
 }
