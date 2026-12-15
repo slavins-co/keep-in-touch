@@ -102,6 +102,17 @@ struct OnboardingPrimaryLabel: View {
 
     var body: some View {
         Text(title)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+/// Label for the borderless secondary actions, which add no padding of their
+/// own and would otherwise be one text line tall.
+struct OnboardingSecondaryLabel: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
             .frame(maxWidth: .infinity, minHeight: DS.Spacing.tapTarget)
             .contentShape(Rectangle())
     }

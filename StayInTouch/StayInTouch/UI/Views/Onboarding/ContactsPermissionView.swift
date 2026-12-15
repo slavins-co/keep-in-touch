@@ -24,7 +24,7 @@ struct ContactsPermissionView: View {
             .buttonStyle(.borderedProminent)
 
             Button(action: viewModel.skipContactsPermission) {
-                OnboardingPrimaryLabel(title: "Not Now")
+                OnboardingSecondaryLabel(title: "Not Now")
             }
             .buttonStyle(.borderless)
         }

@@ -36,12 +36,12 @@ struct ContactsRequiredView: View {
             .buttonStyle(.borderedProminent)
 
             Button(action: continueWithSampleData) {
-                OnboardingPrimaryLabel(title: "Try with sample data")
+                OnboardingSecondaryLabel(title: "Try with sample data")
             }
             .buttonStyle(.borderless)
 
             Button(action: viewModel.continueWithoutContacts) {
-                OnboardingPrimaryLabel(title: "Continue without contacts")
+                OnboardingSecondaryLabel(title: "Continue without contacts")
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)

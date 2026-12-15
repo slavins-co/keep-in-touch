@@ -27,7 +27,7 @@ struct NotificationsPermissionView: View {
             .buttonStyle(.borderedProminent)
 
             Button(action: viewModel.skipNotifications) {
-                OnboardingPrimaryLabel(title: "Not Now")
+                OnboardingSecondaryLabel(title: "Not Now")
             }
             .buttonStyle(.borderless)
         }
