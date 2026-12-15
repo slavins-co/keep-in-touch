@@ -383,13 +383,15 @@ struct HomeView: View {
         MotionPolicy.withMotion(reduceMotion: reduceMotion) { viewModel.clearFilters() }
     }
 
-    private func logTouch(for person: Person, method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay?) {
-        if viewModel.logTouch(for: person.id, method: method, notes: notes, date: date, timeOfDay: timeOfDay) {
-            SuccessToastManager.shared.show("Logged a connection with \(person.displayName)")
-        } else {
-            ErrorToastManager.shared.show(AppError(message: "Couldn't log that connection. Please try again."))
+    /// Returns false when the save failed: the sheet then stays open with its
+    /// own "Couldn't save" alert and the typed notes (#369).
+    private func logTouch(for person: Person, method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay?) -> Bool {
+        guard viewModel.logTouch(for: person.id, method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
+            return false
         }
+        SuccessToastManager.shared.show("Logged a connection with \(person.displayName)")
         personToLog = nil
+        return true
     }
 
     private func addContactsFromEmptyState() {
