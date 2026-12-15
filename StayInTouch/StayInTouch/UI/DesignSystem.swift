@@ -247,7 +247,7 @@ enum DS {
 
         // MARK: Filters
 
-        // Deprecated: use `accent` (dark now resolves to #4E9A66); kept until the units that reference it migrate.
+        // Deprecated: use `accent` (its dark entry is now #4E9A66; this token's dark stays #6BCB77 until migration); kept until the units that reference it migrate.
         static let filterAccent = adaptive(light: BrandColors.heroAccentGreenHex, dark: "6BCB77")
 
         // MARK: Detail Hero

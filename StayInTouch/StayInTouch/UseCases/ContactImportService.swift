@@ -66,27 +66,33 @@ struct ContactImportService {
         return false
     }
 
-    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID] = [:], lastTouchSelections: [String: LastTouchOption] = [:]) async {
-        guard !summaries.isEmpty else { return }
+    /// Returns `false` when nothing could be saved (no cadence to assign, or the
+    /// save threw), so callers can avoid treating a failed import as done.
+    @discardableResult
+    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID] = [:], lastTouchSelections: [String: LastTouchOption] = [:]) async -> Bool {
+        guard !summaries.isEmpty else { return true }
 
         let backgroundContext = coreDataStack.newBackgroundContext()
-        await backgroundContext.perform {
+        return await backgroundContext.perform {
             let peopleRepo = CoreDataPersonRepository(context: backgroundContext)
             let cadenceRepo = CoreDataCadenceRepository(context: backgroundContext)
             let touchRepo = CoreDataTouchEventRepository(context: backgroundContext)
 
             let cadences = cadenceRepo.fetchAll()
             let defaultCadenceId = cadences.first(where: { $0.isDefault })?.id ?? cadences.first?.id
-            guard let defaultCadenceId else { return }
+            guard let defaultCadenceId else { return false }
 
             let existing = peopleRepo.fetchTracked(includePaused: true)
             var sortOrder = existing.count
             let now = Date()
+            // Backstop: never create a second Person for a contact already imported.
+            var knownIdentifiers = Set(existing.compactMap(\.cnIdentifier))
 
             var personsToSave: [Person] = []
             var touchEventsToSave: [TouchEvent] = []
 
             for summary in summaries {
+                guard knownIdentifiers.insert(summary.identifier).inserted else { continue }
                 let cadenceId = groupAssignments[summary.identifier] ?? defaultCadenceId
                 let lastTouchOption = lastTouchSelections[summary.identifier] ?? .cantRemember
                 let seedDate = lastTouchOption.approximateDate(from: now)
@@ -140,13 +146,26 @@ struct ContactImportService {
                 sortOrder += 1
             }
 
+            // Each batchSave commits on its own, so the two saves are not atomic.
+            // If people fail after their seed touches were saved, remove those
+            // touches: a retry then starts clean instead of piling up orphans.
+            var savedTouches = false
             do {
                 if !touchEventsToSave.isEmpty {
                     try touchRepo.batchSave(touchEventsToSave)
+                    savedTouches = true
                 }
                 try peopleRepo.batchSave(personsToSave)
+                return true
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "ContactImportService.importSelectedContacts")
+                backgroundContext.rollback()
+                if savedTouches {
+                    for touch in touchEventsToSave {
+                        try? touchRepo.delete(id: touch.id)
+                    }
+                }
+                return false
             }
         }
     }

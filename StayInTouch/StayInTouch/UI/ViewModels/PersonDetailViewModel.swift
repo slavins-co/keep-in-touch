@@ -55,7 +55,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let messengerAvailability: MessengerAvailabilityChecking
     /// Removal and Undo both go through this one store.
     private let removalStore: PersonRemovalStore
-    /// Set once the person is deleted; later saves are ignored (#407).
+    /// Set once the person is deleted; later writes are ignored (#406, #407).
     private(set) var isRemoved = false
 
     var isPreview: Bool {
@@ -286,7 +286,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func resumeAndUpdateLastTouch(date: Date?) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updated = person
         updated.isPaused = false
         updated.modifiedAt = Date()
@@ -335,7 +335,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func logTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         AnalyticsService.track("connection.logged", parameters: ["method": method.rawValue])
         let now = Date()
         let touch = TouchEvent(
@@ -361,7 +361,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func updateTouch(_ touch: TouchEvent, method: TouchMethod, notes: String?, timeOfDay: TimeOfDay? = nil) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updatedTouch = touch
         updatedTouch.method = method
         updatedTouch.timeOfDay = timeOfDay
@@ -383,7 +383,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func deleteTouch(_ touch: TouchEvent) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         AnalyticsService.track("connection.deleted")
         handleRepositoryWrite("PersonDetailViewModel.deleteTouch", fallback: .deleteFailed("PersonDetail")) {
             try touchRepository.delete(id: touch.id)
@@ -425,7 +425,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// for the Home undo toast. Nil in preview mode or when the write fails
     /// (the failure toast is already shown).
     @discardableResult
-    func removePerson() -> PersonRemovalUseCase.RemovedPerson? {
+    func removePerson() -> RemovedPerson? {
         if isPreview { return nil }
         AnalyticsService.track("person.deleted")
         let useCase = removalUseCase
