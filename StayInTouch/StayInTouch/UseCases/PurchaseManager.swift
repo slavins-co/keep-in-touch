@@ -150,10 +150,11 @@ final class PurchaseManager: ObservableObject {
         }
         let result = await work.value
         timeout.cancel()
-        // A price that arrives after the timeout is still good; a late failure isn't news.
+        // A price that arrives after the timeout is still good. A late or repeat
+        // failure never takes away a price already on screen.
         guard generation == loadGeneration || result.product != nil else { return }
         if generation == loadGeneration { isLoadingProduct = false }
-        productState = result
+        if result.product != nil || productState.product == nil { productState = result }
     }
 
     private func fetchProductState() async -> ProductState {
@@ -194,11 +195,11 @@ final class PurchaseManager: ObservableObject {
 
     /// Let the user try again after an Ask to Buy request. A declined request
     /// sends no transaction, so `pending` would otherwise last until the app is
-    /// quit. An approval still unlocks Pro through `transactionUpdates`.
+    /// quit. An approval still unlocks Pro through `transactionUpdates`. The note
+    /// stays up until the paywall is next opened.
     func appWillEnterForeground() {
         guard purchaseState == .pending else { return }
         purchaseState = .idle
-        statusMessage = nil
     }
 
     /// Recompute `isPro` from grandfather status + owned products and write the
@@ -293,7 +294,9 @@ final class PurchaseManager: ObservableObject {
             }
         } catch {
             purchaseState = wasPending ? .pending : .idle
-            statusMessage = "Restore couldn't be completed. Please try again."
+            statusMessage = wasPending
+                ? pendingMessage
+                : "Restore couldn't be completed. Please try again."
             AnalyticsService.track("pro.restore_failed")
         }
     }

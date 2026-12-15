@@ -62,7 +62,11 @@ final class PurchaseManagerTests: XCTestCase {
             if nextOutcome == .success && grantOnSuccess { owned.insert(productID) }
             return nextOutcome
         }
-        func sync() async throws { syncCalled = true }
+        var syncError: Error?
+        func sync() async throws {
+            syncCalled = true
+            if let syncError { throw syncError }
+        }
         func transactionUpdates() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
     }
 
@@ -645,6 +649,8 @@ final class PurchaseManagerTests: XCTestCase {
         manager.appWillEnterForeground()
 
         XCTAssertEqual(manager.purchaseState, .idle)
+        XCTAssertNotNil(manager.statusMessage, "The request may still be approved; keep the note")
+        manager.paywallAppeared()
         XCTAssertNil(manager.statusMessage)
         gateway.nextOutcome = .success
         await manager.purchase()
@@ -671,6 +677,31 @@ final class PurchaseManagerTests: XCTestCase {
 
         XCTAssertEqual(manager.purchaseState, .purchased)
         XCTAssertNil(manager.statusMessage)
+    }
+
+    func testRestoreFails_whilePending_keepsThePendingNote() async {
+        let gateway = FakeGateway()
+        gateway.nextOutcome = .pending
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        await manager.purchase()
+        let note = manager.statusMessage
+        gateway.syncError = PurchaseError.verificationFailed
+
+        await manager.restore()
+
+        XCTAssertEqual(manager.purchaseState, .pending)
+        XCTAssertEqual(manager.statusMessage, note)
+    }
+
+    func testFailedReload_keepsThePriceAlreadyShown() async {
+        let gateway = FakeGateway()
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        await manager.loadProductAndRefresh()
+        gateway.loadError = PurchaseError.productNotFound
+
+        await manager.loadProductAndRefresh()
+
+        XCTAssertEqual(manager.productState.product?.displayPrice, "$7.99")
     }
 
     func testPaywallAppeared_afterFailedLoad_triesAgain() async {
