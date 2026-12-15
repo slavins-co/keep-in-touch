@@ -29,7 +29,7 @@ struct LogCatchUpTip: Tip {
 
     var title: Text { Text("Log a catch-up") }
     var message: Text? {
-        Text("Tap a person to log a call, text or visit. Touch and hold to log several at once.")
+        Text("Tap a person to log a call, text or visit.")
     }
     var image: Image? { Image(systemName: "person.crop.circle.badge.checkmark") }
 
