@@ -17,8 +17,8 @@ final class ManageCadencesViewModelTests: XCTestCase {
     private var defaultCadence: Cadence!
     private var customGroup: Cadence!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cadenceRepo = MockCadenceRepository()
         personRepo = MockPersonRepository()
 

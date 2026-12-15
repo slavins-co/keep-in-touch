@@ -6,6 +6,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class LastTouchOptionTests: XCTestCase {
     private let referenceDate = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 3))!
 

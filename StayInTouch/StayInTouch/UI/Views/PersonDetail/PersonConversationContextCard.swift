@@ -21,7 +21,7 @@ struct PersonConversationContextCard: View {
 
             TextField("What to talk about...",
                       text: $nextTouchNotesText,
-                      prompt: Text("What to talk about...").foregroundColor(DS.Colors.notesPlaceholder),
+                      prompt: Text("What to talk about...").foregroundStyle(DS.Colors.notesPlaceholder),
                       axis: .vertical)
                 .font(DS.Typography.notesBody)
                 .foregroundStyle(DS.Colors.notesText)

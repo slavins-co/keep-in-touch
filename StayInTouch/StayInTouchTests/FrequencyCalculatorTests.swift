@@ -8,6 +8,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class FrequencyCalculatorTests: XCTestCase {
     func testNoTouchNoGroupAddedIsUnknown() {
         let cadenceId = UUID()

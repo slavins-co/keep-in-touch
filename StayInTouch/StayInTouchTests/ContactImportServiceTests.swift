@@ -7,6 +7,7 @@ import CoreData
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class ContactImportServiceTests: XCTestCase {
 
     private var stack: CoreDataStack!
@@ -16,8 +17,8 @@ final class ContactImportServiceTests: XCTestCase {
     private var sut: ContactImportService!
     private var cadenceId: UUID!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
         let context = stack.viewContext
         personRepo = CoreDataPersonRepository(context: context)
@@ -46,13 +47,13 @@ final class ContactImportServiceTests: XCTestCase {
         )
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         sut = nil
         touchRepo = nil
         cadenceRepo = nil
         personRepo = nil
         stack = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - importSelectedContacts

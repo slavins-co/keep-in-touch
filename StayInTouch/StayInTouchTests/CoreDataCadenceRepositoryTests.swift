@@ -9,12 +9,13 @@ import CoreData
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class CoreDataCadenceRepositoryTests: XCTestCase {
     private var context: NSManagedObjectContext!
     private var repo: CoreDataCadenceRepository!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         let stack = CoreDataTestStack()
         context = stack.container.viewContext
         repo = CoreDataCadenceRepository(context: context)

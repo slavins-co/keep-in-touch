@@ -61,13 +61,13 @@ struct CadenceEditorSheet: View {
             }
             .navigationTitle(cadence == nil ? "New Frequency" : "Edit Frequency")
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") {
                         onCancel()
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") { handleSave() }
                         .disabled(!isValid)
                 }

@@ -69,7 +69,7 @@ struct ManageCadencesView: View {
         .tint(DS.Colors.accent)
         .navigationTitle("Manage Frequencies")
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     if purchaseManager.isPro {
                         showNewCadence = true

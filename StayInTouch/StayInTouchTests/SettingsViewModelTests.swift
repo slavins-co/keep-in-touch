@@ -17,8 +17,8 @@ final class SettingsViewModelTests: XCTestCase {
     private var touchEventRepo: MockTouchEventRepository!
     private var sut: SettingsViewModel!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         settingsRepo = MockSettingsRepository()
         settingsRepo.settings = TestFactory.makeSettings()
         cadenceRepo = MockCadenceRepository()

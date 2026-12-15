@@ -6,24 +6,25 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class RecentGroupsStoreTests: XCTestCase {
 
     private var defaults: UserDefaults!
     private var suiteName: String!
     private var store: RecentGroupsStore!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "RecentGroupsStoreTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)!
         store = RecentGroupsStore(defaults: defaults)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         store = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testLoadOnEmptyReturnsEmptyArray() {

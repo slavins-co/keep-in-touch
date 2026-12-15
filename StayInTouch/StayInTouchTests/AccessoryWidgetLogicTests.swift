@@ -9,6 +9,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class AccessoryWidgetLogicTests: XCTestCase {
 
     // MARK: - ring(...)

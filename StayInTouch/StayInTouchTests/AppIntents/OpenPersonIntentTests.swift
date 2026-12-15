@@ -11,16 +11,16 @@ import XCTest
 final class OpenPersonIntentTests: XCTestCase {
     private var harness: IntentTestHarness!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         DeepLinkRouter.shared.pending = nil
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         harness?.tearDown()
         harness = nil
         DeepLinkRouter.shared.pending = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testPerformSetsRouterPendingToPerson() async throws {

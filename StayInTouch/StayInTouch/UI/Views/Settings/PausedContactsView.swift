@@ -41,7 +41,7 @@ struct PausedContactsView: View {
         // actions aren't obscured by the floating tab bar (iOS 26).
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 EditButton()
             }
             ToolbarItem(placement: .bottomBar) {
@@ -82,13 +82,13 @@ struct PausedContactsView: View {
                     .datePickerStyle(.graphical)
                     .padding()
                     .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
+                        ToolbarItem(placement: .topBarTrailing) {
                             Button("Save") {
                                 viewModel.resume(resumeTargets, lastTouchAt: pickedDate)
                                 cleanupAfterResume()
                             }
                         }
-                        ToolbarItem(placement: .navigationBarLeading) {
+                        ToolbarItem(placement: .topBarLeading) {
                             Button("Cancel") { showDatePicker = false }
                         }
                     }

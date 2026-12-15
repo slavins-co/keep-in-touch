@@ -36,7 +36,7 @@ struct CadencePickerSheet: View {
             }
             .navigationTitle("Change Frequency")
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }

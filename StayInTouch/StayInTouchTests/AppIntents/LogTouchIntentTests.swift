@@ -12,16 +12,16 @@ final class LogTouchIntentTests: XCTestCase {
     private var harness: IntentTestHarness!
     private var person: Person!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         person = TestFactory.makePerson(name: "Mom")
         harness = IntentTestHarness(people: [person])
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         harness.tearDown()
         harness = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testPerformSavesTouchEventAndUpdatesPerson() async throws {

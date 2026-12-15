@@ -8,6 +8,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class NotificationClassifierTests: XCTestCase {
     func testMutedPeopleAreExcluded() {
         let cadenceId = UUID()

@@ -10,6 +10,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class DeepLinkRouteTests: XCTestCase {
 
     func test_parse_overdue() {

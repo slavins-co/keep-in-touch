@@ -6,14 +6,15 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class BulkLogTouchUseCaseTests: XCTestCase {
 
     private var personRepo: MockPersonRepository!
     private var touchRepo: MockTouchEventRepository!
     private var sut: BulkLogTouchUseCase!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         personRepo = MockPersonRepository()
         touchRepo = MockTouchEventRepository()
         sut = BulkLogTouchUseCase(personRepository: personRepo, touchEventRepository: touchRepo)
@@ -157,13 +158,13 @@ final class BulkLogTouchUseCaseTests: XCTestCase {
         let future = Date().addingTimeInterval(86_400 * 5)
         let now = Date()
 
-        var withSnooze = TestFactory.makePerson(name: "Snoozed", snoozedUntil: future)
+        let withSnooze = TestFactory.makePerson(name: "Snoozed", snoozedUntil: future)
         try personRepo.save(withSnooze)
         _ = try sut.execute(personIds: [withSnooze.id], method: .text, notes: nil, date: now)
         XCTAssertNil(personRepo.fetch(id: withSnooze.id)?.snoozedUntil, "New headline clears snooze")
 
         let backDate = Calendar.current.date(byAdding: .day, value: -3, to: now)!
-        var futureSnoozed = TestFactory.makePerson(name: "Snoozed 2", lastTouchAt: now, snoozedUntil: future)
+        let futureSnoozed = TestFactory.makePerson(name: "Snoozed 2", lastTouchAt: now, snoozedUntil: future)
         try personRepo.save(futureSnoozed)
         _ = try sut.execute(personIds: [futureSnoozed.id], method: .text, notes: nil, date: backDate)
         XCTAssertEqual(personRepo.fetch(id: futureSnoozed.id)?.snoozedUntil, future,
@@ -295,7 +296,7 @@ final class BulkLogTouchUseCaseTests: XCTestCase {
         // Stub repository that throws on the SECOND batchSave call —
         // step 2 of reconcile, after step 1 has already deleted priors.
         // The rollback path must re-save the snapshot.
-        final class FailingOnSecondBatchSave: MockTouchEventRepository {
+        final class FailingOnSecondBatchSave: MockTouchEventRepository, @unchecked Sendable {
             var batchSaveCallCount = 0
             override func batchSave(_ touchEvents: [TouchEvent]) throws {
                 batchSaveCallCount += 1

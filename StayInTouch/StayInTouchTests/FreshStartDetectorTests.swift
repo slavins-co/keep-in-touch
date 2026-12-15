@@ -6,6 +6,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class FreshStartDetectorTests: XCTestCase {
     private let detector = FreshStartDetector()
     private let now = Date()

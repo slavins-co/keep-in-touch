@@ -25,13 +25,13 @@ struct AddContactsToGroupView: View {
             .navigationTitle("Add Contacts")
             .environment(\.editMode, .constant(.active))
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") {
                         onCancel()
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Add") {
                         onSave(Array(selection))
                         dismiss()

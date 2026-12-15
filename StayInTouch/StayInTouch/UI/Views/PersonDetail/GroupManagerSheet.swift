@@ -39,7 +39,7 @@ struct GroupManagerSheet: View {
             }
             .navigationTitle("Manage Groups")
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
