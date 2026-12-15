@@ -31,8 +31,8 @@ final class BrandColorsTests: XCTestCase {
     }
 
     func test_accentAsset_matchesBrandHexInBothAppearances() throws {
-        let asset = try XCTUnwrap(UIColor(named: "AccentColor", in: Bundle(for: Self.self), compatibleWith: nil)
-            ?? UIColor(named: "AccentColor"))
+        // AccentColor lives in the host app's catalog (Bundle.main); the test bundle has none.
+        let asset = try XCTUnwrap(UIColor(named: "AccentColor"))
         for (style, hex) in [(UIUserInterfaceStyle.light, BrandColors.heroAccentGreenHex),
                              (.dark, BrandColors.heroAccentGreenDarkHex)] {
             let trait = UITraitCollection(userInterfaceStyle: style)

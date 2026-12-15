@@ -40,12 +40,15 @@ The app uses TelemetryDeck, a privacy-focused analytics service, to count how fe
 - the name of an action, such as "app launched" or "data exported"
 - simple counts or categories, such as a number of items or an export format
 - an anonymous random ID for the installation
-- basic device details: app version, iOS version, device type
+- device and app details: app version and build, iOS version, device model, screen size, language, region and time zone, and accessibility display settings (such as text size or reduced motion)
+- usage patterns: when a session starts, how many sessions and days you have used the app, and how long sessions last
 - a timestamp
 
 It never sends names, contacts, notes, birthdays, or anything you type. TelemetryDeck does not store IP addresses and does not use cookies. More information: https://telemetrydeck.com/privacy
 
 You can turn this off at any time in Settings > Data & Privacy > Anonymous Usage Analytics. When it is off, no analytics are sent.
+
+Provider: TelemetryDeck GmbH, Von-der-Tann-Str. 54, 86159 Augsburg, Germany. For users in the European Union, this processing is based on Art. 6 para. 1 lit. b GDPR: reliable usage data is needed to provide and improve the app you use.
 
 ## Purchases
 
@@ -53,7 +56,7 @@ Keep In Touch Pro is an optional purchase handled entirely by Apple. We never se
 
 ## Exports
 
-If you export your data, the app creates a file (JSON or CSV) that includes names, groups, touch history, and notes. You decide where it goes through the iOS share sheet. We never receive it.
+If you export your data, the app creates a file (JSON or CSV) that includes names, birthdays, groups, touch history, and notes. You decide where it goes through the iOS share sheet. We never receive it.
 
 ## No tracking or ads
 
