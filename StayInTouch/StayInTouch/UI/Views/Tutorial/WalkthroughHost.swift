@@ -27,6 +27,10 @@ struct WalkthroughHost<Content: View>: View {
 
     var body: some View {
         content
+            .onPreferenceChange(TutorialSectionsKey.self) { [coordinator] sections in
+                guard let sections else { return }
+                Task { @MainActor in coordinator.updateAvailableAnchors(sections) }
+            }
             .overlayPreferenceValue(TutorialAnchorKey.self) { anchors in
                 if coordinator.currentStep?.phase == .homeA {
                     WalkthroughOverlayView(coordinator: coordinator, anchors: anchors)

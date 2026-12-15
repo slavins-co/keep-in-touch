@@ -4,8 +4,11 @@
 //
 //  Created by Codex on 2/2/26.
 //
+//  Home shell (#382): native List under a collapsing large title, one
+//  summary line, sentence-case sections, a toolbar filter menu, system
+//  search, swipe-to-log (#34) and native multi-select for bulk log.
+//
 
-import Combine
 import SwiftUI
 import TipKit
 
@@ -13,66 +16,48 @@ struct HomeView: View {
     @ObservedObject var viewModel: HomeViewModel
     @ObservedObject var selectionCoordinator: SelectionCoordinator
     @EnvironmentObject private var purchaseManager: PurchaseManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var recentGroups: [RecentGroup]
     var selectPerson: (Person) -> Void
     @StateObject private var settingsViewModel = SettingsViewModel()
     @State private var logCatchUpTip = LogCatchUpTip()
-    @State private var collapsedSections: Set<String> = ["all-good"]
-    @State private var savedCollapsedSections: Set<String>?
+    @State private var personToLog: Person?
+    @State private var isFindingContacts = false
     @State private var showNewContactsPicker = false
     @State private var showNoNewContactsAlert = false
     @State private var showLimitedAccessAlert = false
     @State private var showContactsSettingsAlert = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                header
-                summaryCards
-                filters
-            }
-            .background(DS.Colors.secondaryBackground)
-
-            content
-                .overlay(alignment: .bottom) {
-                    floatingSearchBar
-                }
+        NavigationStack {
+            list
+                .navigationTitle("Keep In Touch")
+                .navigationBarTitleDisplayMode(.large)
+                .searchable(text: searchText, prompt: "Search")
+                .toolbar { toolbarContent }
         }
         .onChange(of: viewModel.selectedCadenceId) { _, newValue in
             if newValue != nil {
                 AnalyticsService.track("filter.applied", parameters: ["type": "cadence"])
             }
-            withAnimation(.easeInOut(duration: DS.Motion.standard)) {
-                viewModel.applyFilters()
-            }
+            MotionPolicy.withMotion(reduceMotion: reduceMotion) { viewModel.applyFilters() }
         }
         .onChange(of: viewModel.selectedGroupId) { _, newValue in
             if newValue != nil {
                 AnalyticsService.track("filter.applied", parameters: ["type": "group"])
             }
-            withAnimation(.easeInOut(duration: DS.Motion.standard)) {
-                viewModel.applyFilters()
-            }
-        }
-        .onChange(of: viewModel.searchText) { _, newValue in
-            let isSearching = !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            if isSearching && savedCollapsedSections == nil {
-                savedCollapsedSections = collapsedSections
-                withAnimation(.easeInOut(duration: DS.Motion.standard)) {
-                    collapsedSections = []
-                }
-            } else if !isSearching, let saved = savedCollapsedSections {
-                withAnimation(.easeInOut(duration: DS.Motion.standard)) {
-                    collapsedSections = saved
-                }
-                savedCollapsedSections = nil
-            }
+            MotionPolicy.withMotion(reduceMotion: reduceMotion) { viewModel.applyFilters() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .personDidChange)) { _ in
             viewModel.load()
         }
         .onReceive(NotificationCenter.default.publisher(for: .contactsDidSync)) { _ in
             viewModel.load()
+        }
+        .sheet(item: $personToLog) { person in
+            LogTouchModal { method, notes, date, timeOfDay in
+                logTouch(for: person, method: method, notes: notes, date: date, timeOfDay: timeOfDay)
+            }
         }
         .sheet(isPresented: $showNewContactsPicker) {
             NewContactsPickerView(
@@ -106,347 +91,314 @@ struct HomeView: View {
         }
     }
 
+    /// Home's sections don't collapse, so any listed person is a visible row.
     private var tipEligible: Bool {
         LogCatchUpTip.isTipEligible(
             showsAllCaughtUpBanner: viewModel.showsAllCaughtUpBanner,
             isSelectMode: selectionCoordinator.isSelectMode,
-            hasVisibleRow: hasVisibleRow
+            hasVisibleRow: hasAnyPeople
         )
     }
 
-    /// At least one row is listed in an expanded section.
-    private var hasVisibleRow: Bool {
-        (!viewModel.overduePeople.isEmpty && !collapsedSections.contains("overdue"))
-            || (!viewModel.dueSoonPeople.isEmpty && !collapsedSections.contains("due-soon"))
-            || (!viewModel.allGoodPeople.isEmpty && !collapsedSections.contains("all-good"))
+    private var hasAnyPeople: Bool {
+        !(viewModel.overduePeople.isEmpty && viewModel.dueSoonPeople.isEmpty && viewModel.allGoodPeople.isEmpty)
     }
 
-    // MARK: - Header
-
-    private var header: some View {
-        VStack(spacing: DS.Spacing.xs) {
-            Text("Keep In Touch")
-                .font(DS.Typography.homeTitle)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-
-            Text("Keep your people close")
-                .font(DS.Typography.homeSubtitle)
-                .foregroundStyle(Color(.secondaryLabel))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal)
-        .padding(.top, DS.Spacing.md)
-        .padding(.bottom, DS.Spacing.sm)
+    private var isSearching: Bool {
+        !viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    // MARK: - Summary Cards
-
-    private var summaryCards: some View {
-        HStack(spacing: DS.Spacing.sm) {
-            StatusSummaryCard(
-                count: viewModel.overduePeople.count,
-                label: "Overdue",
-                numberColor: DS.Colors.statusOverdue,
-                labelColor: DS.Colors.summaryLabelOverdue,
-                backgroundColor: DS.Colors.overdueCardBackground,
-                borderColor: DS.Colors.overdueCardBorder
-            )
-            .tutorialAnchor(TutorialAnchor.sectionOverdue)
-
-            StatusSummaryCard(
-                count: viewModel.dueSoonPeople.count,
-                label: "Due Soon",
-                numberColor: DS.Colors.statusDueSoon,
-                labelColor: DS.Colors.summaryLabelDueSoon,
-                backgroundColor: DS.Colors.dueSoonCardBackground,
-                borderColor: DS.Colors.dueSoonCardBorder
-            )
-            .tutorialAnchor(TutorialAnchor.sectionDueSoon)
-
-            StatusSummaryCard(
-                count: viewModel.allGoodPeople.count,
-                label: "All Good",
-                numberColor: DS.Colors.statusAllGood,
-                labelColor: DS.Colors.summaryLabelAllGood,
-                backgroundColor: DS.Colors.allGoodCardBackground,
-                borderColor: DS.Colors.allGoodCardBorder
-            )
-            .tutorialAnchor(TutorialAnchor.sectionAllGood)
-        }
-        .padding(.horizontal)
-        .padding(.bottom, DS.Spacing.md)
-    }
-
-    // MARK: - Filters
-
-    private var filters: some View {
-        HStack(spacing: DS.Spacing.sm) {
-            frequencyFilterButton
-            groupFilterButton
-            selectFilterButton
-        }
-        .padding(.horizontal)
-        .padding(.bottom, DS.Spacing.md)
-        .tutorialAnchor(TutorialAnchor.homeFilters)
-    }
-
-    private var selectFilterButton: some View {
-        Button {
-            if selectionCoordinator.isSelectMode {
-                selectionCoordinator.exit()
-            } else {
-                selectionCoordinator.enter(origin: .home)
-                AnalyticsService.track("bulk_log.opened", parameters: ["origin": "home"])
-            }
-        } label: {
-            HStack(spacing: DS.Spacing.xs) {
-                Image(systemName: selectionCoordinator.isSelectMode ? "checkmark.circle.fill" : "checkmark.circle")
-                    .font(DS.Typography.filterChevron)
-                Text(selectionCoordinator.isSelectMode ? "Selecting" : "Select")
-                    .font(DS.Typography.filterLabel)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            // Content-sized (no maxWidth: .infinity) so the longer Frequency
-            // and Group chips can flex without truncating.
-            .padding(.horizontal, DS.Spacing.sm)
-            .padding(.vertical, DS.Spacing.sm)
-            .background(selectionCoordinator.isSelectMode ? DS.Colors.filterAccent.opacity(0.08) : Color.clear)
-            .foregroundStyle(selectionCoordinator.isSelectMode ? DS.Colors.filterAccent : Color(.secondaryLabel))
-            .overlay(
-                RoundedRectangle(cornerRadius: DS.Radius.md)
-                    .stroke(selectionCoordinator.isSelectMode ? DS.Colors.filterAccent : DS.Colors.separator, lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(selectionCoordinator.isSelectMode ? "Exit selection mode" : "Enter selection mode")
-        .accessibilityHint("Selects multiple contacts to log a group connection")
-    }
-
-    private var frequencyFilterButton: some View {
-        let isActive = viewModel.selectedCadenceId != nil
-        let selectedName = viewModel.selectedCadenceId.flatMap { id in
-            viewModel.cadences.first(where: { $0.id == id })?.name
-        }
-        let displayText = selectedName ?? "Frequency: All"
-
-        return filterButton(
-            displayText: displayText,
-            isActive: isActive,
-            onClear: { viewModel.selectedCadenceId = nil }
-        ) {
-            Button("All Frequencies") { viewModel.selectedCadenceId = nil }
-            ForEach(viewModel.cadences, id: \.id) { cadence in
-                Button(cadence.name) { viewModel.selectedCadenceId = cadence.id }
-            }
-        }
-    }
-
-    private var groupFilterButton: some View {
-        let isActive = viewModel.selectedGroupId != nil
-        let selectedName = viewModel.selectedGroupId.flatMap { id in
-            viewModel.groups.first(where: { $0.id == id })?.name
-        }
-        let displayText = selectedName ?? "Group: All"
-
-        return filterButton(
-            displayText: displayText,
-            isActive: isActive,
-            onClear: { viewModel.selectedGroupId = nil }
-        ) {
-            Button("All Groups") { viewModel.selectedGroupId = nil }
-            ForEach(viewModel.groups, id: \.id) { group in
-                Button(group.name) { viewModel.selectedGroupId = group.id }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func filterButton<MenuContent: View>(
-        displayText: String,
-        isActive: Bool,
-        onClear: @escaping () -> Void,
-        @ViewBuilder menuContent: () -> MenuContent
-    ) -> some View {
-        HStack(spacing: DS.Spacing.xs) {
-            Menu {
-                menuContent()
-            } label: {
-                HStack(spacing: DS.Spacing.xs) {
-                    Text(displayText)
-                        .font(DS.Typography.filterLabel)
-                        .lineLimit(1)
-                    if !isActive {
-                        Image(systemName: "chevron.down")
-                            .font(DS.Typography.filterChevron)
-                    }
-                }
-            }
-
-            if isActive {
-                Button { onClear() } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.caption2)
-                        .foregroundStyle(DS.Colors.filterAccent)
-                        .padding(.leading, DS.Spacing.xs)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Clear filter")
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, DS.Spacing.sm)
-        .padding(.vertical, DS.Spacing.sm)
-        .background(isActive ? DS.Colors.filterAccent.opacity(0.08) : Color.clear)
-        .foregroundStyle(isActive ? DS.Colors.filterAccent : Color(.secondaryLabel))
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.md)
-                .stroke(isActive ? DS.Colors.filterAccent : DS.Colors.separator, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-    }
-
-    // MARK: - Search Bar (Floating)
-
-    private var floatingSearchBar: some View {
-        // Custom binding clamps to 100 chars and routes writes through the
-        // view model so search-text side effects (e.g. analytics, filter
-        // recompute) run on every keystroke — same behavior as pre-#313.
-        FloatingSearchBar(
-            text: Binding(
-                get: { viewModel.searchText },
-                set: { viewModel.updateSearchText(String($0.prefix(100))) }
-            ),
-            tutorialAnchorID: TutorialAnchor.searchBar
+    /// Clamps to 100 characters and routes writes through the view model so
+    /// the debounced filter and search analytics run (same as pre-#382).
+    private var searchText: Binding<String> {
+        Binding(
+            get: { viewModel.searchText },
+            set: { viewModel.updateSearchText(String($0.prefix(100))) }
         )
     }
 
-    // MARK: - Content
+    // MARK: - List
 
-    private var content: some View {
+    private var list: some View {
         let calculator = FrequencyCalculator()
-        // Dicts now live on the view model as `@Published` derived state
-        // synced inside `load()`. Reading them here is O(1) instead of
-        // rebuilding two `Dictionary(uniqueKeysWithValues:)` walks per
-        // body render (audit E13, #317).
         let cadencesById = viewModel.cadencesById
         let groupsById = viewModel.groupsById
+        let isSelecting = selectionCoordinator.isSelectMode
 
-        return ScrollView {
-            LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                if selectionCoordinator.isSelectMode && !recentGroups.isEmpty {
+        return List(selection: $selectionCoordinator.selection) {
+            if isSelecting && !recentGroups.isEmpty {
+                Section {
                     RecentGroupsSection(
                         groups: recentGroups,
                         peopleById: Dictionary(uniqueKeysWithValues: viewModel.allPeople.map { ($0.id, $0) }),
                         onSelect: selectionCoordinator.chooseRecentGroup
                     )
-                }
-
-                if viewModel.overduePeople.isEmpty && viewModel.dueSoonPeople.isEmpty && viewModel.allGoodPeople.isEmpty {
-                    if viewModel.searchText.isEmpty {
-                        EmptyStateView(
-                            title: "No friends yet",
-                            message: "It's okay. We'll help you fix that.",
-                            systemImage: "person.2.slash",
-                            actionTitle: "Add Contacts",
-                            action: { addContactsFromEmptyState() }
-                        )
-                    } else {
-                        EmptyStateView(
-                            title: "No contacts found",
-                            message: "Try a different search.",
-                            systemImage: "magnifyingglass"
-                        )
-                    }
-                } else {
-                    if tipEligible {
-                        TipView(logCatchUpTip)
-                    }
-
-                    if viewModel.showsAllCaughtUpBanner && !selectionCoordinator.isSelectMode {
-                        AllCaughtUpView()
-                    } else {
-                        ContactListSection(
-                            title: "Overdue",
-                            people: viewModel.overduePeople,
-                            isCollapsed: collapsedSections.contains("overdue"),
-                            onToggle: { toggleSection("overdue") },
-                            cadencesById: cadencesById,
-                            groupsById: groupsById,
-                            statusForPerson: { _ in .overdue },
-                            daysOverdueForPerson: { calculator.daysOverdue(for: $0, cadencesById: cadencesById) },
-                            timeAgoForPerson: { calculator.timeAgoText(for: $0) },
-                            selectPerson: selectPerson,
-                            coordinator: selectionCoordinator
-                        )
-
-                        ContactListSection(
-                            title: "Due Soon",
-                            people: viewModel.dueSoonPeople,
-                            isCollapsed: collapsedSections.contains("due-soon"),
-                            onToggle: { toggleSection("due-soon") },
-                            cadencesById: cadencesById,
-                            groupsById: groupsById,
-                            statusForPerson: { _ in .dueSoon },
-                            daysOverdueForPerson: { calculator.daysOverdue(for: $0, cadencesById: cadencesById) },
-                            timeAgoForPerson: { calculator.timeAgoText(for: $0) },
-                            selectPerson: selectPerson,
-                            coordinator: selectionCoordinator
-                        )
-                    }
-
-                    ContactListSection(
-                        title: "All Good",
-                        people: viewModel.allGoodPeople,
-                        isCollapsed: collapsedSections.contains("all-good"),
-                        onToggle: { toggleSection("all-good") },
-                        cadencesById: cadencesById,
-                        groupsById: groupsById,
-                        statusForPerson: { _ in .onTrack },
-                        daysOverdueForPerson: { calculator.daysOverdue(for: $0, cadencesById: cadencesById) },
-                        timeAgoForPerson: { calculator.timeAgoText(for: $0) },
-                        selectPerson: selectPerson,
-                        coordinator: selectionCoordinator
-                    )
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
             }
-            .padding(.horizontal)
-            .padding(.top, DS.Spacing.md)
-            .padding(.bottom, 80)
-            // Per memory: LazyVStack caches across sections. Force a clean
-            // rebuild when select mode toggles to avoid stale checkmark
-            // overlays on rows that moved between sections.
-            .id("\(viewModel.refreshToken)-\(selectionCoordinator.isSelectMode)")
+
+            if let summary = viewModel.summary, !isSelecting {
+                Section {
+                    summaryView(summary)
+                        .listRowBackground(Color.clear)
+                }
+            }
+
+            if tipEligible {
+                Section {
+                    TipView(logCatchUpTip)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
+
+            if viewModel.showsAllCaughtUpBanner && !isSelecting {
+                Section {
+                    AllCaughtUpView()
+                        .listRowBackground(Color.clear)
+                }
+            }
+
+            personSection("Reach out", people: viewModel.overduePeople, anchor: TutorialAnchor.sectionOverdue,
+                          calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
+            personSection("Coming up", people: viewModel.dueSoonPeople, anchor: TutorialAnchor.sectionDueSoon,
+                          calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
+
+            personSection("Later", people: viewModel.allGoodPeople, anchor: TutorialAnchor.sectionAllGood,
+                          calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
         }
-        .background(DS.Colors.pageBg)
+        .listStyle(.insetGrouped)
+        .preference(key: TutorialSectionsKey.self, value: tourSections)
+        .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
+        .sensoryFeedback(.selection, trigger: selectionCoordinator.selection)
+        .overlay { emptyState }
         .refreshable {
             await viewModel.refreshFromContacts()
         }
     }
 
-    // MARK: - Helpers
+    private var tourSections: Set<String> {
+        var sections: Set<String> = []
+        if !viewModel.overduePeople.isEmpty { sections.insert(TutorialAnchor.sectionOverdue) }
+        if !viewModel.dueSoonPeople.isEmpty { sections.insert(TutorialAnchor.sectionDueSoon) }
+        if !viewModel.allGoodPeople.isEmpty { sections.insert(TutorialAnchor.sectionAllGood) }
+        return sections
+    }
 
-    private func toggleSection(_ key: String) {
-        withAnimation(.easeInOut(duration: DS.Motion.expressive)) {
-            if collapsedSections.contains(key) {
-                collapsedSections.remove(key)
-            } else {
-                collapsedSections.insert(key)
+    private func summaryView(_ summary: HomeViewModel.HomeSummary) -> some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+            Text(summary.headline)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.primary)
+            if let detail = summary.detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private func personSection(
+        _ title: String,
+        people: [Person],
+        anchor: String,
+        calculator: FrequencyCalculator,
+        cadencesById: [UUID: Cadence],
+        groupsById: [UUID: Group]
+    ) -> some View {
+        if !people.isEmpty {
+            Section {
+                ForEach(people) { person in
+                    row(for: person, calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
+                }
+            } header: {
+                Text(title)
+                    .tutorialAnchor(anchor)
             }
         }
     }
 
-    private func addContactsFromEmptyState() {
-        Task {
-            let started = Date()
-            let count = await settingsViewModel.findNewContacts()
-            // Ensure minimum visible loading duration for UX
-            let elapsed = Date().timeIntervalSince(started)
-            if elapsed < 0.6 {
-                try? await Task.sleep(nanoseconds: UInt64((0.6 - elapsed) * 1_000_000_000))
+    private func row(
+        for person: Person,
+        calculator: FrequencyCalculator,
+        cadencesById: [UUID: Cadence],
+        groupsById: [UUID: Group]
+    ) -> some View {
+        let card = ContactCard(
+            person: person,
+            rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
+            groups: person.groupIds.compactMap { groupsById[$0] }
+        )
+
+        // In select mode the List owns taps (native checkmarks); outside it
+        // a tap opens the person. No `if` inside `.swipeActions` (lesson).
+        return SwiftUI.Group {
+            if selectionCoordinator.isSelectMode {
+                card
+            } else {
+                Button {
+                    selectPerson(person)
+                } label: {
+                    card
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens contact details")
             }
+        }
+        .tag(person.id)
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button("Log", systemImage: "checkmark.circle") {
+                personToLog = person
+            }
+            .tint(DS.Colors.accent)
+        }
+        // Single-person actions are off during multi-select, so a catch-up
+        // being batch-logged can't also be logged on its own.
+        .contextMenu {
+            if !selectionCoordinator.isSelectMode {
+                Button("Log", systemImage: "checkmark.circle") {
+                    personToLog = person
+                }
+                Button("Open", systemImage: "person.crop.circle") {
+                    selectPerson(person)
+                }
+            }
+        }
+        .accessibilityActions {
+            if !selectionCoordinator.isSelectMode {
+                Button("Log connection") {
+                    personToLog = person
+                }
+            }
+        }
+    }
+
+    // MARK: - Empty states
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if !hasAnyPeople {
+            if isSearching {
+                ContentUnavailableView.search
+            } else if viewModel.isFilterActive {
+                ContentUnavailableView {
+                    Label("No matches", systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text("No one matches these filters.")
+                } actions: {
+                    Button("Clear filters") { clearFilters() }
+                }
+            } else {
+                ContentUnavailableView {
+                    Label("No people yet", systemImage: Symbols.people)
+                } description: {
+                    Text("Add the people you want to keep in touch with.")
+                } actions: {
+                    Button {
+                        addContactsFromEmptyState()
+                    } label: {
+                        if isFindingContacts {
+                            ProgressView()
+                        } else {
+                            Text("Add from Contacts")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isFindingContacts)
+                }
+            }
+        }
+    }
+
+    // MARK: - Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(selectionCoordinator.isSelectMode ? "Done" : "Select") {
+                toggleSelectMode()
+            }
+            .disabled(viewModel.allPeople.isEmpty && !selectionCoordinator.isSelectMode)
+            .accessibilityHint(selectionCoordinator.isSelectMode
+                               ? "Leaves selection without logging"
+                               : "Selects several people to log one connection for all of them")
+        }
+
+        ToolbarItem(placement: .topBarTrailing) {
+            filterMenu
+        }
+    }
+
+    private var filterMenu: some View {
+        Menu {
+            Picker("Frequency", selection: $viewModel.selectedCadenceId) {
+                Text("All frequencies").tag(UUID?.none)
+                ForEach(viewModel.cadences) { cadence in
+                    Text(cadence.name).tag(Optional(cadence.id))
+                }
+            }
+            .pickerStyle(.menu)
+
+            if !viewModel.groups.isEmpty {
+                Picker("Group", selection: $viewModel.selectedGroupId) {
+                    Text("All groups").tag(UUID?.none)
+                    ForEach(viewModel.groups) { group in
+                        Text(group.name).tag(Optional(group.id))
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+
+            if viewModel.isFilterActive {
+                Button("Clear filters", systemImage: "xmark.circle") { clearFilters() }
+            }
+        } label: {
+            Label(
+                "Filter",
+                systemImage: viewModel.isFilterActive
+                    ? "line.3.horizontal.decrease.circle.fill"
+                    : "line.3.horizontal.decrease.circle"
+            )
+        }
+        .accessibilityValue(viewModel.isFilterActive ? "On" : "Off")
+    }
+
+    // MARK: - Actions
+
+    private func toggleSelectMode() {
+        if selectionCoordinator.isSelectMode {
+            selectionCoordinator.exit()
+        } else {
+            selectionCoordinator.enter(origin: .home)
+            AnalyticsService.track("bulk_log.opened", parameters: ["origin": "home"])
+        }
+    }
+
+    private func clearFilters() {
+        MotionPolicy.withMotion(reduceMotion: reduceMotion) { viewModel.clearFilters() }
+    }
+
+    /// Returns false when the save failed: the sheet then stays open with its
+    /// own "Couldn't save" alert and the typed notes (#369).
+    private func logTouch(for person: Person, method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay?) -> Bool {
+        guard viewModel.logTouch(for: person.id, method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
+            return false
+        }
+        SuccessToastManager.shared.show("Logged a connection with \(person.displayName)")
+        personToLog = nil
+        return true
+    }
+
+    private func addContactsFromEmptyState() {
+        isFindingContacts = true
+        Task {
+            let count = await settingsViewModel.findNewContacts()
+            isFindingContacts = false
             if count > 0 {
                 showNewContactsPicker = true
             } else if settingsViewModel.contactAccessDenied {
@@ -458,5 +410,4 @@ struct HomeView: View {
             }
         }
     }
-
 }
