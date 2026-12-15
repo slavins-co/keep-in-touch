@@ -11,10 +11,17 @@ import UserNotifications
 import BackgroundTasks
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    /// When launch scheduling ran. A first activation long after it follows a
+    /// background launch and needs a fresh schedule (#370). `applicationState`
+    /// can't tell the two apart: a scene-based app reads `.background` here on
+    /// an ordinary icon launch too.
+    @MainActor static var launchScheduledAt = Date()
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        AppDelegate.launchScheduledAt = Date()
         AnalyticsService.initialize()
         AnalyticsService.track("app.launched")
         ContactsChangeObserver.shared.start()
@@ -27,12 +34,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    func applicationWillEnterForeground(_ application: UIApplication) {
-        AnalyticsService.track("app.foregrounded")
-        Task { await NotificationScheduler.shared.scheduleAll() }
-        BirthdayCacheRefresher.refreshInBackground()
-    }
-
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
@@ -43,17 +44,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse,
-        withCompletionHandler completionHandler: @escaping () -> Void
-    ) {
+        didReceive response: UNNotificationResponse
+    ) async {
         AnalyticsService.track("notification.tapped")
         let userInfo = response.notification.request.content.userInfo
 
         if response.actionIdentifier == NotificationIdentifier.actionLogConnection,
            let personIdString = userInfo[NotificationIdentifier.UserInfoKey.personId.rawValue] as? String,
            let personId = UUID(uuidString: personIdString) {
-            logConnectionFromNotification(personId: personId)
-            completionHandler()
+            // Returning from this async method is what tells the system the
+            // action is done, so the reschedule inside is awaited first.
+            await LogConnectionActionHandler
+                .live(stack: .shared, rescheduler: NotificationScheduler.shared)
+                .handle(personId: personId)
             return
         }
 
@@ -64,43 +67,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             NotificationIdentifier.UserInfoKey.category.rawValue: userInfo[NotificationIdentifier.UserInfoKey.category.rawValue] as? String ?? ""
         ]
         DeepLinkRouter.shared.handleNotification(userInfo: sanitized)
-        completionHandler()
-    }
-
-    private func logConnectionFromNotification(personId: UUID) {
-        // Use background context — notification handlers may run off main thread
-        let context = CoreDataStack.shared.newBackgroundContext()
-        let personRepo = CoreDataPersonRepository(context: context)
-        let touchRepo = CoreDataTouchEventRepository(context: context)
-
-        guard var person = personRepo.fetch(id: personId) else { return }
-
-        let now = Date()
-        let touch = TouchEvent(
-            id: UUID(),
-            personId: personId,
-            at: now,
-            method: .other,
-            notes: "Logged from notification",
-            timeOfDay: nil,
-            createdAt: now,
-            modifiedAt: now
-        )
-
-        do {
-            try touchRepo.save(touch)
-            person.lastTouchAt = now
-            person.lastTouchMethod = .other
-            person.lastTouchNotes = "Logged from notification"
-            person.snoozedUntil = nil
-            person.modifiedAt = now
-            try personRepo.save(person)
-            Task { @MainActor in
-                NotificationCenter.default.post(name: .personDidChange, object: personId)
-            }
-        } catch {
-            AppLogger.logError(error, category: AppLogger.notifications, context: "AppDelegate.logConnectionFromNotification")
-        }
     }
 
     private func registerBackgroundTasks() {

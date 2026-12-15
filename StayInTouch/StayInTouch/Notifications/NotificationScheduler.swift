@@ -89,6 +89,7 @@ final class NotificationScheduler {
     /// transitions, background refresh) bypass the debouncer.
     private let debounceInterval: TimeInterval
     private var pendingScheduleTask: Task<Void, Never>?
+    private var latestRun: Task<Void, Never>?
 
     init(
         settingsRepository: AppSettingsRepository = AppDependencies.shared.settingsRepository,
@@ -193,8 +194,24 @@ final class NotificationScheduler {
         stopObserving()
     }
 
+    /// Rebuilds every pending notification. Runs are serialized: a run that
+    /// overlapped another could add back a reminder the newer one had dropped.
     func scheduleAll(now: Date = Date()) async {
+        let previous = latestRun
+        let run = Task {
+            await previous?.value
+            await self.rebuildSchedule(now: now)
+        }
+        latestRun = run
+        await run.value
+    }
+
+    private func rebuildSchedule(now: Date) async {
         guard let settings = settingsRepository.fetch() else { return }
+
+        // Read before clearing, so nothing awaits while the queue is empty
+        // longer than it has to.
+        let canDeliver = await notificationCenter.authorizationStatus().allowsDelivery
 
         await clearAll()
 
@@ -212,7 +229,11 @@ final class NotificationScheduler {
 
         // Birthday notifications are independent of daily reminders and fire
         // even when notificationsEnabled is false.
-        requests.append(contentsOf: birthdayRequests(settings: settings, now: now))
+        // Skipped unless iOS will actually deliver: a birthday toggle that is
+        // "on" while permission is missing must not queue requests (#409).
+        if canDeliver {
+            requests.append(contentsOf: birthdayRequests(settings: settings, now: now))
+        }
 
         if !settings.notificationsEnabled {
             // Still issue any birthday requests built above before resetting

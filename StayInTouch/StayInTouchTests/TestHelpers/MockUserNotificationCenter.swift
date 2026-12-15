@@ -24,6 +24,24 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
     private var _badgeCounts: [Int] = []
     private var _removeAllCallCount = 0
     private var _operations: [Operation] = []
+    private var _authorizationStatus: UNAuthorizationStatus = .authorized
+    private var _grantOnRequest = true
+    private var _requestCount = 0
+
+    /// Status the mock reports. Defaults to `.authorized` so scheduler tests
+    /// that predate the authorization gate keep working.
+    var status: UNAuthorizationStatus {
+        get { lock.withLock { _authorizationStatus } }
+        set { lock.withLock { _authorizationStatus = newValue } }
+    }
+    /// What the system prompt answers when status is `.notDetermined`.
+    var grantOnRequest: Bool {
+        get { lock.withLock { _grantOnRequest } }
+        set { lock.withLock { _grantOnRequest = newValue } }
+    }
+    var requestAuthorizationCallCount: Int {
+        lock.withLock { _requestCount }
+    }
 
     var addedRequests: [UNNotificationRequest] {
         get { lock.lock(); defer { lock.unlock() }; return _addedRequests }
@@ -57,7 +75,14 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
         }
     }
 
+    /// Runs once, inside the first `setBadgeCount`, to hold a run part way.
+    var duringFirstSetBadge: (@MainActor @Sendable () async -> Void)?
+
     func setBadgeCount(_ newBadgeCount: Int) async throws {
+        if let hook = duringFirstSetBadge {
+            duringFirstSetBadge = nil
+            await hook()
+        }
         lock.withLock {
             _badgeCounts.append(newBadgeCount)
             _operations.append(.setBadge(newBadgeCount))
@@ -69,5 +94,24 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
         _removeAllCallCount += 1
         _addedRequests = []
         _operations.append(.removeAll)
+    }
+
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        lock.withLock { _authorizationStatus }
+    }
+
+    /// Runs while the "system prompt" is up.
+    var duringRequest: (@MainActor @Sendable () -> Void)?
+
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool {
+        if let duringRequest { await duringRequest() }
+        return lock.withLock {
+            _requestCount += 1
+            // Like the real center: the prompt only appears when undetermined.
+            if _authorizationStatus == .notDetermined {
+                _authorizationStatus = _grantOnRequest ? .authorized : .denied
+            }
+            return _authorizationStatus == .authorized
+        }
     }
 }

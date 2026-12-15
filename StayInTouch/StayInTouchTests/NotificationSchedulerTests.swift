@@ -40,6 +40,36 @@ final class NotificationSchedulerTests: XCTestCase {
         try await super.tearDown()
     }
 
+    // MARK: - Overlapping runs
+
+    func testOverlappingRunsDoNotInterleave() async {
+        mockSettingsRepo.settings = makeSettingsWithNotifications(grouping: .perPerson)
+        mockCadenceRepo.cadences = [TestFactory.makeCadence(id: cadenceId)]
+        mockPersonRepo.people = [TestFactory.makePerson(
+            name: "Sample Person",
+            cadenceId: cadenceId,
+            lastTouchAt: Date(timeIntervalSinceNow: -30 * 86_400)
+        )]
+        let scheduler = sut!
+        let people = mockPersonRepo!
+        var second: Task<Void, Never>?
+        mockNotificationCenter.duringFirstSetBadge = { @MainActor in
+            // While the first run is mid-flight the person gets logged and a
+            // second run is requested.
+            people.people = []
+            second = Task { await scheduler.scheduleAll() }
+            for _ in 0..<50 { await Task.yield() }
+        }
+
+        await sut.scheduleAll()
+        await second?.value
+
+        XCTAssertTrue(
+            mockNotificationCenter.addedRequests.isEmpty,
+            "the older run must not add reminders after the newer one cleared them"
+        )
+    }
+
     // MARK: - Helpers
 
     private func makeSettingsWithNotifications(
@@ -482,6 +512,22 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertEqual(trigger.dateComponents.hour, 9)
         XCTAssertEqual(trigger.dateComponents.minute, 0)
         XCTAssertTrue(trigger.repeats, "Birthday trigger should repeat yearly")
+    }
+
+    func testBirthday_notAuthorized_doesNotSchedule() async {
+        for status in [UNAuthorizationStatus.denied, .notDetermined] {
+            mockNotificationCenter.status = status
+            mockSettingsRepo.settings = makeSettingsWithNotifications(birthdayNotificationsEnabled: true)
+            seedWeeklyGroup()
+            mockPersonRepo.people = [makePersonWithBirthday(birthday: Birthday(month: 7, day: 4, year: nil))]
+
+            await sut.scheduleAll()
+
+            let birthdayRequests = mockNotificationCenter.addedRequests.filter {
+                $0.identifier.hasPrefix(NotificationIdentifier.birthdayPrefix)
+            }
+            XCTAssertTrue(birthdayRequests.isEmpty, "No birthdays while status is \(status.rawValue)")
+        }
     }
 
     // MARK: - Feb 29 birthdays (#329/#335)
