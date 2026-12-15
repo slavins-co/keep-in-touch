@@ -163,6 +163,9 @@ final class OnboardingViewModelTests: XCTestCase {
 
         // Settings saved immediately (before animation delay)
         XCTAssertTrue(settingsRepo.settings?.onboardingCompleted == true)
+        // #402: tour stamped in the same save so it never flashes after onboarding
+        XCTAssertEqual(settingsRepo.settings?.tutorialCompleted, true)
+        XCTAssertEqual(settingsRepo.settings?.tutorialVersion, WalkthroughCoordinator.currentVersion)
         // isOnboardingCompleted set after delay
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertTrue(sut.isOnboardingCompleted)
@@ -517,5 +520,20 @@ final class OnboardingViewModelTests: XCTestCase {
         await vm.enableContactsFromRequired()
 
         XCTAssertEqual(opened, 1)
+    }
+    // MARK: - Settings change on completion (#402)
+
+    func testCompletionAnnouncesSettingsChangeBeforeHomeIsBuilt() {
+        var onboardingWasDone: Bool?
+        let repo = settingsRepo!
+        let token = NotificationCenter.default.addObserver(forName: .settingsDidChange, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { onboardingWasDone = repo.settings?.tutorialCompleted }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        sut.finishFromNotificationsSkipped()
+
+        XCTAssertEqual(onboardingWasDone, true, "ContentView reloads before it first builds the main tabs")
+        XCTAssertFalse(sut.isOnboardingCompleted)
     }
 }

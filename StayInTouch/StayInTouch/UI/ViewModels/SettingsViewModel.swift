@@ -267,6 +267,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         // walkthrough overlay sits on top of whatever tab the user was on.
         DeepLinkRouter.shared.selectedTab = 0
         settings.tutorialCompleted = false
+        // Without a stamped version (a failed save after onboarding), the
+        // next settings load would mark the tour as seen again.
+        settings.tutorialVersion = WalkthroughCoordinator.currentVersion
         save()
         TutorialTipGate.update(walkthroughCompleted: false)
     }

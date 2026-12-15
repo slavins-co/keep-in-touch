@@ -10,7 +10,9 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var viewModel = OnboardingViewModel()
     @State private var preferredScheme: ColorScheme? = nil
-    @State private var tutorialCompleted: Bool = false
+    /// nil until settings are read, so the walkthrough host is never mounted
+    /// on a guess and then swapped out.
+    @State private var tutorialCompleted: Bool?
     @Environment(\.dependencies) private var dependencies
 
     var body: some View {
@@ -36,18 +38,22 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .settingsDidChange)) { _ in
             loadSettings()
         }
+        .onChange(of: viewModel.isOnboardingCompleted) { _, _ in loadSettings() }
         .preferredColorScheme(preferredScheme)
         .errorToast()
     }
 
     @ViewBuilder
     private var mainTabRoot: some View {
-        if tutorialCompleted {
+        if tutorialCompleted == true {
             MainTabView()
-        } else {
+        } else if tutorialCompleted == false {
             WalkthroughHost(settingsRepository: dependencies.settingsRepository) {
                 MainTabView()
             }
+        } else {
+            // A real view, so `.onAppear` always has something to fire on.
+            Color.clear
         }
     }
 
@@ -55,9 +61,10 @@ struct ContentView: View {
     /// theme, tutorialCompleted flag, and the TipKit gate. Two fetches per
     /// `.settingsDidChange` notification was wasteful.
     private func loadSettings() {
-        let settings = dependencies.settingsRepository.fetch()
+        // #402: never auto-start the tour after onboarding.
+        let settings = WalkthroughAutoStart.suppress(repository: dependencies.settingsRepository)
         tutorialCompleted = settings?.tutorialCompleted ?? false
-        TutorialTipGate.update(walkthroughCompleted: tutorialCompleted)
+        TutorialTipGate.update(walkthroughCompleted: tutorialCompleted == true)
 
         switch settings?.theme ?? .system {
         case .dark:   preferredScheme = .dark
