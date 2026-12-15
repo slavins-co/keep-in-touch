@@ -73,15 +73,10 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(sut.step, .notificationsPermission)
     }
 
-    func testSkipNotificationsGoesToSkipped() {
+    func testSkipNotificationsCompletesOnboarding() async throws {
         sut.skipNotifications()
-        XCTAssertEqual(sut.step, .notificationsSkipped)
-    }
-
-    func testFinishFromSkippedCompletesOnboarding() async throws {
-        sut.finishFromNotificationsSkipped()
-        // isCompleting is set immediately; isOnboardingCompleted after delay
         XCTAssertTrue(sut.isCompleting)
+        XCTAssertTrue(settingsRepo.settings?.onboardingCompleted == true)
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertTrue(sut.isOnboardingCompleted)
     }
@@ -159,10 +154,13 @@ final class OnboardingViewModelTests: XCTestCase {
     // MARK: - Onboarding Completion
 
     func testCompleteOnboardingSavesSettings() async throws {
-        sut.finishFromNotificationsSkipped()
+        sut.skipNotifications()
 
         // Settings saved immediately (before animation delay)
         XCTAssertTrue(settingsRepo.settings?.onboardingCompleted == true)
+        // #402: tour stamped in the same save so it never flashes after onboarding
+        XCTAssertEqual(settingsRepo.settings?.tutorialCompleted, true)
+        XCTAssertEqual(settingsRepo.settings?.tutorialVersion, WalkthroughCoordinator.currentVersion)
         // isOnboardingCompleted set after delay
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertTrue(sut.isOnboardingCompleted)
@@ -296,19 +294,6 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(requiredProgress, 0.3, accuracy: 0.01)
     }
 
-    func testProgressAdvancesFromNotificationsPermissionToSkipped() {
-        sut.goToContactsPermission()
-        sut.skipContactsPermission()
-        sut.continueFromContactsRequired()
-        let permissionProgress = sut.progressFraction
-
-        sut.skipNotifications()
-        let skippedProgress = sut.progressFraction
-
-        XCTAssertGreaterThan(skippedProgress, permissionProgress)
-        XCTAssertEqual(skippedProgress, 0.95, accuracy: 0.01)
-    }
-
     func testProgressAtNotificationsViaSkipPath() {
         sut.goToContactsPermission()
         sut.skipContactsPermission()
@@ -342,7 +327,7 @@ final class OnboardingViewModelTests: XCTestCase {
     }
 
     func testCompletionSetsIsCompletingBeforeOnboardingCompleted() {
-        sut.finishFromNotificationsSkipped()
+        sut.skipNotifications()
 
         // isCompleting should be true immediately
         XCTAssertTrue(sut.isCompleting)
@@ -377,37 +362,6 @@ final class OnboardingViewModelTests: XCTestCase {
         // Allow Task to complete
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(sut.step, .notificationsPermission)
-    }
-
-    func testFailedImportKeepsBackPathForRetry() async throws {
-        // An empty in-memory store has no cadences, so the import service cannot
-        // assign one and reports failure: nothing is saved, so back must still work.
-        let emptyStack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
-        let vm = OnboardingViewModel(
-            coreDataStack: emptyStack,
-            personRepository: personRepo,
-            cadenceRepository: cadenceRepo,
-            settingsRepository: settingsRepo
-        )
-        let contact = ContactSummary(identifier: "abc123", displayName: "Alice", initials: "AL")
-        vm.contacts = [contact]
-        vm.selectedContactIds = ["abc123"]
-        vm.continueFromContactPicker()
-        vm.continueFromGroupAssignment()
-        XCTAssertEqual(vm.step, .lastTouchSeeding)
-
-        vm.continueFromLastTouchSeeding()
-        // Poll for the import Task to finish instead of a fixed sleep (CI timing).
-        let deadline = Date().addingTimeInterval(5)
-        while vm.isImporting || !vm.canGoBack, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-
-        XCTAssertFalse(vm.isImporting)
-        XCTAssertEqual(vm.step, .lastTouchSeeding, "A failed import stays on this step so the user can retry")
-        XCTAssertTrue(vm.canGoBack, "A failed import must keep the back path")
-        vm.goBack()
-        XCTAssertEqual(vm.step, .groupAssignment)
     }
 
     func testProgressFractionAtLastTouchSeeding() {
@@ -460,9 +414,31 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertGreaterThan(seedProgress, groupProgress)
     }
 
-    // MARK: - Re-import and denied-permission regressions (#396)
+    // MARK: - Navigation path (#401)
 
-    func testGoBackAfterSuccessfulImportIsNoOp() async throws {
+    func testPathMirrorsPushedSteps() {
+        sut.goToContactsPermission()
+        sut.skipContactsPermission()
+        XCTAssertEqual(sut.rootStep, .welcome)
+        XCTAssertEqual(sut.path, [.contactsPermission, .contactsRequired])
+    }
+
+    func testUpdatePathAppliesSwipeBack() {
+        sut.goToContactsPermission()
+        sut.skipContactsPermission()
+        sut.updatePath([.contactsPermission])
+        XCTAssertEqual(sut.step, .contactsPermission)
+    }
+
+    func testUpdatePathIgnoredWhileImporting() {
+        sut.goToContactsPermission()
+        sut.isImporting = true
+        sut.updatePath([])
+        XCTAssertEqual(sut.step, .contactsPermission)
+        XCTAssertFalse(sut.canGoBack)
+    }
+
+    func testImportResetsPathSoBackCannotReturnToPreImportSteps() async throws {
         let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
         let vm = OnboardingViewModel(
             coreDataStack: stack,
@@ -481,11 +457,269 @@ final class OnboardingViewModelTests: XCTestCase {
         for _ in 0..<100 where vm.step != .notificationsPermission {
             try await Task.sleep(for: .milliseconds(50))
         }
-        XCTAssertEqual(vm.step, .notificationsPermission)
+        XCTAssertEqual(vm.rootStep, .notificationsPermission)
+        XCTAssertEqual(vm.path, [])
         XCTAssertFalse(vm.canGoBack)
 
         vm.goBack()
         XCTAssertEqual(vm.step, .notificationsPermission)
+    }
+
+    func testStartAfterImportDoesNotRewindToWelcome() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+        let vm = OnboardingViewModel(
+            coreDataStack: stack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo
+        )
+        vm.contacts = [ContactSummary(identifier: "abc123", displayName: "Sample Person", initials: "SP")]
+        vm.selectedContactIds = ["abc123"]
+        vm.continueFromContactPicker()
+        vm.continueFromGroupAssignment()
+        vm.continueFromLastTouchSeeding()
+        for _ in 0..<100 where vm.isImporting || vm.step != .notificationsPermission {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(vm.rootStep, .notificationsPermission)
+
+        vm.start()
+
+        XCTAssertEqual(vm.rootStep, .notificationsPermission)
+        XCTAssertEqual(vm.step, .notificationsPermission)
+    }
+
+    // MARK: - Free cap in the picker (#401)
+
+    private func selectFreeLimit() {
+        for index in 0..<ProConfig.freeContactLimit {
+            sut.toggleSelection(for: "id-\(index)")
+        }
+    }
+
+    func testThirteenthPickIsNotSelectedForFreeUser() {
+        selectFreeLimit()
+        XCTAssertEqual(sut.selectedContactIds.count, ProConfig.freeContactLimit)
+        XCTAssertFalse(sut.showsCapNotice)
+
+        sut.toggleSelection(for: "id-extra")
+
+        XCTAssertEqual(sut.selectedContactIds.count, ProConfig.freeContactLimit)
+        XCTAssertFalse(sut.selectedContactIds.contains("id-extra"))
+        XCTAssertTrue(sut.showsCapNotice)
+    }
+
+    func testContinueStillWorksAtCap() {
+        sut.contacts = (0..<ProConfig.freeContactLimit).map {
+            ContactSummary(identifier: "id-\($0)", displayName: "Sample Person \($0)", initials: "SP")
+        }
+        selectFreeLimit()
+        sut.toggleSelection(for: "id-extra")
+
+        sut.continueFromContactPicker()
+
+        XCTAssertEqual(sut.step, .groupAssignment)
+    }
+
+    func testDeselectingBelowCapHidesNotice() {
+        selectFreeLimit()
+        sut.toggleSelection(for: "id-extra")
+        XCTAssertTrue(sut.showsCapNotice)
+
+        sut.toggleSelection(for: "id-0")
+
+        XCTAssertFalse(sut.showsCapNotice)
+        XCTAssertEqual(sut.selectedContactIds.count, ProConfig.freeContactLimit - 1)
+    }
+
+    func testBatchSelectionPastCapIsBlockedWhole() {
+        sut.toggleSelection(for: "kept")
+        let ids = Set((0..<(ProConfig.freeContactLimit + 3)).map { "id-\($0)" }).union(["kept"])
+        sut.updateSelection(ids)
+        XCTAssertEqual(sut.selectedContactIds, ["kept"])
+        XCTAssertTrue(sut.showsCapNotice)
+    }
+
+    func testBatchSelectionWithinCapAddsAll() {
+        let ids = Set((0..<ProConfig.freeContactLimit).map { "id-\($0)" })
+        sut.updateSelection(ids)
+        XCTAssertEqual(sut.selectedContactIds, ids)
+        XCTAssertFalse(sut.showsCapNotice)
+    }
+
+    func testContinueReChecksCapWhenProLapses() {
+        sut.contacts = (0...ProConfig.freeContactLimit).map {
+            ContactSummary(identifier: "id-\($0)", displayName: "Sample Person \($0)", initials: "SP")
+        }
+        sut.isPro = true
+        sut.updateSelection(Set(sut.contacts.map(\.identifier)))
+        XCTAssertEqual(sut.selectedContactIds.count, ProConfig.freeContactLimit + 1)
+        sut.goToContactsPermission()
+
+        sut.isPro = false
+        sut.continueFromContactPicker()
+
+        XCTAssertEqual(sut.step, .contactsPermission)
+        XCTAssertTrue(sut.showsCapNotice)
+    }
+
+    // MARK: - Picker never dead-ends (#401)
+
+    func testPickerActionReadsSkipWithNobodySelected() {
+        sut.contacts = [ContactSummary(identifier: "s1", displayName: "Sample Person", initials: "SP")]
+        XCTAssertEqual(sut.contactPickerContinueTitle, "Skip")
+        sut.toggleSelection(for: "s1")
+        XCTAssertEqual(sut.contactPickerContinueTitle, "Continue")
+    }
+
+    func testSkipFromPickerWithContactsListedGoesToNotifications() {
+        sut.contacts = [ContactSummary(identifier: "s1", displayName: "Sample Person", initials: "SP")]
+        sut.continueFromContactPicker()
+        XCTAssertEqual(sut.step, .notificationsPermission)
+    }
+
+    func testProUserIsNotCapped() {
+        sut.isPro = true
+        selectFreeLimit()
+        sut.toggleSelection(for: "id-extra")
+        XCTAssertEqual(sut.selectedContactIds.count, ProConfig.freeContactLimit + 1)
+        XCTAssertFalse(sut.showsCapNotice)
+    }
+
+    func testBecomingProHidesCapNotice() {
+        selectFreeLimit()
+        sut.toggleSelection(for: "id-extra")
+        sut.isPro = true
+        XCTAssertFalse(sut.showsCapNotice)
+    }
+
+    // MARK: - Repeated taps (#401)
+
+    func testRepeatedPushOfSameStepDoesNotStackTwice() {
+        sut.goToContactsPermission()
+        sut.goToContactsPermission()
+        XCTAssertEqual(sut.path, [.contactsPermission])
+    }
+
+    func testSecondNotNowDoesNotCompleteOnboardingTwice() {
+        sut.skipNotifications()
+        settingsRepo.settings?.onboardingCompleted = false
+
+        sut.skipNotifications()
+
+        XCTAssertEqual(settingsRepo.settings?.onboardingCompleted, false, "The second tap must not save again")
+    }
+
+    func testEveryBlockedPickIsAnnounced() {
+        var announcements: [String] = []
+        let vm = OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            announce: { announcements.append($0) }
+        )
+        for index in 0..<ProConfig.freeContactLimit {
+            vm.toggleSelection(for: "id-\(index)")
+        }
+        XCTAssertTrue(announcements.isEmpty)
+
+        vm.toggleSelection(for: "id-extra")
+        vm.toggleSelection(for: "id-extra")
+
+        XCTAssertEqual(announcements, [OnboardingViewModel.capMessage, OnboardingViewModel.capMessage])
+    }
+
+    // MARK: - Search does not drop hidden selections (#401)
+
+    private func makeSearchableContacts() {
+        sut.contacts = [
+            ContactSummary(identifier: "a", displayName: "Sample Alpha", initials: "SA"),
+            ContactSummary(identifier: "b", displayName: "Sample Bravo", initials: "SB")
+        ]
+    }
+
+    func testListSelectionKeepsPeopleHiddenBySearch() {
+        makeSearchableContacts()
+        sut.toggleSelection(for: "a")
+        sut.searchText = "Bravo"
+
+        // The List only reports rows it is showing.
+        sut.updateVisibleSelection(["b"])
+
+        XCTAssertEqual(sut.selectedContactIds, ["a", "b"])
+    }
+
+    func testListSelectionStillRemovesVisiblePeopleDuringSearch() {
+        makeSearchableContacts()
+        sut.updateSelection(["a", "b"])
+        sut.searchText = "Bravo"
+
+        sut.updateVisibleSelection([])
+
+        XCTAssertEqual(sut.selectedContactIds, ["a"])
+    }
+
+    // MARK: - Limited Contacts access (#401)
+
+    func testLimitedAccessWithNoSharedContactsShowsEmptyState() throws {
+        guard #available(iOS 18.0, *) else { throw XCTSkip("Limited access is iOS 18+") }
+        let vm = OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { .limited }
+        )
+        vm.contacts = []
+        XCTAssertTrue(vm.isLimitedAccess)
+        XCTAssertTrue(vm.showsLimitedEmptyState)
+
+        vm.contacts = [ContactSummary(identifier: "s1", displayName: "Sample Person", initials: "SP")]
+        XCTAssertFalse(vm.showsLimitedEmptyState)
+    }
+
+    func testFullAccessWithNoContactsIsNotLimitedEmptyState() {
+        let vm = OnboardingViewModel(
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { .authorized }
+        )
+        vm.contacts = []
+        XCTAssertFalse(vm.isLimitedAccess)
+        XCTAssertFalse(vm.showsLimitedEmptyState)
+    }
+
+    // MARK: - Failed import and denied Contacts (#396)
+
+    func testFailedImportKeepsBackPathForRetry() async throws {
+        // An empty in-memory store has no cadences, so the import service cannot
+        // assign one and reports failure: nothing is saved, so back must still work.
+        let emptyStack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let vm = OnboardingViewModel(
+            coreDataStack: emptyStack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo
+        )
+        let contact = ContactSummary(identifier: "abc123", displayName: "Alice", initials: "AL")
+        vm.contacts = [contact]
+        vm.selectedContactIds = ["abc123"]
+        vm.continueFromContactPicker()
+        vm.continueFromGroupAssignment()
+        XCTAssertEqual(vm.step, .lastTouchSeeding)
+
+        vm.continueFromLastTouchSeeding()
+        // Poll for the import Task to finish instead of a fixed sleep (CI timing).
+        let deadline = Date().addingTimeInterval(5)
+        while vm.isImporting || !vm.canGoBack, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        XCTAssertFalse(vm.isImporting)
+        XCTAssertEqual(vm.step, .lastTouchSeeding, "A failed import stays on this step so the user can retry")
+        XCTAssertTrue(vm.canGoBack, "A failed import must keep the back path")
+        vm.goBack()
+        XCTAssertEqual(vm.step, .groupAssignment)
     }
 
     func testEnableContactsWhenDeniedOpensSettings() async {
@@ -517,5 +751,20 @@ final class OnboardingViewModelTests: XCTestCase {
         await vm.enableContactsFromRequired()
 
         XCTAssertEqual(opened, 1)
+    }
+    // MARK: - Settings change on completion (#402)
+
+    func testCompletionAnnouncesSettingsChangeBeforeHomeIsBuilt() {
+        var onboardingWasDone: Bool?
+        let repo = settingsRepo!
+        let token = NotificationCenter.default.addObserver(forName: .settingsDidChange, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { onboardingWasDone = repo.settings?.tutorialCompleted }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        sut.finishFromNotificationsSkipped()
+
+        XCTAssertEqual(onboardingWasDone, true, "ContentView reloads before it first builds the main tabs")
+        XCTAssertFalse(sut.isOnboardingCompleted)
     }
 }
