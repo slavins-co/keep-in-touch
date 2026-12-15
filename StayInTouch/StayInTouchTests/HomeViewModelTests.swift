@@ -267,7 +267,7 @@ final class HomeViewModelTests: XCTestCase {
     func testShowsAllCaughtUpBanner_cadenceFilterActive_false() {
         // All contacts visible in the current cadence filter are on-track,
         // but other cadences might have overdue people. Banner must stay
-        // hidden to avoid implying "reached out to everyone" when the
+        // hidden so "All caught up" isn't shown while the
         // list is narrowed (parallels PR #282 widget filter bug).
         let cadenceId = UUID()
         let recent = Calendar.current.date(byAdding: .day, value: -1, to: Date())!

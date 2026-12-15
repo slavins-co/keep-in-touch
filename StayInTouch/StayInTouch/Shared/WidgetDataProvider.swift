@@ -188,9 +188,9 @@ enum WidgetDataProvider {
         let hasTrackedPeople: Bool
         /// True when any tracked, non-paused, non-demo person in the widget's
         /// scope (after the group filter) has ever been logged
-        /// (`lastTouchAt != nil`). Lets empty states avoid praising the user
-        /// ("You've reached out to everyone", "All caught up") before any
-        /// touch exists (#395). Defaults false so fallbacks stay neutral.
+        /// (`lastTouchAt != nil`). Empty states say "All caught up" only
+        /// after a touch has been logged (#395). Defaults false so
+        /// fallbacks stay neutral.
         var hasLoggedTouch: Bool = false
         /// Total tracked, non-paused, non-demo people in scope (after group
         /// filter). Used as the denominator for the accessory circular
@@ -279,11 +279,16 @@ enum WidgetDataProvider {
         }
     }
 
-    /// Home-widget empty-state copy. Praise only when someone has actually
-    /// been logged; otherwise stay neutral (#395).
+    /// The caught-up message, shared by the Home banner and the widget so
+    /// the two never drift. It never claims the user reached out to anyone.
+    static let caughtUpTitle = "All caught up."
+    static let caughtUpDetail = "No one needs a nudge today."
+
+    /// Home-widget empty-state copy. "All caught up" only when someone has
+    /// actually been logged; otherwise stay neutral (#395).
     static func emptyStateMessage(hasTrackedPeople: Bool, hasLoggedTouch: Bool) -> String {
         guard hasTrackedPeople else { return "Add someone to track" }
-        return hasLoggedTouch ? "You've reached out to everyone.\nWay to go!" : "No one is due yet"
+        return hasLoggedTouch ? "\(caughtUpTitle)\n\(caughtUpDetail)" : "No one is due yet"
     }
 
     /// The next local midnight strictly after `date`. Widget timelines emit

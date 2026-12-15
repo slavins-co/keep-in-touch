@@ -147,7 +147,7 @@ final class WidgetDataProviderTests: XCTestCase {
     func testEmptyStateMessage_caughtUp() {
         XCTAssertEqual(
             WidgetDataProvider.emptyStateMessage(hasTrackedPeople: true, hasLoggedTouch: true),
-            "You've reached out to everyone.\nWay to go!"
+            "All caught up.\nNo one needs a nudge today."
         )
     }
 
