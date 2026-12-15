@@ -27,9 +27,12 @@ Nothing outside `DesignLab` prototypes changes screens in this session unless Br
 | Decision | Claude's recommendation (main pro / main con) | Brad's change |
 |---|---|---|
 | **Round 1** | | |
-| R1.1 Deployment target (17, 18, 26 or 27) | Filled at the Round 1 stop. | |
+| R1.1 Deployment target (17, 18, 26 or 27) | **iOS 26.** Pro: the only target Apple's figures support (79% of all iPhones, 86% of the last four years, measured June 7, 2026), and no `#available` gating for glass APIs (deletes 7 fallbacks, about 25 lines). Con: excludes up to 21% of iPhones below 26 in June; the current share is not published, nor are 27, 18 or 17. | |
 | R1.2 Core-function invariants | The numbered list in `design/audits/2026-12-14-invariants.md`. Brad confirms or edits it; later proposals flag any invariant they touch. | |
-| R1.3 Identity direction | Filled at the Round 1 stop. | |
+| R1.3 Identity direction | **A, Letter book** (over B Postmark, C Almanac, or polish only). Pro: a point of view from type (New York serif), voice ("Your turn") and one register layout, still working mode; lowest build cost and invariant risk of the three. Con: quiet; it relies on the copy everywhere, and its icon is the weakest (B's postmark is the likely icon proposal). | |
+| R1.4 Round 2 timing | **After the Dec 20 weekly reset.** The weekly all-models limit was at 97% at the Round 1 stop; Round 2 is budgeted at about 2.8M tokens. Pro: one full-depth pass. Con: about five days' wait. | |
+| D1 [CHECK] invariants | Freeze I33, I44, I46 for the redesign. Reproduce I44 (Overdue intent ignores custom due dates) and I46 (widget "Group" option lists frequencies) with failing tests and fix each in its own issue and PR, outside this audit. Leave I33 as is. | |
+| D2 CLAUDE.md schema note | Correct v10 to v11 (adds AppSettings `isGrandfathered`, `proStatusEvaluated`) in the audit PR. | |
 | **Process (clear defaults)** | | |
 | P1 Branches | `feature/design-audit` holds the plan, spec docs, previews, inventory, contact sheets and prototype renders, and becomes the audit PR. `design-lab` (from it) holds the `DesignLab` prototype code under `#if DEBUG` and never merges. Pro: renders are committed without shipping prototype code. Con: switching branches in the open Xcode project. | |
 | P2 Xcode bridge | Registered at local scope for this folder (Brad's yes, 2026-12-14). This session started before it, so calls go to `xcrun mcpbridge` over stdio from a scratch client, as the Inbound pilot did. | |
@@ -47,14 +50,23 @@ Context for a fresh session: repo `slavins-co/keep-in-touch`, main checkout `~/D
 
 ### Phase 1: Tools
 - [x] Xcode bridge registered (local scope) and `XcodeOpenWorkspace` returns KIT's workspace; `RenderPreview` returns a PNG at `snapshot.path` (first render 16 s).
-- [ ] Copy `swiftui-expert-skill` and `compose-app-icon` from package-tracker `.claude/skills/` with their LICENSE and NOTICE files.
+- [x] Copy `swiftui-expert-skill` and `compose-app-icon` from package-tracker `.claude/skills/` with their LICENSE and NOTICE files.
 
 ### Round 1: direction
-- [ ] R1.1 Deployment target table: Apple's published share (dated), what each target unlocks (verified symbols), fallback code it deletes. Recommend one.
-- [ ] R1.2 Invariants list from the code and `FINAL-PRD.md`, saved as `design/audits/2026-12-14-invariants.md`.
-- [ ] R1.3 `design-lab` branch with `StayInTouch/StayInTouch/DesignLab/` (DEBUG only): fixtures, today's screens hosted with fixture data, one file per direction with previews for Home, person detail and onboarding screen 1.
-- [ ] Render each direction light and dark with `RenderPreview`; commit the renders (not the code) to `feature/design-audit` under `docs/screens/2026-12-14-design-audit/round1/`.
-- [ ] Round 1 review page (private artifact) and one message; stop for Brad.
+- [x] R1.1 Deployment target table: Apple's published share (dated), what each target unlocks (verified symbols), fallback code it deletes. Recommend one.
+- [x] R1.2 Invariants list from the code and `FINAL-PRD.md`, saved as `design/audits/2026-12-14-invariants.md`.
+- [x] R1.3 `design-lab` branch with `StayInTouch/StayInTouch/DesignLab/` (DEBUG only): fixtures, today's screens hosted with fixture data, one file per direction with previews for Home, person detail and onboarding screen 1.
+- [x] Render each direction light and dark with `RenderPreview`; commit the renders (not the code) to `feature/design-audit` under `docs/screens/2026-12-14-design-audit/round1/`.
+- [x] Round 1 review page (private artifact) and one message; stop for Brad. Page: https://claude.ai/artifact/6wuZboMzxVZnjwHQQDsVv8 (slug `30283fd9-0e0a-4bc4-97f3-e405ad1a8ba9`). Brad's choices save to its db collection `rulings` (read with `db_list`); mirror them into the Decisions table.
+- [ ] Read Brad's Round 1 rulings from the page and record them in "Brad's change". Resume point for the next session.
+
+### Round 1 notes
+- Deviation: `origin/main` moved to `bd4f80d` (#432, #433) after the prompt was written; the audit branch was rebased on it before any work.
+- Prototypes: `design-lab` commit `a11ba78`, `StayInTouch/StayInTouch/DesignLab/` (fixtures, baseline previews of today's real views, one file per direction, icon concepts). Renders were made with the stdio bridge scripts now saved in the runbook (`scripts/xbridge.py`, `scripts/render.py`).
+- Contact sheets: `docs/screens/2026-12-14-design-audit/round1/`.
+- Tests on the audit branch: 977 executed, 0 failures, `TEST SUCCEEDED`.
+- Tokens: Round 1 about 1.0M (session context about 0.43M; agents 0.58M, of which the invariants sweep was 0.42M) against 1.2M budgeted. Weekly all-models usage hit 97% at the stop (resets 2026-12-20).
+- Early evidence for Round 2 (from today's renders): a long name pushes the nickname to "(…" on Home; dark-mode "Log Connection" label is white on `#4E9A66`, 3.4:1; the detail header is a centered stack; Home's large title says only the app name.
 
 ### Round 2: proposals (after Brad picks a direction)
 - [ ] Write `design/DESIGN.md`, `design/motion.md`, `design/references/README.md` from the runbook templates for the chosen direction; add the Design section to `CLAUDE.md`.
