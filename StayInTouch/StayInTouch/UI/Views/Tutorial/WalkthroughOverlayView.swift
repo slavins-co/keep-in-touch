@@ -35,9 +35,6 @@ struct WalkthroughOverlayView: View {
             .accessibilityAction(named: Text("Skip tutorial")) { coordinator.skip() }
         }
         .ignoresSafeArea()
-        .onChange(of: Set(anchors.keys), initial: true) { _, ids in
-            coordinator.updateAvailableAnchors(ids)
-        }
     }
 
     @ViewBuilder
@@ -63,7 +60,9 @@ struct WalkthroughOverlayView: View {
     private func resolveAnchor(for step: WalkthroughStep, in geo: GeometryProxy) -> CGRect? {
         guard let id = step.anchorID, let anchor = anchors[id] else { return nil }
         let rect = geo[anchor]
-        return (rect.isEmpty || rect.isNull) ? nil : rect
+        // A target that is off screen gets a centered card instead.
+        let onScreen = CGRect(origin: .zero, size: geo.size).contains(CGPoint(x: rect.midX, y: rect.midY))
+        return (rect.isEmpty || rect.isNull || !onScreen) ? nil : rect
     }
 
     private func cardPosition(for anchorRect: CGRect?, in geo: GeometryProxy) -> CGPoint {

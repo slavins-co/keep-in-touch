@@ -202,10 +202,15 @@ final class HomeViewModelTests: XCTestCase {
     func testShowsAllCaughtUpBanner_oneNeverContactedOneLogged_true() {
         let cadenceId = UUID()
         let recent = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+        // Both snoozed so no Next up summary competes with the banner.
+        var never = makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: nil)
+        never.snoozedUntil = Calendar.current.date(byAdding: .day, value: 3, to: Date())
+        var logged = makePerson(name: "Bob", cadenceId: cadenceId, groupIds: [], lastTouchAt: recent)
+        logged.snoozedUntil = Calendar.current.date(byAdding: .day, value: 3, to: Date())
         let vm = HomeViewModel(
             personRepository: InMemoryPersonRepository(people: [
-                makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: nil),
-                makePerson(name: "Bob", cadenceId: cadenceId, groupIds: [], lastTouchAt: recent)
+                never,
+                logged
             ]),
             cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
             groupRepository: InMemoryGroupRepository(groups: []),

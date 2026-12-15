@@ -19,6 +19,17 @@ struct TutorialAnchorKey: PreferenceKey {
     }
 }
 
+/// The Home sections that currently have people, by anchor id. The tour skips
+/// empty sections from this, not from the anchors: a lazy `List` only renders
+/// (and so only reports) headers near the screen. `nil` = not reported.
+struct TutorialSectionsKey: PreferenceKey {
+    static let defaultValue: Set<String>? = nil
+
+    static func reduce(value: inout Set<String>?, nextValue: () -> Set<String>?) {
+        value = nextValue() ?? value
+    }
+}
+
 extension View {
     /// Marks this view as a tutorial anchor target. The walkthrough overlay reads
     /// the view's bounds via `TutorialAnchorKey` and positions its spotlight cutout

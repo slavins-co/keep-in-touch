@@ -170,12 +170,21 @@ struct HomeView: View {
                           calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
         }
         .listStyle(.insetGrouped)
+        .preference(key: TutorialSectionsKey.self, value: tourSections)
         .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
         .sensoryFeedback(.selection, trigger: selectionCoordinator.selection)
         .overlay { emptyState }
         .refreshable {
             await viewModel.refreshFromContacts()
         }
+    }
+
+    private var tourSections: Set<String> {
+        var sections: Set<String> = []
+        if !viewModel.overduePeople.isEmpty { sections.insert(TutorialAnchor.sectionOverdue) }
+        if !viewModel.dueSoonPeople.isEmpty { sections.insert(TutorialAnchor.sectionDueSoon) }
+        if !viewModel.allGoodPeople.isEmpty { sections.insert(TutorialAnchor.sectionAllGood) }
+        return sections
     }
 
     private func summaryView(_ summary: HomeViewModel.HomeSummary) -> some View {
@@ -354,7 +363,6 @@ struct HomeView: View {
             )
         }
         .accessibilityValue(viewModel.isFilterActive ? "On" : "Off")
-        .tutorialAnchor(TutorialAnchor.homeFilters)
     }
 
     // MARK: - Actions
