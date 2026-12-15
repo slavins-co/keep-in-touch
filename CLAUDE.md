@@ -37,9 +37,13 @@ Background task ID: `com.slavins.keepintouch.refresh`
 
 ### Cutting a release
 
-The displayed app version comes from **build settings, not the git tag**. To release, global-replace both in `project.pbxproj` (each appears 8x: Debug/Release × App/Widget/Tests/UITests), then tag:
+The displayed app version comes from **build settings, not the git tag**. To release, global-replace both in `project.pbxproj` (each appears 12x: Debug/Release/Beta × App/Widget/Tests/UITests), then tag:
 - `MARKETING_VERSION` → e.g. `0.5.0` (drives `CFBundleShortVersionString`, shown in Xcode Organizer + App Store Connect)
 - `CURRENT_PROJECT_VERSION` → bump to a unique higher number (drives `CFBundleVersion`; must not collide with a prior TestFlight build)
+- **Which scheme to archive (#394).** The TestFlight Pro grant (`BuildEnvironment.grantsProForTesting`) is compiled in only under the `BETA_PRO` flag, which only the `Beta` configuration sets.
+  - App Store submission and App Review: archive scheme `StayInTouch` (Release). App Review runs in the sandbox, so it must get a Release archive or the reviewer gets Pro and never sees the paywall or Restore.
+  - TestFlight testers who should have Pro: archive scheme `KeepInTouch Beta` (Beta). Never submit a Beta archive for review.
+  - Both archives share the bundle ID and every version setting, so App Store Connect can't tell them apart and rejects a second upload with the same `CURRENT_PROJECT_VERSION`. Bump `CURRENT_PROJECT_VERSION` between a Beta and a Release archive of the same `MARKETING_VERSION`, and note which build number is the Release one before picking a build for review.
 - Then `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag only feeds the in-app About-screen label (`GeneratedVersion.swift`) - it does **not** set the archive version.
 
 ## Git & Build Mechanics
@@ -101,7 +105,7 @@ Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotificatio
 
 ## Testing
 
-- **Unit tests** (721 `func test` across StayInTouchTests; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
+- **Unit tests** (722 `func test` across StayInTouchTests; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
 - **UI tests**: 3 launch-only smoke/perf tests (`-uiTesting` flag → in-memory store). Flow coverage (onboarding, log touch) does NOT exist yet - planned, see tasks/ARCHITECTURE-REVIEW.md step A5
 - **Manual QA**: See FINAL-PRD.md section 7
 

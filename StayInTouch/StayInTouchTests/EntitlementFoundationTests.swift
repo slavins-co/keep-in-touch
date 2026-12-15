@@ -139,6 +139,14 @@ final class EntitlementFoundationTests: XCTestCase {
         XCTAssertFalse(BuildEnvironment.grantsPro(receiptName: nil, receiptExists: true))
     }
 
+    func testBuildEnvironment_grantsProForTesting_isFalseWithoutBetaFlag() {
+        // #394: only the app target's Beta configuration (BETA_PRO) may grant Pro.
+        // Tests always build the Debug host (both schemes' TestAction), which never
+        // sets BETA_PRO. The flag is per-target, so a `#if BETA_PRO` here would test
+        // this target's flags, not the app's - it is deliberately not used.
+        XCTAssertFalse(BuildEnvironment.grantsProForTesting)
+    }
+
     // MARK: - EntitlementCache round-trip
 
     func testEntitlementCache_writeThenReadTrue() {
