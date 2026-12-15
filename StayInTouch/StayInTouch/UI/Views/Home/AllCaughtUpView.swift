@@ -10,7 +10,7 @@ import SwiftUI
 
 struct AllCaughtUpView: View {
     var body: some View {
-        Text("All caught up. No one needs a nudge today.")
+        Text("\(WidgetDataProvider.caughtUpTitle) \(WidgetDataProvider.caughtUpDetail)")
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)

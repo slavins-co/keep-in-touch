@@ -33,17 +33,13 @@ final class HomeViewModel: ObservableObject {
     @Published private(set) var allGoodPeople: [Person] = []
 
     /// True when the user has tracked contacts but none are overdue or
-    /// due soon — triggers the celebratory banner (#283). Suppressed
-    /// whenever the list is narrowed (search, cadence filter, group
-    /// filter) because empty overdue/dueSoon could just be a filter
-    /// artifact — showing "reached out to everyone" when other slices
-    /// have overdue people would be misleading (parallels the fix in
-    /// PR #282 for the widget's `hasTrackedPeople` under group filter).
-    /// Also suppressed on a fresh install (use `EmptyStateView`), and when
-    /// nobody tracked has a logged touch yet (#395) - "reached out to
-    /// everyone" would be false for people who were never contacted. Also suppressed while
-    /// the "Next up" summary is showing: the summary replaces the banner so
-    /// the two never stack (#382 review).
+    /// due soon: shows the "All caught up" line (#283). Suppressed whenever
+    /// the list is narrowed (search, cadence filter, group filter), because
+    /// an empty overdue/due-soon list could be a filter artifact while other
+    /// people are due (parallels PR #282 for the widget). Also suppressed on
+    /// a fresh install (use `EmptyStateView`), when nobody tracked has a
+    /// logged touch yet (#395: nothing has been caught up on), and while the
+    /// "Next up" summary is showing, so the two never stack (#382 review).
     var showsAllCaughtUpBanner: Bool {
         summary == nil
             && overduePeople.isEmpty
