@@ -539,8 +539,9 @@ struct PersonDetailView: View {
 
     private func logTouchAndArmUndo(method: TouchMethod) {
         Haptics.light()
-        // Arm Undo only for the touch this tap saved; if the save failed there
-        // is nothing to undo, and the previous event is a real touch (#369).
+        // Arm Undo only for the touch this tap saved. Drop any earlier pending
+        // Undo first: if this save fails, the banner must not point at it (#369).
+        dismissQuickActionUndo()
         guard let touch = viewModel.saveNewTouch(method: method, notes: nil, date: Date()) else { return }
         pendingQuickActionTouch = touch
         pendingQuickActionMethod = method
