@@ -136,6 +136,8 @@ class MockTouchEventRepository: TouchEventRepository, @unchecked Sendable {
     var savedEvents: [TouchEvent] = []
     var deletedIds: [UUID] = []
     var fetchAllForPersonCallCount = 0
+    /// When set, `save` throws it (and records nothing).
+    var saveError: Error?
 
     func fetch(id: UUID) -> TouchEvent? { events.first { $0.id == id } }
     func fetchAll(for personId: UUID) -> [TouchEvent] {
@@ -152,6 +154,7 @@ class MockTouchEventRepository: TouchEventRepository, @unchecked Sendable {
             .first
     }
     func save(_ touchEvent: TouchEvent) throws {
+        if let saveError { throw saveError }
         savedEvents.append(touchEvent)
         if let idx = events.firstIndex(where: { $0.id == touchEvent.id }) {
             events[idx] = touchEvent

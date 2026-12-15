@@ -340,9 +340,19 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         savePerson(updated)
     }
 
-    func logTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) {
-        if isPreview || isRemoved { return }
-        AnalyticsService.track("connection.logged", parameters: ["method": method.rawValue])
+    /// Returns true only when the touch event was saved, so the caller can
+    /// fire the success haptic after the write rather than before it.
+    @discardableResult
+    func logTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) -> Bool {
+        saveNewTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) != nil
+    }
+
+    /// Like `logTouch`, but returns the event that was saved (nil when the
+    /// save failed), so a quick-action Undo deletes exactly that touch and
+    /// never an older real one (#369).
+    @discardableResult
+    func saveNewTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) -> TouchEvent? {
+        if isPreview || isRemoved { return nil }
         let now = Date()
         let touch = TouchEvent(
             id: UUID(),
@@ -354,9 +364,11 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             createdAt: now,
             modifiedAt: now
         )
-        handleRepositoryWrite("PersonDetailViewModel.logTouch", fallback: .saveFailed("PersonDetail")) {
+        let saved: Void? = handleRepositoryWrite("PersonDetailViewModel.logTouch", fallback: .saveFailed("PersonDetail")) {
             try touchRepository.save(touch)
         }
+        guard saved != nil else { return nil }
+        AnalyticsService.track("connection.logged", parameters: ["method": method.rawValue])
 
         // Newest-wins: a back-dated touch should not overwrite the
         // denormalized headline if a more recent touch already exists.
@@ -364,6 +376,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         savePerson(updated)
 
         touchEvents = fetchSortedEvents()
+        return touch
     }
 
     func updateTouch(_ touch: TouchEvent, method: TouchMethod, notes: String?, timeOfDay: TimeOfDay? = nil) {

@@ -28,6 +28,21 @@
 
 import CoreData
 
+// MARK: - Save
+
+/// Saves, and on failure discards the pending changes so a later save (the
+/// user's retry, or any other write) cannot commit them.
+///
+/// Must be called from inside `context.perform` / `context.performAndWait`.
+private func saveOrRollback(_ context: NSManagedObjectContext) throws {
+    do {
+        try context.save()
+    } catch {
+        context.rollback()
+        throw error
+    }
+}
+
 // MARK: - Fetch one entity by UUID id
 
 /// Fetches a single managed object by its `id` UUID using the supplied request.
@@ -72,7 +87,7 @@ func upsertEntity<Entity: NSManagedObject>(
         try context.performAndWait {
             let entity = fetchEntityByID(request: fetchRequest(), id: id, in: context) ?? Entity(context: context)
             apply(entity)
-            try context.save()
+            try saveOrRollback(context)
         }
         if refreshWidgets {
             WidgetRefresher.reloadAllTimelines()
@@ -104,7 +119,7 @@ func batchUpsertEntities<Entity: NSManagedObject, Domain: Sendable>(
                 let entity = fetchEntityByID(request: fetchRequest(), id: id(domain), in: context) ?? Entity(context: context)
                 apply(domain, entity)
             }
-            try context.save()
+            try saveOrRollback(context)
         }
         if refreshWidgets {
             WidgetRefresher.reloadAllTimelines()
@@ -153,7 +168,7 @@ func batchDeleteEntitiesByID<Entity: NSManagedObject>(
             for entity in entities {
                 context.delete(entity)
             }
-            try context.save()
+            try saveOrRollback(context)
         }
         if refreshWidgets {
             WidgetRefresher.reloadAllTimelines()
@@ -183,7 +198,7 @@ func deleteEntityByID<Entity: NSManagedObject>(
         try context.performAndWait {
             guard let entity = fetchEntityByID(request: fetchRequest(), id: id, in: context) else { return }
             context.delete(entity)
-            try context.save()
+            try saveOrRollback(context)
         }
         if refreshWidgets {
             WidgetRefresher.reloadAllTimelines()

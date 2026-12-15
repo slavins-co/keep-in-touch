@@ -195,7 +195,7 @@ struct ImportPreviewView: View {
     private func candidateLabel(_ person: Person) -> String {
         var parts = [person.displayName]
         if let method = person.lastTouchMethod {
-            parts.append("Last: \(method.rawValue)")
+            parts.append("Last: \(method.displayName)")
         }
         return parts.joined(separator: " \u{2022} ")
     }

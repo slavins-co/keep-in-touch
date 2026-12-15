@@ -93,6 +93,38 @@ final class PersonDetailViewModelTests: XCTestCase {
         XCTAssertNil(vm.person.snoozedUntil)
     }
 
+    func testLogTouchReportsSuccessOnlyWhenSaved() {
+        XCTAssertTrue(sut.logTouch(method: .call, notes: nil, date: Date()))
+
+        struct SaveFailure: Error {}
+        touchRepo.saveError = SaveFailure()
+        XCTAssertFalse(sut.logTouch(method: .call, notes: nil, date: Date()))
+    }
+
+    func testSaveNewTouchReturnsTheSavedEventSoUndoTargetsIt() {
+        // An older real touch already exists; Undo must never point at it.
+        sut.logTouch(method: .call, notes: "real", date: Date().addingTimeInterval(-86400))
+        let older = touchRepo.savedEvents.last
+
+        let created = sut.saveNewTouch(method: .text, notes: nil, date: Date())
+
+        XCTAssertNotNil(created)
+        XCTAssertNotEqual(created?.id, older?.id)
+        XCTAssertEqual(touchRepo.savedEvents.last?.id, created?.id)
+    }
+
+    func testSaveNewTouchReturnsNilWhenSaveFails() {
+        sut.logTouch(method: .call, notes: "real", date: Date().addingTimeInterval(-86400))
+        let eventsBefore = sut.touchEvents
+
+        struct SaveFailure: Error {}
+        touchRepo.saveError = SaveFailure()
+        let created = sut.saveNewTouch(method: .text, notes: nil, date: Date())
+
+        XCTAssertNil(created, "no event means no Undo is armed")
+        XCTAssertEqual(sut.touchEvents, eventsBefore)
+    }
+
     func testLogTouchWithTimeOfDay() {
         sut.logTouch(method: .irl, notes: nil, date: Date(), timeOfDay: .evening)
 
