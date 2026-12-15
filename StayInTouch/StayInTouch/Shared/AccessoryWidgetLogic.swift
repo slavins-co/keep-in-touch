@@ -162,6 +162,19 @@ enum AccessoryWidgetLogic {
         return birthday.dayPhrase
     }
 
+    // MARK: - Idle (nobody at risk) copy
+
+    /// Label for "no one at risk" on lock-screen widgets. Praise only after a
+    /// touch has been logged; otherwise stay neutral (#395).
+    static func idleText(hasLoggedTouch: Bool) -> String {
+        hasLoggedTouch ? "All caught up" : "No one is due yet"
+    }
+
+    /// VoiceOver sentence for the same state.
+    static func idleAccessibilityLabel(hasLoggedTouch: Bool) -> String {
+        "Keep In Touch. \(idleText(hasLoggedTouch: hasLoggedTouch))."
+    }
+
     // MARK: - Inline label
 
     struct InlineLabel: Equatable {
@@ -191,7 +204,7 @@ enum AccessoryWidgetLogic {
             }
         }
         if snapshot.hasTrackedPeople {
-            return InlineLabel(symbol: "hand.wave.fill", text: "All caught up")
+            return InlineLabel(symbol: "hand.wave.fill", text: idleText(hasLoggedTouch: snapshot.hasLoggedTouch))
         }
         return InlineLabel(symbol: "person.crop.circle.badge.plus", text: "Add someone to track")
     }
