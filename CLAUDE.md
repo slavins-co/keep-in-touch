@@ -69,7 +69,7 @@ Repository pattern: protocol in Domain, Core Data implementation in Data. UUID f
 
 ## Core Data Schema
 
-Current model version: **v10** (`Shared/StayInTouch.xcdatamodeld`; v1-v10 retained for lightweight migration). Entity names below are the **Core Data** names - see the naming quirk above for domain equivalents. This section mirrors the live `.xcdatamodel`; when adding attributes, update both.
+Current model version: **v11** (`Shared/StayInTouch.xcdatamodeld`; v1-v11 retained for lightweight migration). Entity names below are the **Core Data** names - see the naming quirk above for domain equivalents. This section mirrors the live `.xcdatamodel`; when adding attributes, update both.
 
 **Person** (domain `Person`) - `id: UUID`, `cnIdentifier: String?`, `displayName: String`, `nickname: String?`, `initials: String`, `avatarColor: String`, `groupId: UUID` (cadence FK), `tagIds: Transformable [UUID]` (domain `groupIds`), `lastTouchAt: Date?`, `lastTouchMethod: String?`, `lastTouchNotes: String?`, `nextTouchNotes: String?`, `isPaused: Bool`, `isTracked: Bool`, `notificationsMuted: Bool`, `customBreachTime: String?` (LocalTime JSON), `snoozedUntil: Date?`, `customDueDate: Date?`, `birthday: String?` (Birthday JSON), `birthdayNotificationsEnabled: Bool` (default YES), `groupAddedAt: Date?`, `contactUnavailable: Bool`, `isDemoData: Bool`, `createdAt: Date`, `modifiedAt: Date`, `sortOrder: Int64`, `preferredMessenger: String?`
 
@@ -79,7 +79,7 @@ Current model version: **v10** (`Shared/StayInTouch.xcdatamodeld`; v1-v10 retain
 
 **TouchEvent** - `id: UUID`, `personId: UUID`, `at: Date`, `method: String`, `notes: String?`, `timeOfDay: String?`, `createdAt: Date`, `modifiedAt: Date`
 
-**AppSettings** (singleton row) - `id: UUID`, `theme: String`, `notificationsEnabled: Bool`, `breachTimeOfDay: String` (LocalTime JSON), `digestEnabled: Bool`, `digestDay: String`, `digestTime: String` (LocalTime JSON), `notificationGrouping: String?`, `badgeCountShowDueSoon: Bool` (default NO), `dueSoonWindowDays: Int64`, `demoModeEnabled: Bool`, `analyticsEnabled: Bool` (default YES), `lastContactsSyncAt: Date?`, `onboardingCompleted: Bool`, `appVersion: String`, `hideContactNamesInNotifications: Bool` (default NO), `birthdayNotificationsEnabled: Bool` (default NO), `birthdayNotificationTime: String?` (LocalTime JSON), `birthdayIgnoreSnoozePause: Bool` (default YES), `tutorialCompleted: Bool` (default NO), `tutorialVersion: String?`, `lastSeenAppVersion: String?`
+**AppSettings** (singleton row) - `id: UUID`, `theme: String`, `notificationsEnabled: Bool`, `breachTimeOfDay: String` (LocalTime JSON), `digestEnabled: Bool`, `digestDay: String`, `digestTime: String` (LocalTime JSON), `notificationGrouping: String?`, `badgeCountShowDueSoon: Bool` (default NO), `dueSoonWindowDays: Int64`, `demoModeEnabled: Bool`, `analyticsEnabled: Bool` (default YES), `lastContactsSyncAt: Date?`, `onboardingCompleted: Bool`, `appVersion: String`, `hideContactNamesInNotifications: Bool` (default NO), `birthdayNotificationsEnabled: Bool` (default NO), `birthdayNotificationTime: String?` (LocalTime JSON), `birthdayIgnoreSnoozePause: Bool` (default YES), `tutorialCompleted: Bool` (default NO), `tutorialVersion: String?`, `lastSeenAppVersion: String?`, `isGrandfathered: Bool` (default NO, v11), `proStatusEvaluated: Bool` (default NO, v11)
 
 ## Coding Conventions
 

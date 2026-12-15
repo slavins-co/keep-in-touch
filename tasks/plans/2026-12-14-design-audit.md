@@ -1,7 +1,9 @@
 ---
 type: plan
 created: 2026-12-14
-status: draft
+updated: 2026-12-15
+status: approved
+phase: round 2 overnight run, ready to start after Brad's weekly reset
 owner: Brad
 runbook: ~/.claude/skills/ios-design-pass (audit mode, extended from polish to redesign)
 prompt: vault _System/Prompts/2026-12-14-KIT-Bespoke-Design-Audit-Session-Prompt.md
@@ -13,73 +15,175 @@ prompt: vault _System/Prompts/2026-12-14-KIT-Bespoke-Design-Audit-Session-Prompt
 
 Keep In Touch works and is well built, but it reads as stock SwiftUI parts combined with care. This audit takes it to an app with a point of view (type, iconography, layout, onboarding, motion, app icon) without changing what it does. It ships before 1.0: the remaining launch work in `tasks/plans/2026-12-14-App-Store-Launch-Plan.md` waits for it (Brad, 2026-12-14, settled).
 
-It runs in two review rounds, so Brad picks a direction before judging details:
-- **Round 1 (direction):** deployment target, the core-function invariants, and 2-3 identity directions plus "keep current, polish only", each rendered as real SwiftUI (Home, person detail, onboarding screen 1, light and dark). One review page, then stop.
-- **Round 2 (proposals):** baseline renders of every screen and state, a stock-parts inventory, blind critique lenses plus `adversarial-ios-design` once, and numbered proposals with before and after renders. One review page, then stop.
-- **After Brad's decisions:** issues filed in order (foundation, components, screens, motion, app icon), the launch plan updated, and the audit PR at the merge gate after `/code-review` and `/security-review`.
+- **Round 1 (direction): done 2026-12-14.** Brad picked a hybrid, the Letter book layout with Postmark stamps; iOS 26 as the minimum; and confirmed the 60 invariants. His rulings are in the Decisions table.
+- **Round 2 (proposals): next, as one unattended overnight run** in a fresh weekly usage window after Brad's manual reset. The run ends at two private review pages and stops. The section "Overnight run: Round 2" below is the whole scope.
+- **After Brad's Round 2 decisions:** issues filed in order, the launch plan updated, the audit PR at the merge gate.
 
-Nothing outside `DesignLab` prototypes changes screens in this session unless Brad says so.
+Nothing outside `DesignLab` prototypes changes screens until Brad decides Round 2.
 
-**Token budget (stated up front):** about 4M tokens for the whole audit. Round 1 about 1.2M (this session plus two research agents). Round 2 about 2.8M: baseline previews and renders about 0.8M, five blind lenses across three areas about 0.9M, `adversarial-ios-design` once about 0.4M, proposals and the review page about 0.7M. Actual use is reported at each stop.
+**Tokens:** about 4M for the whole audit. Round 1 used about 1.0M of its 1.2M. Round 2 is estimated at about 2.8M, gated by usage readings, not tokens: at most 80% of any 5-hour window, and a stop at 50% weekly.
 
 ## Decisions
 
 | Decision | Claude's recommendation (main pro / main con) | Brad's change |
 |---|---|---|
 | **Round 1** | | |
-| R1.1 Deployment target (17, 18, 26 or 27) | **iOS 26.** Pro: the only target Apple's figures support (79% of all iPhones, 86% of the last four years, measured June 7, 2026), and no `#available` gating for glass APIs (deletes 7 fallbacks, about 25 lines). Con: excludes up to 21% of iPhones below 26 in June; the current share is not published, nor are 27, 18 or 17. | |
-| R1.2 Core-function invariants | The numbered list in `design/audits/2026-12-14-invariants.md`. Brad confirms or edits it; later proposals flag any invariant they touch. | |
-| R1.3 Identity direction | **A, Letter book** (over B Postmark, C Almanac, or polish only). Pro: a point of view from type (New York serif), voice ("Your turn") and one register layout, still working mode; lowest build cost and invariant risk of the three. Con: quiet; it relies on the copy everywhere, and its icon is the weakest (B's postmark is the likely icon proposal). | |
-| R1.4 Round 2 timing | **After the Dec 20 weekly reset.** The weekly all-models limit was at 97% at the Round 1 stop; Round 2 is budgeted at about 2.8M tokens. Pro: one full-depth pass. Con: about five days' wait. | |
-| D1 [CHECK] invariants | Freeze I33, I44, I46 for the redesign. Reproduce I44 (Overdue intent ignores custom due dates) and I46 (widget "Group" option lists frequencies) with failing tests and fix each in its own issue and PR, outside this audit. Leave I33 as is. | |
-| D2 CLAUDE.md schema note | Correct v10 to v11 (adds AppSettings `isGrandfathered`, `proStatusEvaluated`) in the audit PR. | |
-| **Process (clear defaults)** | | |
-| P1 Branches | `feature/design-audit` holds the plan, spec docs, previews, inventory, contact sheets and prototype renders, and becomes the audit PR. `design-lab` (from it) holds the `DesignLab` prototype code under `#if DEBUG` and never merges. Pro: renders are committed without shipping prototype code. Con: switching branches in the open Xcode project. | |
-| P2 Xcode bridge | Registered at local scope for this folder (Brad's yes, 2026-12-14). This session started before it, so calls go to `xcrun mcpbridge` over stdio from a scratch client, as the Inbound pilot did. | |
-| P3 Fixtures | Apple's simulator sample contacts (Kate Bell, Daniel Higgins Jr., John Appleseed, Anna Haro, Hank M. Zakroff, David Taylor) plus one deliberately long fixture name. No invented "real-looking" people. | |
-| P4 Type in prototypes | System designs (SF Pro widths, New York serif, SF Rounded), so prototypes follow Dynamic Type and Bold Text for free and nothing is downloaded. An OFL face can replace one in Round 2 if Brad wants more character. | |
+| R1.1 Deployment target (17, 18, 26 or 27) | **iOS 26.** Pro: the only target Apple's figures support (79% of all iPhones, 86% of the last four years, measured June 7, 2026), and no `#available` gating for glass APIs (deletes 7 fallbacks, about 25 lines). Con: excludes up to 21% of iPhones below 26 in June. | iOS 26 (2026-12-15). Implemented as a foundation issue after Round 2, not during the audit. |
+| R1.2 Core-function invariants | The numbered list in `design/audits/2026-12-14-invariants.md`. | Confirmed (2026-12-15). New rule: any proposal that changes a behavior or a UI flow goes to Brad in a new artifact for confirmation, sorted into strong recommendations (Claude believes they improve the experience with minimal drawback) and genuinely close calls. |
+| R1.3 Identity direction | **A, Letter book.** | **Hybrid: Letter book layout with Postmark stamp visuals** (2026-12-15). He likes the postmark visuals; the Letter book layout is cleaner; stamps replace the plain round avatars. Keep the Letter book icon, fixed so the tick starts at the envelope's top-left corner and continues exactly through its top-right corner. The Letter book onboarding description runs three lines: too long. Spec details in H1-H6 below. |
+| R1.4 Round 2 timing | After the Dec 20 weekly reset. | **Overnight, unattended, in a fresh weekly window** right after Brad's manual reset (2026-12-15). At most 80% of any 5-hour window; it may pause and continue past a window. Prep may use the rest of the current week. |
+| **Hybrid spec (Brad, 2026-12-15, all recommendations taken)** | | |
+| H1 Layout, type, color | Letter book: a register, not cards; New York (Apple's serif) for names, headlines and dates; SF Pro for everything else; blue-black ink `#1F3B63` / `#93B4E3` is the one accent; brick `#A8321F` / `#FF8C73` only on past-due lines; paper `#FAFAFB` / `#0E1014`. | Taken |
+| H2 People as stamps | Every person appears as a perforated stamp with initials (or photo), in place of round avatars: Home rows, person detail, onboarding, widgets. Stamp lettering in SF Pro Condensed or Compressed. | Taken |
+| H3 Postmarks | One postmark: on person detail the stamp is cancelled by the latest touch's postmark (method and date in the ring, cancellation lines running off). Home rows keep the Letter book days column, no row postmarks. History keeps the ledger's date column. | Taken |
+| H4 Signature moment | Logging a touch lands the postmark on the person's stamp: short spring (bounce 0, about 0.3 s) and an impact haptic. Reduce Motion: cross-fade. | Taken |
+| H5 App icon | Envelope with its flap read as a tick, cream on ink; the tick starts at the envelope's top-left corner and passes exactly through its top-right corner. Built as an Icon Composer `.icon`; Brad judges it on device. | Taken |
+| H6 Onboarding copy | Each onboarding description at most two lines at the default text size on a 6.3-inch iPhone. | Taken |
+| **Round 2 run settings (Brad, 2026-12-15)** | | |
+| S1 `adversarial-ios-design` | Fetch `pproenca/dot-skills` `skills/.experimental/adversarial-ios-design` (63 text files, MIT) at commit `78ad92f364fe072b432903f04e2c594bf46dcdca` into the scratchpad, never installed. The pilot's recorded `1a0106e` no longer resolves. | Yes. Fetched 2026-12-15 to `/private/tmp/claude-501/s/907370551534/scratchpad/vendor/adversarial-ios-design-78ad92f/` |
+| S2 Weekly stop | Stop the run at 50% weekly usage (5-hour pause at 80% applies too). | Taken |
+| S3 Bugs I44 and I46 | Reproduce each with a failing test and file a GitHub issue with the diagnosis, after Round 2's pages. Fixes later through `/implement` in their own session. | Taken |
+| D1 [CHECK] invariants | Freeze I33, I44, I46 for the redesign; I33 stays as is. | OK |
+| D2 CLAUDE.md schema note | Correct v10 to v11 in the audit PR. | OK |
+| **Process** | | |
+| P1 Branches | `feature/design-audit` becomes the audit PR; `design-lab` holds DesignLab code and never merges. | OK |
+| P2 Xcode bridge | Rechecked after Brad's Claude restart (2026-12-15): the native `xcode` MCP is connected but its in-session client still waits for approval in Xcode's MCP menu (optional). The scripted client (`kit-design-audit`, `scripts/xbridge.py`) reconnected with no prompt: Xcode remembers the approval per client. Bulk renders use the script, which keeps tool output out of context. | "claude restarted. recheck." Rechecked |
+| P3 Fixtures | Apple's simulator sample contacts plus "Mom" and one long fixture name. | OK |
+| P4 Type in prototypes | System faces only (SF Pro widths, New York). | OK |
+| P5 Lanes | Agent-file subagents (`.claude/agents/kit-*.md`), not child sessions: about 20K starting context against about 105K, and automated turns can't start sessions anyway. Each lane has a model, a tool list and a token ceiling in its file. | Claude's default (2026-12-15) |
+| P6 Plan review | A HOLD pass by the `plan-reviewer` agent on this plan as step 0 of the run, applying only fixes that keep scope; the rest listed for Brad. | Brad decides |
 
 ## Detailed Plan
 
-Context for a fresh session: repo `slavins-co/keep-in-touch`, main checkout `~/Developer/slavins-co/keep-in-touch` (never a worktree, because Xcode renders from it). `origin/main` at `bd4f80d` when this started (two commits past the prompt's `e2eebdb`: #432, #433); the audit branch is rebased on it. Runbook: `~/.claude/skills/ios-design-pass/SKILL.md` and its `references/`. House style: `~/.claude/rules/design.md`. Precedence: Brad's words, house style, this repo's `design/DESIGN.md`, then any skill. Research: Homelab `reports/iOS app design toolkit for Claude.md`. Worked example: `~/Developer/slavins-co/package-tracker/design/`.
+Context for a fresh session: repo `slavins-co/keep-in-touch`, main checkout `~/Developer/slavins-co/keep-in-touch` (never a worktree, because Xcode renders from it). `origin/main` at `bd4f80d` when this started (two commits past the prompt's `e2eebdb`: #432, #433); the audit branch is rebased on it. Runbook: `~/.claude/skills/ios-design-pass/SKILL.md` and its `references/` and `scripts/`. House style: `~/.claude/rules/design.md`. Precedence: Brad's words, house style, this repo's `design/DESIGN.md`, then any skill. Worked example: `~/Developer/slavins-co/package-tracker/design/`. Round 1 review page: https://claude.ai/artifact/6wuZboMzxVZnjwHQQDsVv8 (slug `30283fd9-0e0a-4bc4-97f3-e405ad1a8ba9`, rulings in db collection `rulings`).
 
-### Phase 0: Preflight
-- [x] Read the session prompt, runbook (SKILL, setup, audit), research Decisions, pilot results and addendum, Inbound `DESIGN.md`.
-- [x] Repo clean on `main`, no open PRs. Worktrees under `.claude/worktrees` (5) hold no visual-review files; left untouched. `brag-output/` left alone.
-- [x] Branch `feature/design-audit` created before the first edit; identity checked (`slavins-co`).
+### Phase 0 and 1: preflight and tools (done)
+- [x] Preflight read, repo clean, worktrees left alone, `brag-output/` left alone, branch `feature/design-audit`, identity `slavins-co`.
+- [x] Xcode bridge registered (local scope); `RenderPreview` returns PNGs; vetted `swiftui-expert-skill` and `compose-app-icon` copied with their LICENSE and NOTICE.
 
-### Phase 1: Tools
-- [x] Xcode bridge registered (local scope) and `XcodeOpenWorkspace` returns KIT's workspace; `RenderPreview` returns a PNG at `snapshot.path` (first render 16 s).
-- [x] Copy `swiftui-expert-skill` and `compose-app-icon` from package-tracker `.claude/skills/` with their LICENSE and NOTICE files.
+### Round 1: direction (done)
+- [x] R1.1-R1.3, renders, review page, Brad's rulings recorded in the Decisions table (2026-12-15).
+- Prototypes: `design-lab` commit `a11ba78`, `StayInTouch/StayInTouch/DesignLab/`: `DLFixtures.swift` (fixtures, baseline store), `DLBaseline.swift` (today's real views), `DLPolish.swift`, `DLLetterBook.swift`, `DLPostmark.swift` (stamp `DLStamp`, perforated shape `DLPerforated`, postmark `DLPostmarkView`, cancel lines `DLCancelLines`), `DLAlmanac.swift`, `DLIcons.swift`.
+- Contact sheets: `docs/screens/2026-12-14-design-audit/round1/`. Tests on the audit branch: 977 executed, 0 failures.
+- Early evidence for Round 2: a long name pushes the nickname to "(…" on Home; the dark-mode "Log Connection" label is white on `#4E9A66`, 3.4:1; the detail header is a centered stack; Home's large title says only the app name.
 
-### Round 1: direction
-- [x] R1.1 Deployment target table: Apple's published share (dated), what each target unlocks (verified symbols), fallback code it deletes. Recommend one.
-- [x] R1.2 Invariants list from the code and `FINAL-PRD.md`, saved as `design/audits/2026-12-14-invariants.md`.
-- [x] R1.3 `design-lab` branch with `StayInTouch/StayInTouch/DesignLab/` (DEBUG only): fixtures, today's screens hosted with fixture data, one file per direction with previews for Home, person detail and onboarding screen 1.
-- [x] Render each direction light and dark with `RenderPreview`; commit the renders (not the code) to `feature/design-audit` under `docs/screens/2026-12-14-design-audit/round1/`.
-- [x] Round 1 review page (private artifact) and one message; stop for Brad. Page: https://claude.ai/artifact/6wuZboMzxVZnjwHQQDsVv8 (slug `30283fd9-0e0a-4bc4-97f3-e405ad1a8ba9`). Brad's choices save to its db collection `rulings` (read with `db_list`); mirror them into the Decisions table.
-- [ ] Read Brad's Round 1 rulings from the page and record them in "Brad's change". Resume point for the next session.
+### Round 2 prep (done 2026-12-15, attended)
+- [x] Rulings read and recorded; hybrid spec and run settings decided (H1-H6, S1-S3).
+- [x] Scripted bridge client running (`/private/tmp/claude-501/s/907370551534/scratchpad/xb.sock`, workspace `workspace-0tW6969zht` at prep; it changes if Xcode reopens the project). Simulator `iPhone 18 Pro` (`2F534DE4-9E2C-42C4-B546-F1DB9F84C936`) attached for flow recording; Brad allows changing it freely.
+- [x] `adversarial-ios-design` fetched at the pinned commit (S1).
+- [x] Agent files written: `.claude/agents/kit-inventory.md` (Sonnet), `kit-preview-builder.md` (Sonnet), `kit-lens.md` (Opus), `kit-code-lens.md` (Sonnet), `kit-prototyper.md` (Opus).
+- [x] CLAUDE.md schema note corrected (D2); runbook gotchas added; plan rewritten for the run.
 
-### Round 1 notes
-- Deviation: `origin/main` moved to `bd4f80d` (#432, #433) after the prompt was written; the audit branch was rebased on it before any work.
-- Prototypes: `design-lab` commit `a11ba78`, `StayInTouch/StayInTouch/DesignLab/` (fixtures, baseline previews of today's real views, one file per direction, icon concepts). Renders were made with the stdio bridge scripts now saved in the runbook (`scripts/xbridge.py`, `scripts/render.py`).
-- Contact sheets: `docs/screens/2026-12-14-design-audit/round1/`.
-- Tests on the audit branch: 977 executed, 0 failures, `TEST SUCCEEDED`.
-- Tokens: Round 1 about 1.0M (session context about 0.43M; agents 0.58M, of which the invariants sweep was 0.42M) against 1.2M budgeted. Weekly all-models usage hit 97% at the stop (resets 2026-12-20).
-- Early evidence for Round 2 (from today's renders): a long name pushes the nickname to "(…" on Home; dark-mode "Log Connection" label is white on `#4E9A66`, 3.4:1; the detail header is a centered stack; Home's large title says only the app name.
+## Overnight run: Round 2
 
-### Round 2: proposals (after Brad picks a direction)
-- [ ] Write `design/DESIGN.md`, `design/motion.md`, `design/references/README.md` from the runbook templates for the chosen direction; add the Design section to `CLAUDE.md`.
-- [ ] Inventory every screen and state (`design/audits/<date>-inventory.md`), including widgets, App Intents snippets, tips, sheets, alerts, paywall, Settings.
-- [ ] `#Preview` per state under `#if DEBUG` with worst-case fixtures; render matrix per `references/audit.md`; contact sheets in `docs/screens/<date>-design-audit/`.
-- [ ] Record key flows per `motion.md` rule 12 (log a touch, open a person, onboarding), with a mid-transition tap and a Reduce Motion pass.
-- [ ] Stock-parts inventory with a verdict per part: keep stock (why), restyle with tokens, replace, or remove.
-- [ ] Blind critique: five lenses per area (Home and logging; person detail and settings; onboarding, paywall and system surfaces). Then `adversarial-ios-design` once, with the house-style overrides pinned.
-- [ ] Proposals, numbered and grouped (foundation; screens; widgets and system surfaces; notification wording; iconography and app icon; motion), each with problem and evidence, before and after renders, why, size, invariant risk, dependencies and an implementation spec.
-- [ ] Round 2 review page with Accept / Reject / Steer and notes, sorted close calls first; decisions mirrored into this table; stop for Brad.
+**This section is the whole scope of the unattended run** (working rules: the approved plan is the scope; never wait for input; anything that needs a check-in is skipped and listed in the run report as a decision for Brad). Resume point: the first unchecked box.
 
-### After Round 2
-- [ ] File accepted and steered proposals as issues in order: foundation, components, screens, motion and the signature moment, app icon. Each implementable via `/implement`, with before and after renders and rule-12 recordings for motion.
-- [ ] Update the launch plan: the redesign is its first phase; #65 (screenshots) and #389 (icon) depend on it.
-- [ ] Audit PR: spec docs, previews, inventory, contact sheets, prototype renders. Full test suite green on every commit. `/code-review` and `/security-review` run; stop at the merge gate.
-- [ ] New gotchas added to the `ios-design-pass` skill files.
+### How it starts
+Brad resets his weekly usage, then types the kickoff in this session (a typed turn, so nothing the run needs is blocked):
+> Start the KIT Round 2 overnight run: tasks/plans/2026-12-14-design-audit.md, section "Overnight run: Round 2". Unattended; follow its gates.
+
+### Start checks (run step 0)
+- [ ] `get_usage`: log the baseline in the run log. Weekly should be near 0; if it is above 45%, stop and say so.
+- [ ] `request_keep_awake` with `until: "session_idle"`. Brad keeps the lid open, the charger in, Xcode open on KIT, and the Claude app running.
+- [ ] Bridge alive: `python3 -I ~/.claude/skills/ios-design-pass/scripts/xbridge.py tool <sock> XcodeListWorkspaces '{}' 60`. If the socket is gone, restart it (`XB_ROOT=<repo> nohup python3 -I .../xbridge.py serve <sock> &`) and call `XcodeOpenWorkspace` through it; note the workspace id. If Xcode asks for approval, skip every render step and list it.
+- [ ] Agent files callable: the Agent tool's type list shows `kit-*`. If not (they were added mid-session), use `general-purpose` with `model` set as in the file and the prompt "Read `.claude/agents/<name>.md` and follow its body as your instructions; your assignment: …".
+- [ ] P6, if Brad kept it: `plan-reviewer` agent, HOLD mode, on this plan. Apply fixes that don't change scope; list the rest. Skip if Brad struck P6.
+
+### Gates (check at every phase end and before every lane launch)
+- **5-hour window:** launch a lane only if the current reading plus its estimate stays at or under 80%. Estimates to start from (log actuals): Opus prototyper 8-12 points, Sonnet builder 3-6, Opus lens 2-4, Sonnet code lens 2-3, adversarial reviewer 8-12, orchestrator 1-2 per phase. At 80%: launch nothing, let lanes in flight finish, then wait for the reset with one background Bash command `until [ $(date +%s) -ge <resetsAt epoch + 120> ]; do sleep 60; done` and resume at the next box. A lane in flight is never killed for the gate.
+- **Weekly:** at 50%, finish the step in hand, commit what is green, write the run report and the morning reminder, and stop.
+- **Orchestrator context:** open images only for the hybrid check (phase A) and proposal triage (phase H); never print raw logs or JSON; lanes report in at most 10 lines; log readings, not narration.
+- **Say "stop at X% used"**, never "X% remaining".
+
+### Lanes and how to check them
+- This session, compacted, is the orchestrator (Opus). It writes assignments, runs bash-only steps (render matrix, contact sheets, commits, tests), verifies, triages and writes the pages.
+- Lanes are agent-file subagents launched in the background. Writers in the main checkout run one at a time (they share the Xcode build). Read-only lenses may run three at a time.
+- An assignment is the agent name plus a few lines: area, inventory ids, files, output path, `XB_WORKSPACE`, `XB_SOCK`, render folder, ceiling.
+- Checking: build lanes get an evidence check (render OK counts, `build-for-testing` result, `git status` shows only their files) and one spot check aimed at a doubt; never rerun their runs. Critique claims become proposals only after the orchestrator opens the cited tile.
+- No child sessions, no pushes, no merges, no PRs. Private artifacts and the two approved GitHub issues (S3) are the only things published.
+
+### Branch choreography
+- Before any checkout: restore `project.pbxproj` if Xcode rewrote it (`git checkout HEAD -- StayInTouch/StayInTouch.xcodeproj/project.pbxproj`), and commit or stash lane output.
+- `design-lab` is rebased onto `feature/design-audit` before phase A and again before phase I (only DesignLab files differ).
+- Renders and sheets are made in the scratchpad (`renders/r2/…`) and only contact sheets are committed, under `docs/screens/2026-12-15-design-audit/` on `feature/design-audit`.
+- Every commit to `feature/design-audit` is followed by the full unit suite in the background: `perl -e 'alarm 2700; exec @ARGV' xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max,OS=27.2' -sdk iphonesimulator -derivedDataPath /private/tmp/claude-501/s/907370551534/scratchpad/dd-tests -skip-testing:StayInTouchUITests -test-timeouts-enabled YES -default-test-execution-time-allowance 120 test`. A red run is fixed before the next commit or the failing preview file is reverted and listed.
+
+### Phases (in order)
+**A. Hybrid prototypes** (`design-lab`, one `kit-prototyper` lane)
+- [ ] Rebase `design-lab` onto `feature/design-audit`.
+- [ ] Assignment: `DLHybrid.swift` with Home, person detail and onboarding 1 in the hybrid (H1-H4, H6), stamps from `DLStamp`, postmark from `DLPostmarkView`; fix `DLIcons.swift` envelope-tick geometry (H5). Previews: home, detail, onboarding, icon. Renders light, dark, and Home and detail at AX 5.
+- [ ] Orchestrator opens the sheet once: stamps readable at row size, stamp edge visible on paper in both modes, onboarding description two lines, tick geometry exact. One fix round at most; then commit on `design-lab`.
+- [ ] Copy the sheet to `docs/screens/2026-12-15-design-audit/hybrid/`.
+
+**B. Spec** (`feature/design-audit`, orchestrator)
+- [ ] `design/DESIGN.md` from the runbook template for the hybrid: purpose (convey who to reach out to; act: log), mode (working, editorial), the idea, a states table (Home buckets, detail status lines, empty, caught up, contacts denied, paused, snoozed, unavailable, birthday), type table (New York and SF Pro roles, sizes by text style, tabular figures, Bold Text), color table with jobs and contrast (H1 values), layout (register, stamps, page margins, corners), iconography (SF Symbols outline, the stamp and postmark components, the icon H5), voice ("Your turn", past due, two-line onboarding copy), verify-before-done.
+- [ ] `design/motion.md` from the template: spring tokens (bounce 0, 0.25-0.4 s), the signature moment H4, Reduce Motion rules, rule 12.
+- [ ] `design/references/README.md` from the template (format and the screens worth capturing; no screenshots needed tonight).
+- [ ] `CLAUDE.md`: a "Design" section pointing at `design/DESIGN.md` as the entry point for every UI change, plus the rule that behavior or UI-flow changes go to Brad in their own artifact.
+- [ ] Commit; tests.
+
+**C. Inventory** (`kit-inventory` lane)
+- [ ] Output `design/audits/2026-12-15-inventory.md`. Orchestrator checks the counts against the views folder; commit with phase D.
+
+**D. Fixtures and baseline previews** (`feature/design-audit`)
+- [ ] D1 `StayInTouch/StayInTouch/Previews/PreviewFixtures.swift` (DEBUG): port `DLBaselineStore` and the fixture specs from `design-lab`'s `DLFixtures.swift`, plus a 100-person list, a contacts-denied settings row, Pro and free `PurchaseManager`s, and a Bold Text wrapper (`.environment(\.legibilityWeight, .bold)`). One `kit-preview-builder` lane with fixtures as its only file.
+- [ ] D2 Home and logging previews (Home states, search, filter, empty, caught up, fresh start, select mode, log sheet, bulk log, toasts).
+- [ ] D3 Person detail and its sheets (normal mode where possible; contact settings sheet, birthday, cadence, groups, edit touch, unavailable, paused, snoozed).
+- [ ] D4 Onboarding, paywall (free and Pro), Settings and its screens, Contacts tab.
+- [ ] D5 Widgets (each family and state), App Intents snippets, tips.
+- [ ] Each lane runs `build-for-testing`; after D5: commit, tests.
+
+**E. Render matrix** (orchestrator, bash only)
+- [ ] Every baseline preview in light and dark at the default size, light AX 3, dark AX 5, and increased contrast; the Bold Text previews; Home and detail on iPhone 17e and iPhone 18 Pro Max for width. Use `render.py`; never read PNGs here.
+- [ ] Contact sheets per state with ffmpeg (`references/audit.md`), committed under `docs/screens/2026-12-15-design-audit/baseline/`; commit, tests.
+
+**F. Flows** (orchestrator, attached simulator)
+- [ ] Build and launch the current app (`-uiTesting` gives an in-memory store and onboarding). Record with `xcrun simctl io <udid> recordVideo`: onboarding first two steps, then Sample data; open a person; log a touch from Home (swipe) and from detail. Add a mid-transition tap and a Reduce Motion pass (`xcrun simctl spawn <udid> defaults write com.apple.Accessibility ReduceMotionEnabled -bool true`, relaunch, set back to false after).
+- [ ] Frame strips by timestamp (`references/audit.md`). If the simulator tools block, skip the phase and list it.
+
+**G. Critique** (read-only lanes, up to three at once; outputs in `design/audits/2026-12-15-critique/`)
+- [ ] G1 Stock-parts verdicts: one `kit-lens` lane, all areas.
+- [ ] G2 Lenses 1-3 (spec and house style; HIG and accessibility; layout and hierarchy) for each area: Home and logging; person detail and settings; onboarding, paywall and system surfaces. Nine `kit-lens` lanes. The spec they judge against is the hybrid DESIGN.md, so they also say how far today's app is from it.
+- [ ] G3 Lens 4 (motion) once on the flow strips; skip if F was skipped.
+- [ ] G4 Lens 5 (API correctness) per area: three `kit-code-lens` lanes.
+- [ ] G5 `adversarial-ios-design` once: read its `SKILL.md`, `gotchas.md` and `metadata.json` in the orchestrator, pin the house-style overrides (`color-system-backgrounds`, `color-label-ladder`, plus any rule that fails only because of the hybrid's paper color or serif), then one `kit-lens` lane runs its reviewer protocol with a 400K ceiling.
+
+**H. Triage and proposals** (orchestrator)
+- [ ] Dedupe all findings into the triage table below (finding, class, size, evidence, source, fix direction). Open the cited tile for every finding that becomes a proposal.
+- [ ] Number proposals and group them: foundation (tokens, type, color, the stamp and postmark components, iOS 26 target); screens (Home, person detail, logging, onboarding, paywall, Settings); widgets and system surfaces; notification wording; iconography and the app icon; motion. Each gets: problem with evidence, proposal, why (principle, house style or HIG), size, invariant risk (I-numbers), dependencies, and an implementation spec (files and views, tokens, acceptance renders and states, motion spec, tests affected).
+- [ ] Mark each proposal "visual only" or "changes behavior or a UI flow" (R1.2 rule). Sort the second kind into strong recommendations and genuinely close calls.
+- [ ] Bugs found by the critique are listed for filing after Brad's OK (not filed tonight), except S3.
+- [ ] Write `design/audits/2026-12-15-proposals.md`; commit, tests.
+
+**I. After renders** (`design-lab`, `kit-prototyper` lanes, one group at a time)
+- [ ] Rebase `design-lab`. For each proposal group, an after preview per proposal next to its before, rendered light and dark (AX 5 where type or layout changes). Orchestrator checks each group's sheet once.
+- [ ] Commit on `design-lab`; copy the before-and-after sheets to `docs/screens/2026-12-15-design-audit/proposals/` on the audit branch.
+
+**J. Review pages** (orchestrator; template: `/private/tmp/claude-501/s/907370551534/scratchpad/review-r1/index.html`, publish from files, then declare `db`)
+- [ ] J1 "KIT redesign, round 2": visual proposals, each with before and after side by side, Accept / Reject / Steer and a note, saved to db `rulings`. Sorted close calls, then only-Brad items, then clear defaults with one accept-all.
+- [ ] J2 A separate new artifact, "KIT redesign, behavior and flow changes": only the proposals that change a behavior or a UI flow, sorted strong recommendations first (accept-all), then close calls, each naming the invariants it touches.
+- [ ] Add every proposal to the Decisions table with Brad's column blank; record both page URLs and slugs here.
+
+**K. Bugs I44 and I46** (S3; skip if the weekly gate is near)
+- [ ] For each, on a local branch from `origin/main` (`bug/i44-overdue-intent`, `bug/i46-widget-group-option`, never pushed): one failing unit test, run alone with `-only-testing`, output captured.
+- [ ] File each issue with `gh issue create` from the repo: the diagnosis (file:line), the test code and its failing output, and the fix direction. Return to `feature/design-audit`.
+
+**L. Run report and wrap** (orchestrator)
+- [ ] Run log complete; usage per phase; what was skipped and why, as numbered decisions for Brad.
+- [ ] Apple Reminders, list `Claude`: "Review KIT redesign round 2 pages" with both URLs and this plan's path, due 09:00 the next morning (never between 22:00 and 09:00), then `~/.claude/bin/reminder-alert <id>` and check the `Alarms:` line.
+- [ ] Plan status `round 2 ready for Brad`; final message: the two pages, the decisions, what is open.
+
+### Run log
+| Time | Phase | 5-hour % | Weekly % | Note |
+|---|---|---|---|---|
+| 2026-12-15 00:05 (prep) | prep | 53 | 97 | Round 1 rulings read; prep before Brad's reset |
+
+### Triage table (filled in phase H)
+| # | Finding | Class | Size | Evidence | Source | Fix direction | Issue |
+|---|---|---|---|---|---|---|---|
+
+### After Round 2 (attended, after Brad's decisions)
+- [ ] File accepted and steered proposals as issues in order: foundation (iOS 26 target, tokens, type, color, stamp and postmark components, icon set), then components, then screens, then motion and the signature moment, then the app icon. Each implementable through `/implement`, with before and after renders in its PR body and `motion.md` rule 12 recordings for any motion change.
+- [ ] Update the launch plan: the redesign becomes its first phase, ahead of the remaining launch work; App Store screenshots (#65) and the icon (#389) depend on it.
+- [ ] Audit PR from `feature/design-audit`: spec docs, previews, inventory, contact sheets, prototype renders. Full suite green on every commit. `/code-review` in the main session (KIT CLAUDE.md: review skills run directly, not nested); `/security-review` likewise, attended, since inline it ends the turn. Stop at the merge gate.
+- [ ] Gotchas from the run added to the `ios-design-pass` skill files.
