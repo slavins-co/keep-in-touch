@@ -40,6 +40,36 @@ final class NotificationSchedulerTests: XCTestCase {
         try await super.tearDown()
     }
 
+    // MARK: - Overlapping runs
+
+    func testOverlappingRunsDoNotInterleave() async {
+        mockSettingsRepo.settings = makeSettingsWithNotifications(grouping: .perPerson)
+        mockCadenceRepo.cadences = [TestFactory.makeCadence(id: cadenceId)]
+        mockPersonRepo.people = [TestFactory.makePerson(
+            name: "Sample Person",
+            cadenceId: cadenceId,
+            lastTouchAt: Date(timeIntervalSinceNow: -30 * 86_400)
+        )]
+        let scheduler = sut!
+        let people = mockPersonRepo!
+        var second: Task<Void, Never>?
+        mockNotificationCenter.duringFirstSetBadge = { @MainActor in
+            // While the first run is mid-flight the person gets logged and a
+            // second run is requested.
+            people.people = []
+            second = Task { await scheduler.scheduleAll() }
+            for _ in 0..<50 { await Task.yield() }
+        }
+
+        await sut.scheduleAll()
+        await second?.value
+
+        XCTAssertTrue(
+            mockNotificationCenter.addedRequests.isEmpty,
+            "the older run must not add reminders after the newer one cleared them"
+        )
+    }
+
     // MARK: - Helpers
 
     private func makeSettingsWithNotifications(

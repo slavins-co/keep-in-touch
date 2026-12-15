@@ -189,6 +189,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         } else {
             // Only this field: other settings may have changed during the prompt.
             settings[keyPath: toggle] = previous
+            // Another save during the prompt may have stored the optimistic value.
+            save()
             showNotificationsSettingsAlert = true
         }
     }

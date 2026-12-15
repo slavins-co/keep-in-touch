@@ -74,6 +74,17 @@ final class LogConnectionActionHandlerTests: XCTestCase {
         XCTAssertNil(saved.snoozedUntil)
     }
 
+    func testLogClearsCustomDueDateSoTheReminderDoesNotComeBack() async throws {
+        var person = TestFactory.makePerson(name: "Sample Person")
+        person.customDueDate = Date(timeIntervalSinceNow: -86_400)
+        personRepo.people = [person]
+
+        await sut.handle(personId: person.id)
+
+        let saved = try XCTUnwrap(personRepo.savedPersons.first)
+        XCTAssertNil(saved.customDueDate)
+    }
+
     func testUnknownPersonDoesNotRescheduleOrSave() async {
         await sut.handle(personId: UUID())
 

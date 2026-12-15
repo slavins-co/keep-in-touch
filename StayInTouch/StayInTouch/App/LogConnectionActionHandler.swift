@@ -35,7 +35,7 @@ struct LogConnectionActionHandler {
     }
 
     func handle(personId: UUID) async {
-        guard var person = personRepository.fetch(id: personId) else { return }
+        guard let person = personRepository.fetch(id: personId) else { return }
 
         let now = Date()
         let touch = TouchEvent(
@@ -51,12 +51,9 @@ struct LogConnectionActionHandler {
 
         do {
             try touchEventRepository.save(touch)
-            person.lastTouchAt = now
-            person.lastTouchMethod = .other
-            person.lastTouchNotes = nil
-            person.snoozedUntil = nil
-            person.modifiedAt = now
-            try personRepository.save(person)
+            // Same headline rule as in-app and Siri logging: also clears a
+            // snooze or custom due date that would bring the reminder back.
+            try personRepository.save(BulkLogTouchUseCase.applyTouch(to: person, event: touch, now: now))
         } catch {
             AppLogger.logError(error, category: AppLogger.notifications, context: "LogConnectionActionHandler.handle")
             return

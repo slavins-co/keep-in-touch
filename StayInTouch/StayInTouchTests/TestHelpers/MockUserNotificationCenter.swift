@@ -75,7 +75,14 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
         }
     }
 
+    /// Runs once, inside the first `setBadgeCount`, to hold a run part way.
+    var duringFirstSetBadge: (@MainActor @Sendable () async -> Void)?
+
     func setBadgeCount(_ newBadgeCount: Int) async throws {
+        if let hook = duringFirstSetBadge {
+            duringFirstSetBadge = nil
+            await hook()
+        }
         lock.withLock {
             _badgeCounts.append(newBadgeCount)
             _operations.append(.setBadge(newBadgeCount))

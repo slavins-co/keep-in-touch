@@ -908,6 +908,7 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
 
         XCTAssertFalse(sut.settings.digestEnabled)
         XCTAssertEqual(sut.settings.digestDay, .monday)
+        XCTAssertEqual(settingsRepo.settings?.digestEnabled, false)
     }
 
     func testToggleTapWhileDeniedKeepsStoredPreference() async {
