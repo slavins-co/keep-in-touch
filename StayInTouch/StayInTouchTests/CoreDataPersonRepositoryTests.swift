@@ -176,6 +176,33 @@ final class CoreDataPersonRepositoryTests: XCTestCase {
         XCTAssertTrue(results.isEmpty)
     }
 
+    /// I44: the Overdue intent calls `fetchOverdue`, which compares `lastTouchAt` to a cadence cutoff
+    /// and never reads `customDueDate`. Home uses `PersonStatusService`, where a custom due date replaces the cadence.
+    func testFetchOverdueHonorsCustomDueDateLikeHome() throws {
+        let cadenceId = UUID()
+        let cadence = TestFactory.makeCadence(id: cadenceId, name: "Monthly", frequencyDays: 30)
+        try CoreDataCadenceRepository(context: context).save(cadence)
+
+        let cal = Calendar.current
+        let now = Date()
+        var person = makePerson(
+            name: "CustomDueYesterdayTouch",
+            cadenceId: cadenceId,
+            isPaused: false,
+            isTracked: true,
+            lastTouchAt: cal.date(byAdding: .day, value: -1, to: now)!
+        )
+        person.customDueDate = cal.date(byAdding: .day, value: -3, to: now)!
+        try repo.save(person)
+
+        // Home's source of truth: custom due date passed, so overdue.
+        let homeOverdue = PersonStatusService(referenceDate: now).overduePeople([person], cadences: [cadence])
+        XCTAssertEqual(homeOverdue.map(\.displayName), ["CustomDueYesterdayTouch"], "precondition: Home counts this person as overdue")
+
+        let intentOverdue = repo.fetchOverdue(referenceDate: now)
+        XCTAssertEqual(intentOverdue.map(\.displayName), ["CustomDueYesterdayTouch"], "fetchOverdue (Overdue intent) should agree with Home")
+    }
+
     // MARK: - snoozedCount (#334)
 
     func testSnoozedCountCountsOnlyActiveSnoozes() throws {
