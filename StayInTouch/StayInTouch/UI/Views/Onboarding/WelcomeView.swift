@@ -24,7 +24,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                 WelcomeFeatureRow(systemImage: Symbols.people, text: "See who you haven't talked to lately")
                 WelcomeFeatureRow(systemImage: Symbols.bell, text: "Get a gentle reminder when it's time")
-                WelcomeFeatureRow(systemImage: Symbols.lock, text: "Your people and notes stay on this iPhone")
+                WelcomeFeatureRow(systemImage: Symbols.lock, text: "Your people and notes stay on this device")
             }
         } actions: {
             Button(action: viewModel.goToContactsPermission) {

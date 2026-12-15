@@ -969,6 +969,43 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(sampleCount(in: stack), 0)
         XCTAssertEqual(settingsRepo.settings?.demoModeEnabled, false)
     }
+
+    // MARK: - No surprise jumps to the picker (#401)
+
+    func testReturningWithAccessUnchangedStaysOnRequiredScreen() async {
+        let vm = makeContactsVM(status: StatusBox(.authorized), granted: true)
+        vm.skipContactsPermission()
+
+        await vm.contactsAuthorizationMayHaveChanged()
+
+        XCTAssertEqual(vm.step, .contactsRequired)
+    }
+
+    func testMovingOnDuringContactsRequestCancelsThePickerPush() async throws {
+        let requests = RequestCounter()
+        let vm = makeContactsVM(status: StatusBox(.authorized), granted: true, requests: requests)
+        vm.goToContactsPermission()
+        let request = Task { await vm.requestContactsPermission() }
+        while await requests.count == 0 { try await Task.sleep(for: .milliseconds(5)) }
+
+        vm.skipContactsPermission()
+        await request.value
+
+        XCTAssertEqual(vm.path, [.contactsPermission, .contactsRequired])
+    }
+
+    func testMovingOnDuringRequiredRequestCancelsThePickerPush() async throws {
+        let requests = RequestCounter()
+        let vm = makeContactsVM(status: StatusBox(.authorized), granted: true, requests: requests)
+        vm.skipContactsPermission()
+        let request = Task { await vm.requestContactsPermissionFromRequired() }
+        while await requests.count == 0 { try await Task.sleep(for: .milliseconds(5)) }
+
+        vm.continueWithoutContacts()
+        await request.value
+
+        XCTAssertEqual(vm.step, .notificationsPermission)
+    }
 }
 
 /// Mutable Contacts status for tests that change it mid-flow.

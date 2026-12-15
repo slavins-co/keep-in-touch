@@ -256,15 +256,15 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         guard !isRequestingContacts else { return }
         isRequestingContacts = true
         defer { isRequestingContacts = false }
+        let origin = step
         let granted = await requestContactsAccess()
         refreshContactsStatus()
         if granted {
             AnalyticsService.track("onboarding.contacts.granted")
-            await loadContacts()
-            pushAndNavigate(to: .contactPicker)
+            await showPicker(from: origin)
         } else {
             AnalyticsService.track("onboarding.contacts.denied")
-            pushAndNavigate(to: .contactsRequired)
+            if step == origin { pushAndNavigate(to: .contactsRequired) }
         }
     }
 
@@ -272,25 +272,37 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         guard !isRequestingContacts else { return }
         isRequestingContacts = true
         defer { isRequestingContacts = false }
+        let origin = step
         let granted = await requestContactsAccess()
         refreshContactsStatus()
         if granted {
-            await loadContacts()
-            pushAndNavigate(to: .contactPicker)
+            await showPicker(from: origin)
         }
     }
 
+    /// Loads the shared contacts, then opens the picker, unless the user moved
+    /// to another step while the request or the load was still running.
+    private func showPicker(from origin: Step) async {
+        await loadContacts()
+        guard step == origin else { return }
+        pushAndNavigate(to: .contactPicker)
+    }
+
     /// Re-reads Contacts authorization when the app becomes active (the user
-    /// may have changed it in Settings). If access is now granted while the
+    /// may have changed it in Settings). If access was newly granted while the
     /// Contacts Required screen is showing, continues to the picker.
     func contactsAuthorizationMayHaveChanged() async {
+        let hadAccess = Self.grantsAccess(contactsStatus)
         refreshContactsStatus()
         guard step == .contactsRequired, !isRequestingContacts else { return }
-        guard contactsStatus == .authorized || ContactImportService.isLimitedAccess(contactsStatus) else { return }
+        guard !hadAccess, Self.grantsAccess(contactsStatus) else { return }
         isRequestingContacts = true
         defer { isRequestingContacts = false }
-        await loadContacts()
-        pushAndNavigate(to: .contactPicker)
+        await showPicker(from: .contactsRequired)
+    }
+
+    private static func grantsAccess(_ status: CNAuthorizationStatus) -> Bool {
+        status == .authorized || ContactImportService.isLimitedAccess(status)
     }
 
     /// The quiet way past Contacts Required: no access, no sample people.

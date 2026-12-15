@@ -102,6 +102,7 @@ struct OnboardingPrimaryLabel: View {
 
     var body: some View {
         Text(title)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: DS.Spacing.tapTarget)
+            .contentShape(Rectangle())
     }
 }
