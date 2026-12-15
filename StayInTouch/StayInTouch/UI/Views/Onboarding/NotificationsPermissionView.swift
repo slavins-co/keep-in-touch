@@ -10,7 +10,7 @@ import SwiftUI
 /// Last onboarding step. Its primary button carries the one signature
 /// moment: when onboarding completes with notifications granted, the trailing
 /// arrow becomes a checkmark with a success haptic, then ContentView
-/// cross-fades to Home. "Not Now" or a denial finishes without it.
+/// cross-fades to Home. A denial in the system prompt finishes without it.
 struct NotificationsPermissionView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
@@ -22,14 +22,12 @@ struct NotificationsPermissionView: View {
             OnboardingHeroSymbol(systemName: "bell.badge")
         } actions: {
             Button(action: allowNotifications) {
-                FinishButtonLabel(title: "Allow Notifications", isFinished: viewModel.celebratesFinish)
+                FinishButtonLabel(title: "Continue", isFinished: viewModel.celebratesFinish)
             }
             .buttonStyle(.borderedProminent)
-
-            Button(action: viewModel.skipNotifications) {
-                OnboardingSecondaryLabel(title: "Not Now")
-            }
-            .buttonStyle(.borderless)
+            // No "Not Now" and a neutral "Continue": App Review (5.1.1(iv))
+            // expects a pre-permission screen to always lead to the system
+            // prompt. Declining there still finishes onboarding.
         }
         // Not `.disabled`: a greyed-out button would mute the finish moment.
         // The view model also guards against a second request.
@@ -44,7 +42,7 @@ struct NotificationsPermissionView: View {
     }
 }
 
-/// "Allow Notifications" with a trailing arrow that becomes a checkmark when
+/// The finish button title with a trailing arrow that becomes a checkmark when
 /// onboarding finishes. The symbol replace honors Reduce Motion through
 /// `.motion(value:)`: with it on, the checkmark simply appears.
 private struct FinishButtonLabel: View {
