@@ -26,10 +26,11 @@ struct RepositoryPersonRemovalStore: PersonRemovalStore {
     let touchEventRepository: TouchEventRepository
 
     func remove(_ person: Person) throws -> PersonRemovalUseCase.RemovedPerson {
+        let snapshot = personRepository.fetch(id: person.id) ?? person
         let events = touchEventRepository.fetchAll(for: person.id)
         try touchEventRepository.batchDelete(ids: events.map(\.id))
         try personRepository.delete(id: person.id)
-        return PersonRemovalUseCase.RemovedPerson(person: person, touchEvents: events)
+        return PersonRemovalUseCase.RemovedPerson(person: snapshot, touchEvents: events)
     }
 
     func restore(_ removed: PersonRemovalUseCase.RemovedPerson) throws {

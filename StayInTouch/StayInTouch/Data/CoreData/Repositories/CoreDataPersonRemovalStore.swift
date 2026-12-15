@@ -26,10 +26,20 @@ final class CoreDataPersonRemovalStore: PersonRemovalStore, @unchecked Sendable 
                 let eventRequest: NSFetchRequest<TouchEventEntity> = TouchEventEntity.fetchRequest()
                 eventRequest.predicate = NSPredicate(format: "personId == %@", personId as CVarArg)
                 eventRequest.sortDescriptors = [NSSortDescriptor(key: "at", ascending: false)]
+                eventRequest.shouldRefreshRefetchedObjects = true
                 let eventEntities = try context.fetch(eventRequest)
                 let events = eventEntities.map { $0.toDomain() }
                 eventEntities.forEach { context.delete($0) }
-                if let personEntity = fetchEntityByID(request: PersonEntity.fetchRequest(), id: personId, in: context) {
+                // Snapshot what is stored, not the caller's copy: a widget or
+                // intent may have logged a touch since the screen loaded.
+                let personRequest: NSFetchRequest<PersonEntity> = PersonEntity.fetchRequest()
+                personRequest.shouldRefreshRefetchedObjects = true
+                var snapshot = person
+                if let personEntity = fetchEntityByID(request: personRequest, id: personId, in: context) {
+                    // Drop any cached copy, so both the snapshot and the delete
+                    // work from the stored row.
+                    context.refresh(personEntity, mergeChanges: false)
+                    snapshot = personEntity.toDomain()
                     context.delete(personEntity)
                 }
                 do {
@@ -38,7 +48,7 @@ final class CoreDataPersonRemovalStore: PersonRemovalStore, @unchecked Sendable 
                     context.rollback()
                     throw error
                 }
-                return PersonRemovalUseCase.RemovedPerson(person: person, touchEvents: events)
+                return PersonRemovalUseCase.RemovedPerson(person: snapshot, touchEvents: events)
             }
         } catch {
             throw RepositoryError.deleteFailed(entity: "Person", id: personId, underlying: error)

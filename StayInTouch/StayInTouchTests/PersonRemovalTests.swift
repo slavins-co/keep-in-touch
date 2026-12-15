@@ -178,6 +178,61 @@ final class PersonRemovalTests: XCTestCase {
         XCTAssertEqual(events.fetchAll(for: other.id).map(\.id), [otherEvent.id])
     }
 
+    // MARK: - Snapshot freshness (#406 review)
+
+    func test_remove_snapshotsTheStoredPersonNotTheCallersCopy() throws {
+        let touchedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        var stored = person!
+        stored.lastTouchAt = touchedAt
+        personRepo.people = [stored]
+
+        let removed = try useCase.remove(person)
+
+        XCTAssertEqual(removed.person.lastTouchAt, touchedAt)
+    }
+
+    func test_coreDataStore_snapshotSeesWritesFromAnotherContext() throws {
+        let stack = CoreDataTestStack()
+        let context = stack.container.viewContext
+        let people = CoreDataPersonRepository(context: context)
+        try people.save(person)
+        // Keep the object registered in the view context, as an open screen does.
+        let registered = try XCTUnwrap(context.fetch(PersonEntity.fetchRequest()).first)
+        XCTAssertNil(registered.lastTouchAt)
+
+        let touchedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        var touched = person!
+        touched.lastTouchAt = touchedAt
+        try CoreDataPersonRepository(context: stack.container.newBackgroundContext()).save(touched)
+
+        let removed = try CoreDataPersonRemovalStore(context: context).remove(person)
+
+        XCTAssertEqual(removed.person.lastTouchAt, touchedAt)
+        withExtendedLifetime(registered) {}
+    }
+
+    // MARK: - A removed person stays removed (#406 review)
+
+    func test_viewModel_ignoresEditsAfterRemoval() {
+        let sut = makeViewModel()
+        _ = sut.removePerson()
+        let savesAfterRemoval = personRepo.savedPersons.count
+
+        sut.saveNextTouchNotes("Ask about the trip")
+        sut.logTouch(method: .call, notes: nil, date: Date())
+
+        XCTAssertEqual(personRepo.savedPersons.count, savesAfterRemoval)
+        XCTAssertNil(personRepo.fetch(id: person.id))
+        XCTAssertTrue(touchRepo.events.isEmpty)
+    }
+
+    func test_removalRunsOnlyOnceNoAlertIsUp() {
+        XCTAssertFalse(PersonDetailView.isRemovalReady(requested: false, alert: nil, settingsAlert: nil))
+        XCTAssertFalse(PersonDetailView.isRemovalReady(requested: true, alert: .removeConfirm, settingsAlert: nil))
+        XCTAssertFalse(PersonDetailView.isRemovalReady(requested: true, alert: nil, settingsAlert: .removeConfirm))
+        XCTAssertTrue(PersonDetailView.isRemovalReady(requested: true, alert: nil, settingsAlert: nil))
+    }
+
     // MARK: - Toast timing
 
     func test_toastDuration_extendsOnlyForActionUnderVoiceOver() {

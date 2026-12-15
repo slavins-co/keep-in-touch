@@ -55,6 +55,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let messengerAvailability: MessengerAvailabilityChecking
     /// Removal and Undo both go through this one store.
     private let removalStore: PersonRemovalStore
+    /// Set once the person is deleted; later writes are ignored (#406 review).
+    private(set) var isRemoved = false
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -325,7 +327,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func logTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         AnalyticsService.track("connection.logged", parameters: ["method": method.rawValue])
         let now = Date()
         let touch = TouchEvent(
@@ -351,7 +353,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func updateTouch(_ touch: TouchEvent, method: TouchMethod, notes: String?, timeOfDay: TimeOfDay? = nil) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updatedTouch = touch
         updatedTouch.method = method
         updatedTouch.timeOfDay = timeOfDay
@@ -373,7 +375,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func deleteTouch(_ touch: TouchEvent) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         AnalyticsService.track("connection.deleted")
         handleRepositoryWrite("PersonDetailViewModel.deleteTouch", fallback: .deleteFailed("PersonDetail")) {
             try touchRepository.delete(id: touch.id)
@@ -419,9 +421,12 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         if isPreview { return nil }
         AnalyticsService.track("person.deleted")
         let useCase = removalUseCase
-        return handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
+        let removed = handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
             try useCase.remove(person)
         }
+        // The sheet may still be up; an edit there must not re-create them.
+        if removed != nil { isRemoved = true }
+        return removed
     }
 
     /// Resolves which messenger should handle a `.message` tap for the current person.
@@ -591,6 +596,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// HomeView, ContactsListView) still see every mutation — the debounce on
     /// the scheduler side coalesces bursts without dropping any.
     private func savePerson(_ updated: Person) {
+        if isRemoved { return }
         let previous = person
         handleRepositoryWrite("PersonDetailViewModel.savePerson", fallback: .saveFailed("PersonDetail")) {
             try personRepository.save(updated)

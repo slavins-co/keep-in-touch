@@ -37,7 +37,7 @@ enum PersonDetailSheet: Identifiable {
 
 // MARK: - Alert presentations
 
-enum PersonDetailAlert: Identifiable {
+enum PersonDetailAlert: Identifiable, Equatable {
     case resumePrompt
     case deleteConfirm(TouchEvent)
     case removeConfirm
