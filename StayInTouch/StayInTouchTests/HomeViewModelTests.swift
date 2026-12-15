@@ -171,6 +171,21 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertFalse(vm.showsAllCaughtUpBanner, "The Next up summary replaces the banner so the two never stack")
     }
 
+    func testSummary_nextUpIsASnoozeEndingBeforeAnyDueDate() {
+        let cadenceId = UUID()
+        let day: (Int) -> Date = { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
+        var snoozed = makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: day(-60))
+        snoozed.snoozedUntil = day(1)
+        let notSnoozed = makePerson(name: "Bob", cadenceId: cadenceId, groupIds: [], lastTouchAt: day(-1))
+        let vm = HomeViewModel(
+            personRepository: InMemoryPersonRepository(people: [snoozed, notSnoozed]),
+            cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
+            groupRepository: InMemoryGroupRepository(groups: []),
+            settingsRepository: InMemorySettingsRepository()
+        )
+        XCTAssertEqual(vm.summary?.headline, "Next up: Alice, tomorrow")
+    }
+
     func testShowsAllCaughtUpBanner_noSummary_true() {
         let cadenceId = UUID()
         let recent = Calendar.current.date(byAdding: .day, value: -1, to: Date())!

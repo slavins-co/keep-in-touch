@@ -283,15 +283,18 @@ final class HomeViewModel: ObservableObject {
         }
         var nextUp: NextUp?
         if overduePeople.isEmpty && dueSoonPeople.isEmpty {
-            let calculator = FrequencyCalculator()
             let now = Date()
-            nextUp = allGoodPeople
-                .filter { !$0.isSnoozed(at: now) }
-                .compactMap { person -> NextUp? in
-                    guard let days = calculator.daysUntilDue(for: person, cadencesById: cadencesById) else { return nil }
-                    return NextUp(name: person.displayName, daysUntilDue: days)
-                }
-                .min { $0.daysUntilDue < $1.daysUntilDue }
+            let service = PersonStatusService(referenceDate: now)
+            // With everyone snoozed there is nothing to name. Otherwise a
+            // snooze that ends first is next, matching the "Later" order.
+            if allGoodPeople.contains(where: { !$0.isSnoozed(at: now) }) {
+                nextUp = allGoodPeople
+                    .compactMap { person -> NextUp? in
+                        guard let days = service.daysUntilAttention(for: person, cadencesById: cadencesById) else { return nil }
+                        return NextUp(name: person.displayName, daysUntilDue: days)
+                    }
+                    .min { $0.daysUntilDue < $1.daysUntilDue }
+            }
         }
         summary = Self.summary(overdueCount: overduePeople.count, dueSoonCount: dueSoonPeople.count, nextUp: nextUp)
     }

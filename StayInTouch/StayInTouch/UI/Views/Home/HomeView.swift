@@ -262,16 +262,24 @@ struct HomeView: View {
             }
             .tint(DS.Colors.accent)
         }
+        // Single-person actions are off during multi-select, so a catch-up
+        // being batch-logged can't also be logged on its own.
         .contextMenu {
-            Button("Log", systemImage: "checkmark.circle") {
-                personToLog = person
-            }
-            Button("Open", systemImage: "person.crop.circle") {
-                selectPerson(person)
+            if !selectionCoordinator.isSelectMode {
+                Button("Log", systemImage: "checkmark.circle") {
+                    personToLog = person
+                }
+                Button("Open", systemImage: "person.crop.circle") {
+                    selectPerson(person)
+                }
             }
         }
-        .accessibilityAction(named: "Log connection") {
-            personToLog = person
+        .accessibilityActions {
+            if !selectionCoordinator.isSelectMode {
+                Button("Log connection") {
+                    personToLog = person
+                }
+            }
         }
     }
 

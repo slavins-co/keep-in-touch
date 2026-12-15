@@ -83,6 +83,14 @@ struct PersonStatusService {
         return (overdue, dueSoon, onTrack)
     }
 
+    /// Days until the person next needs attention. A snoozed person resurfaces
+    /// when the snooze ends, even if their due date has already passed.
+    func daysUntilAttention(for person: Person, cadencesById: [UUID: Cadence]) -> Int? {
+        guard let due = calculator.daysUntilDue(for: person, cadencesById: cadencesById) else { return nil }
+        guard let until = person.snoozedUntil, person.isSnoozed(at: calculator.referenceDate) else { return due }
+        return max(due, calculator.calendarDaysBetween(from: calculator.referenceDate, to: until))
+    }
+
     // MARK: - Private
 
     private func sortOverdue(_ lhs: Person, _ rhs: Person, cadencesById: [UUID: Cadence]) -> Bool {
@@ -100,8 +108,8 @@ struct PersonStatusService {
     }
 
     private func sortDueSoon(_ lhs: Person, _ rhs: Person, cadencesById: [UUID: Cadence]) -> Bool {
-        let lhsDays = daysUntilDue(for: lhs, cadencesById: cadencesById)
-        let rhsDays = daysUntilDue(for: rhs, cadencesById: cadencesById)
+        let lhsDays = daysUntilAttention(for: lhs, cadencesById: cadencesById) ?? Int.max
+        let rhsDays = daysUntilAttention(for: rhs, cadencesById: cadencesById) ?? Int.max
         if lhsDays != rhsDays {
             return lhsDays < rhsDays
         }
@@ -111,13 +119,5 @@ struct PersonStatusService {
             return (lhsDate ?? .distantPast) < (rhsDate ?? .distantPast)
         }
         return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-    }
-
-    /// Days until the person next needs attention. A snoozed person resurfaces
-    /// when the snooze ends, even if their due date has already passed.
-    private func daysUntilDue(for person: Person, cadencesById: [UUID: Cadence]) -> Int {
-        let due = calculator.daysUntilDue(for: person, cadencesById: cadencesById) ?? Int.max
-        guard let until = person.snoozedUntil, person.isSnoozed(at: calculator.referenceDate) else { return due }
-        return max(due, calculator.calendarDaysBetween(from: calculator.referenceDate, to: until))
     }
 }
