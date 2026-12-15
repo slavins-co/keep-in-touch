@@ -28,6 +28,11 @@ final class PurchaseManagerTests: XCTestCase {
         var hangLoad = false
         var loadCalls = 0
         var lagEntitlementReads = 0
+        /// Per-scan (delay, owned) answers, consumed in call order.
+        var scanScript: [(Duration, Set<String>)] = []
+        /// Slows every entitlement scan. Like the real `currentEntitlements`, a
+        /// scan cancelled part way through reports less than the user owns.
+        var scanDelay: Duration?
         /// Runs inside `purchase` before it returns, so a test can observe the
         /// manager's in-flight state (#410).
         var duringPurchase: (@MainActor @Sendable () -> Void)?
@@ -40,6 +45,14 @@ final class PurchaseManagerTests: XCTestCase {
             return products
         }
         func ownedProductIDs() async -> Set<String> {
+            if !scanScript.isEmpty {
+                let (delay, result) = scanScript.removeFirst()
+                try? await Task.sleep(for: delay)
+                return result
+            }
+            if let scanDelay {
+                do { try await Task.sleep(for: scanDelay) } catch { return [] }
+            }
             if lagEntitlementReads > 0 { lagEntitlementReads -= 1; return [] }
             return owned
         }
@@ -566,5 +579,112 @@ final class PurchaseManagerTests: XCTestCase {
         await manager.restore()
 
         XCTAssertEqual(manager.purchaseState, .purchased)
+    }
+
+    // MARK: - never lose Pro
+
+    func testLoadTimeout_slowEntitlementScan_neverClearsPro() async {
+        let gateway = FakeGateway()
+        gateway.owned = [ProConfig.proProductID]
+        gateway.scanDelay = .milliseconds(200)
+        gateway.hangLoad = true
+        let recorder = CacheRecorder()
+        let manager = makeManager(
+            gateway: gateway, grandfathered: false, recorder: recorder,
+            loadTimeout: .milliseconds(50)
+        )
+
+        await manager.loadProductAndRefresh()
+
+        XCTAssertEqual(manager.productState, .failed)
+        XCTAssertTrue(manager.isPro)
+        XCTAssertEqual(recorder.values, [true])
+    }
+
+    func testRefresh_cancelledScan_doesNotWriteFree() async {
+        let gateway = FakeGateway()
+        gateway.owned = [ProConfig.proProductID]
+        gateway.scanDelay = .seconds(5)
+        let recorder = CacheRecorder()
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: recorder)
+
+        let task = Task { await manager.refreshEntitlements() }
+        task.cancel()
+        await task.value
+
+        XCTAssertTrue(recorder.values.isEmpty)
+    }
+
+    func testRefresh_olderScanFinishingLast_doesNotOverwriteNewerResult() async {
+        let gateway = FakeGateway()
+        gateway.scanScript = [
+            (.milliseconds(200), []),
+            (.milliseconds(1), [ProConfig.proProductID]),
+        ]
+        let recorder = CacheRecorder()
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: recorder)
+
+        let older = Task { await manager.refreshEntitlements() }
+        while gateway.scanScript.count == 2 { await Task.yield() }
+        await manager.refreshEntitlements()
+        await older.value
+
+        XCTAssertTrue(manager.isPro)
+        XCTAssertEqual(recorder.values, [true])
+    }
+
+    // MARK: - Ask to Buy
+
+    func testForeground_afterPending_letsUserBuyAgain() async {
+        // A declined Ask to Buy sends no transaction, so pending must not stick.
+        let gateway = FakeGateway()
+        gateway.nextOutcome = .pending
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        await manager.purchase()
+
+        manager.appWillEnterForeground()
+
+        XCTAssertEqual(manager.purchaseState, .idle)
+        XCTAssertNil(manager.statusMessage)
+        gateway.nextOutcome = .success
+        await manager.purchase()
+        XCTAssertTrue(manager.isPro)
+    }
+
+    func testForeground_notPending_keepsStatusMessage() async {
+        let manager = makeManager(gateway: FakeGateway(), grandfathered: false, recorder: CacheRecorder())
+        await manager.restore()
+
+        manager.appWillEnterForeground()
+
+        XCTAssertEqual(manager.statusMessage, "No previous purchase found.")
+    }
+
+    func testRefresh_approvalArrivesWhilePending_clearsPending() async {
+        let gateway = FakeGateway()
+        gateway.nextOutcome = .pending
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        await manager.purchase()
+        gateway.owned = [ProConfig.proProductID]
+
+        await manager.refreshEntitlements()
+
+        XCTAssertEqual(manager.purchaseState, .purchased)
+        XCTAssertNil(manager.statusMessage)
+    }
+
+    func testPaywallAppeared_afterFailedLoad_triesAgain() async {
+        let gateway = FakeGateway()
+        gateway.loadError = PurchaseError.productNotFound
+        let manager = makeManager(gateway: gateway, grandfathered: false, recorder: CacheRecorder())
+        await manager.loadProductAndRefresh()
+        gateway.loadError = nil
+
+        manager.paywallAppeared()
+        for _ in 0..<200 where manager.productState.product == nil {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        XCTAssertEqual(manager.productState.product?.displayPrice, "$7.99")
     }
 }

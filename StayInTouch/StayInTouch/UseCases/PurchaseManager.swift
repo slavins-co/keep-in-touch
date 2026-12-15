@@ -72,6 +72,10 @@ final class PurchaseManager: ObservableObject {
     private var isLoadingProduct = false
     /// Bumped when a load starts or times out, so a stale load can't overwrite state.
     private var loadGeneration = 0
+    /// Orders entitlement scans, so an older scan that finishes late can't
+    /// overwrite what a newer one found.
+    private var scansStarted = 0
+    private var latestScanApplied = 0
     /// How long a product load may run before the paywall shows "Try Again" (#410).
     private let loadTimeout: Duration
     /// Pause before the one extra entitlement check after a purchase succeeds but
@@ -119,10 +123,18 @@ final class PurchaseManager: ObservableObject {
         Task { await self.loadProductAndRefresh() }
     }
 
-    /// Load the Pro product display info and refresh entitlement state. Gives up
-    /// after `loadTimeout` so a hung StoreKit call lands on `.failed` ("Try Again")
-    /// instead of an endless spinner.
+    /// Load the Pro product display info and refresh entitlement state. The two
+    /// run on separate tasks: only the price load has a timeout, so a slow App
+    /// Store can never cut an entitlement scan short.
     func loadProductAndRefresh() async {
+        let entitlements = Task { await self.refreshEntitlements() }
+        await loadProduct()
+        await entitlements.value
+    }
+
+    /// Gives up after `loadTimeout` so a hung StoreKit call lands on `.failed`
+    /// ("Try Again") instead of an endless spinner.
+    private func loadProduct() async {
         guard !isLoadingProduct else { return }
         isLoadingProduct = true
         loadGeneration += 1
@@ -138,13 +150,13 @@ final class PurchaseManager: ObservableObject {
         }
         let result = await work.value
         timeout.cancel()
-        guard generation == loadGeneration else { return } // timed out meanwhile
-        isLoadingProduct = false
+        // A price that arrives after the timeout is still good; a late failure isn't news.
+        guard generation == loadGeneration || result.product != nil else { return }
+        if generation == loadGeneration { isLoadingProduct = false }
         productState = result
     }
 
     private func fetchProductState() async -> ProductState {
-        await refreshEntitlements()
         do {
             let products = try await gateway.loadProducts(ids: [ProConfig.proProductID])
             if let product = products.first(where: { $0.id == ProConfig.proProductID }) {
@@ -175,23 +187,43 @@ final class PurchaseManager: ObservableObject {
             statusMessage = nil
             if purchaseState == .purchased { purchaseState = .idle }
         }
-        if productState == .loading && !isLoadingProduct {
+        if productState.product == nil && !isLoadingProduct {
             Task { await loadProductAndRefresh() }
         }
+    }
+
+    /// Let the user try again after an Ask to Buy request. A declined request
+    /// sends no transaction, so `pending` would otherwise last until the app is
+    /// quit. An approval still unlocks Pro through `transactionUpdates`.
+    func appWillEnterForeground() {
+        guard purchaseState == .pending else { return }
+        purchaseState = .idle
+        statusMessage = nil
     }
 
     /// Recompute `isPro` from grandfather status + owned products and write the
     /// authoritative entitlement cache (this is the only place that may clear Pro).
     func refreshEntitlements() async {
+        scansStarted += 1
+        let scan = scansStarted
         let owned = await gateway.ownedProductIDs()
+        guard scan > latestScanApplied else { return }
         let isGrandfathered = settingsRepository.fetch()?.isGrandfathered ?? false
         let pro = Entitlements.isPro(
             isGrandfathered: isGrandfathered,
             hasProPurchase: owned.contains(ProConfig.proProductID),
             grantsProForTesting: grantsProForTesting
         )
+        // A cancelled scan can end early and look like "owns nothing". It may
+        // grant Pro, never clear it.
+        if Task.isCancelled && !pro { return }
+        latestScanApplied = scan
         let changed = (pro != isPro)
         isPro = pro
+        if pro && purchaseState == .pending {
+            purchaseState = .purchased
+            statusMessage = nil
+        }
         writeCache(pro)
         // A StoreKit purchase/restore writes only the App Group cache - no Core
         // Data save fires, so the repository-layer WidgetRefresher never runs.
