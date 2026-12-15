@@ -26,6 +26,9 @@ struct PersonDetailView: View {
     @State private var settingsSheet: PersonDetailSheet?
     @State private var settingsAlert: PersonDetailAlert?
 
+    // Set by the remove confirmation; acted on once its alert is gone.
+    @State private var removalRequested = false
+
     // Inline toggles
     @State private var showFullHistory = false
     @State private var settingsExpanded: Bool
@@ -67,6 +70,12 @@ struct PersonDetailView: View {
 
     static func removedToastMessage(for person: Person) -> String {
         "Removed \(person.displayName)"
+    }
+
+    /// A confirmed removal waits until no alert is up: dismissing the sheet,
+    /// or presenting the failure alert, under a closing alert can be dropped.
+    static func isRemovalReady(requested: Bool, alert: PersonDetailAlert?, settingsAlert: PersonDetailAlert?) -> Bool {
+        requested && alert == nil && settingsAlert == nil
     }
 
     var body: some View {
@@ -150,6 +159,11 @@ struct PersonDetailView: View {
             contactSettingsSheet
         }
         .detailAlert($activeAlert, actions: alertActions(for:), message: alertMessage(for:))
+        .onChange(of: Self.isRemovalReady(requested: removalRequested, alert: activeAlert, settingsAlert: settingsAlert)) { _, ready in
+            guard ready else { return }
+            removalRequested = false
+            removeAndClose()
+        }
         .confirmationDialog("Choose a number", isPresented: $viewModel.showPhonePicker) {
             ForEach(viewModel.phoneNumbers) { phone in
                 Button("\(phone.label): \(phone.value)") {
@@ -334,7 +348,7 @@ struct PersonDetailView: View {
             Button("Delete", role: .destructive) { Haptics.medium(); viewModel.deleteTouch(touch) }
             Button("Cancel", role: .cancel) {}
         case .removeConfirm:
-            Button("Remove", role: .destructive) { removeAndClose() }
+            Button("Remove", role: .destructive) { Haptics.medium(); removalRequested = true }
             Button("Cancel", role: .cancel) {}
         case .removeFailed:
             Button("OK", role: .cancel) {}
@@ -577,13 +591,9 @@ struct PersonDetailView: View {
     /// (#406). Nothing is left pending on this view, so a swipe-down can
     /// neither lose nor force the removal.
     private func removeAndClose() {
-        Haptics.medium()
         guard let removed = viewModel.removePerson() else {
             // The error toast would sit behind this sheet, so say it here.
-            // Presented on the next turn, after the confirmation alert closes.
-            if !viewModel.isPreview {
-                Task { @MainActor in presentAlert(.removeFailed) }
-            }
+            if !viewModel.isPreview { presentAlert(.removeFailed) }
             return
         }
 
@@ -599,12 +609,9 @@ struct PersonDetailView: View {
             }
         }
 
-        // Dismiss on the next turn: the confirmation alert is still closing
-        // when this action runs, and dismissing under it can leave the sheet
-        // open over a deleted contact.
+        showContactSettings = false
+        dismiss()
         Task { @MainActor in
-            showContactSettings = false
-            dismiss()
             // Announce after the sheet's own screen change, which would cut it off.
             try? await Task.sleep(for: .milliseconds(600))
             AccessibilityNotification.Announcement("\(message). Undo available.").post()

@@ -55,8 +55,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let messengerAvailability: MessengerAvailabilityChecking
     /// Removal and Undo both go through this one store.
     private let removalStore: PersonRemovalStore
-    /// Set once the person is deleted; later saves are ignored (#407).
+    /// Set once the person is deleted; later writes are ignored (#406, #407).
     private(set) var isRemoved = false
+    /// Notes were saved without a `.personDidChange` post (#407).
+    private var hasQuietChanges = false
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -232,17 +234,21 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
     func saveNextTouchNotes(_ notes: String?) {
         if isPreview || isRemoved { return }
-        var updated = person
+        // Start from the stored row: a widget or intent may have logged a
+        // touch since this screen loaded.
+        var updated = personRepository.fetch(id: person.id) ?? person
         updated.nextTouchNotes = notes?.isEmpty == true ? nil : notes
         updated.modifiedAt = Date()
         // Quiet: the notes card saves per typing pause, and the one
         // list reload happens when the card disappears (#407).
         savePerson(updated, notify: false)
+        hasQuietChanges = true
     }
 
     /// Posts the one list refresh for notes saved quietly while typing.
     func notifyPersonChanged() {
-        if isPreview || isRemoved { return }
+        if isPreview || isRemoved || !hasQuietChanges { return }
+        hasQuietChanges = false
         NotificationCenter.default.post(name: .personDidChange, object: person.id)
     }
 
@@ -286,7 +292,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func resumeAndUpdateLastTouch(date: Date?) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updated = person
         updated.isPaused = false
         updated.modifiedAt = Date()
@@ -346,7 +352,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// never an older real one (#369).
     @discardableResult
     func saveNewTouch(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) -> TouchEvent? {
-        if isPreview { return nil }
+        if isPreview || isRemoved { return nil }
         let now = Date()
         let touch = TouchEvent(
             id: UUID(),
@@ -374,7 +380,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func updateTouch(_ touch: TouchEvent, method: TouchMethod, notes: String?, timeOfDay: TimeOfDay? = nil) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         var updatedTouch = touch
         updatedTouch.method = method
         updatedTouch.timeOfDay = timeOfDay
@@ -396,7 +402,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func deleteTouch(_ touch: TouchEvent) {
-        if isPreview { return }
+        if isPreview || isRemoved { return }
         AnalyticsService.track("connection.deleted")
         handleRepositoryWrite("PersonDetailViewModel.deleteTouch", fallback: .deleteFailed("PersonDetail")) {
             try touchRepository.delete(id: touch.id)
@@ -438,7 +444,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// for the Home undo toast. Nil in preview mode or when the write fails
     /// (the failure toast is already shown).
     @discardableResult
-    func removePerson() -> PersonRemovalUseCase.RemovedPerson? {
+    func removePerson() -> RemovedPerson? {
         if isPreview { return nil }
         AnalyticsService.track("person.deleted")
         let useCase = removalUseCase

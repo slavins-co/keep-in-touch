@@ -11,6 +11,7 @@ struct PersonConversationContextCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var draft: NextTouchNotesDraft
     @State private var nextTouchNotesText: String = ""
+    @State private var loadedNotes: String = ""
     @FocusState private var isNextTouchNotesFocused: Bool
 
     static let maxLength = 500
@@ -23,17 +24,20 @@ struct PersonConversationContextCard: View {
         })
     }
 
-    /// Saves only real changes, so loading the stored text into the field
-    /// does not write the person back.
-    /// What the field should hold after an edit. Text equal to what is stored
-    /// is the card loading it, not typing, so it is never clamped: older
-    /// notes longer than the limit must survive just opening the detail.
-    /// Only text the user typed is clamped.
-    static func normalizedEdit(_ newValue: String, stored: String?) -> String {
-        guard newValue != (stored ?? ""), newValue.count > maxLength else { return newValue }
-        return String(newValue.prefix(maxLength))
+    /// What the field should hold after an edit. `loaded` is the text the
+    /// field opened with: it must stay fixed while editing, because autosave
+    /// shrinks the stored note as the user deletes. Older notes can be longer
+    /// than the limit, and no edit may cut their text, so over the limit only
+    /// the end of what was just appended is trimmed; anything else is refused
+    /// (a prefix would push the tail off).
+    static func normalizedEdit(_ newValue: String, previous: String, loaded: String) -> String {
+        let limit = max(maxLength, loaded.count)
+        guard newValue != loaded, newValue.count > limit else { return newValue }
+        return newValue.hasPrefix(previous) ? String(newValue.prefix(limit)) : previous
     }
 
+    /// Saves only real changes, so loading the stored text into the field
+    /// does not write the person back.
     static func save(_ text: String, to viewModel: PersonDetailViewModel) {
         guard text != (viewModel.person.nextTouchNotes ?? "") else { return }
         viewModel.saveNextTouchNotes(text)
@@ -59,8 +63,8 @@ struct PersonConversationContextCard: View {
             .frame(minHeight: DS.Spacing.tapTarget)
             .background(Color(.secondarySystemBackground))
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-            .onChange(of: nextTouchNotesText) { _, newValue in
-                let normalized = Self.normalizedEdit(newValue, stored: viewModel.person.nextTouchNotes)
+            .onChange(of: nextTouchNotesText) { oldValue, newValue in
+                let normalized = Self.normalizedEdit(newValue, previous: oldValue, loaded: loadedNotes)
                 guard normalized == newValue else {
                     nextTouchNotesText = normalized
                     return
@@ -79,7 +83,8 @@ struct PersonConversationContextCard: View {
         }
         .padding(.vertical, DS.Spacing.md)
         .onAppear {
-            nextTouchNotesText = viewModel.person.nextTouchNotes ?? ""
+            loadedNotes = viewModel.person.nextTouchNotes ?? ""
+            nextTouchNotesText = loadedNotes
         }
         // A swipe-down while the field is focused tears the view down without
         // a focus change, so save on the way out too (#407).
