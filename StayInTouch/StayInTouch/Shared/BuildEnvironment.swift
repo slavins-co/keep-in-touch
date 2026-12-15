@@ -3,7 +3,8 @@
 //  KeepInTouch (Shared — compiled into main app + widget extension)
 //
 //  Detects whether the running build is a TestFlight / StoreKit-sandbox build so
-//  the freemium override (#362) can grant Pro to every beta tester — no 12-contact
+//  the freemium override (#362) can grant Pro to every beta tester (Beta
+//  configuration only, #394) — no 12-contact
 //  cap, no paywall — while leaving production grandfather + purchase logic (#351)
 //  completely untouched.
 //
@@ -30,14 +31,23 @@ enum BuildEnvironment {
         receiptExists && receiptName == "sandboxReceipt"
     }
 
-    /// Reads the real main-bundle App Store receipt and applies `grantsPro`.
+    /// Beta-channel Pro grant (#394). Only builds compiled with `BETA_PRO` (the `Beta`
+    /// build configuration, archived from the "KeepInTouch Beta" scheme) read the
+    /// receipt and apply `grantsPro`. Every other build - Debug, Release, the App Store
+    /// archive that App Review tests - returns false, so the reviewer sees the paywall
+    /// and Restore. TestFlight and App Review both run in the sandbox, so the receipt
+    /// name alone cannot tell them apart; the compile-time flag does.
     /// Isolated here (nonisolated static) so it can be used as a defaulted init
     /// argument from any isolation, and so callers inject the resolved `Bool` in
     /// tests instead of reading the bundle. False in the simulator/dev and in any
     /// out-of-process extension (no app-store receipt).
     static var grantsProForTesting: Bool {
+        #if BETA_PRO
         guard let url = Bundle.main.appStoreReceiptURL else { return false }
         let exists = FileManager.default.fileExists(atPath: url.path)
         return grantsPro(receiptName: url.lastPathComponent, receiptExists: exists)
+        #else
+        return false
+        #endif
     }
 }

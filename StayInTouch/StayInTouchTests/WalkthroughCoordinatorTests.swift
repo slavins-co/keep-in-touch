@@ -63,24 +63,25 @@ final class WalkthroughCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.isPresentingDemoDetail)
     }
 
-    func test_advance_skipsHomeStepsWhoseAnchorIsAbsent() {
+    func test_advance_skipsStepsForEmptySections() {
         coordinator.start()
-        // Only the Later section is on screen; Reach out, Coming up and the
-        // toolbar filter did not advertise bounds.
+        // Only the Later section has people.
         coordinator.updateAvailableAnchors([TutorialAnchor.sectionAllGood])
         coordinator.advance()
         XCTAssertEqual(coordinator.currentStep, .homeAllGood)
         coordinator.advance()
-        XCTAssertEqual(coordinator.currentStep, .homeSearch, "Filters skipped; search is a centered card")
+        XCTAssertEqual(coordinator.currentStep, .homeFilters, "A centered card, so never skipped")
         coordinator.back()
         XCTAssertEqual(coordinator.currentStep, .homeAllGood)
         coordinator.back()
         XCTAssertEqual(coordinator.currentStep, .welcome)
     }
 
-    func test_advance_withNoHomeAnchors_goesWelcomeToSearchToDetail() {
+    func test_advance_withNoHomeSections_keepsOnlyCenteredHomeSteps() {
         coordinator.start()
         coordinator.updateAvailableAnchors([])
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .homeFilters, "The filter card needs no section")
         coordinator.advance()
         XCTAssertEqual(coordinator.currentStep, .homeSearch)
         coordinator.advance()
@@ -218,6 +219,49 @@ final class WalkthroughAutoStartTests: XCTestCase {
         XCTAssertEqual(result?.tutorialVersion, WalkthroughCoordinator.currentVersion)
         XCTAssertEqual(repo.settings?.tutorialCompleted, true)
         XCTAssertEqual(repo.settings?.tutorialVersion, WalkthroughCoordinator.currentVersion)
+    }
+
+    func test_saveFailure_stillReturnsStampedSettings() {
+        final class FailingRepo: AppSettingsRepository, @unchecked Sendable {
+            struct Boom: Error {}
+            var settings: AppSettings?
+            func fetch() -> AppSettings? { settings }
+            func save(_ settings: AppSettings) throws { throw Boom() }
+        }
+        let failing = FailingRepo()
+        failing.settings = MockSettingsRepository.makeSettings()
+
+        let result = WalkthroughAutoStart.suppress(repository: failing)
+
+        XCTAssertEqual(result?.tutorialCompleted, true, "A failed stamp must not let the tour auto-start")
+        XCTAssertEqual(result?.tutorialVersion, WalkthroughCoordinator.currentVersion)
+    }
+
+    func test_logCatchUpTip_gating() {
+        func eligible(banner: Bool = false, select: Bool = false, row: Bool = true) -> Bool {
+            LogCatchUpTip.isTipEligible(showsAllCaughtUpBanner: banner, isSelectMode: select, hasVisibleRow: row)
+        }
+        XCTAssertTrue(eligible())
+        XCTAssertFalse(eligible(banner: true))
+        XCTAssertFalse(eligible(select: true))
+        XCTAssertFalse(eligible(row: false), "An empty or fully collapsed list has nothing to point at")
+    }
+
+    func test_replay_withoutStampedVersion_isNotRestamped() {
+        // A failed stamp save leaves tutorialVersion nil.
+        repo.settings?.tutorialCompleted = true
+        let settingsViewModel = SettingsViewModel(
+            settingsRepository: repo,
+            cadenceRepository: MockCadenceRepository(),
+            groupRepository: MockGroupRepository(),
+            personRepository: MockPersonRepository(),
+            touchEventRepository: MockTouchEventRepository()
+        )
+
+        settingsViewModel.replayTutorial()
+        let result = WalkthroughAutoStart.suppress(repository: repo)
+
+        XCTAssertEqual(result?.tutorialCompleted, false, "Replay must still reach WalkthroughHost")
     }
 
     func test_onboardingNotDone_isLeftAlone() {

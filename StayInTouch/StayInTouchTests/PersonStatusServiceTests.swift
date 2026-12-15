@@ -318,6 +318,18 @@ final class PersonStatusServiceTests: XCTestCase {
         XCTAssertTrue(buckets.onTrack.isEmpty)
     }
 
+    func testPartition_snoozedPersonSortsByWhenTheSnoozeEnds_notByItsOldDueDate() {
+        let cadence = TestFactory.makeCadence(frequencyDays: 30)
+        let day: (Int) -> Date = { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
+        let snoozed = makePerson(name: "Snoozed", cadenceId: cadence.id, lastTouchAt: day(-60), snoozedUntil: day(20))
+        let soon = makePerson(name: "Due In Ten", cadenceId: cadence.id, lastTouchAt: day(-20))
+        let later = makePerson(name: "Due In Twenty Five", cadenceId: cadence.id, lastTouchAt: day(-5))
+
+        let buckets = PersonStatusService().partition([snoozed, later, soon], cadences: [cadence])
+
+        XCTAssertEqual(buckets.onTrack.map(\.displayName), ["Due In Ten", "Snoozed", "Due In Twenty Five"])
+    }
+
     // MARK: - Helpers
 
     private func makePerson(

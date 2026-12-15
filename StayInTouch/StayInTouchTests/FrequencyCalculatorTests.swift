@@ -288,4 +288,93 @@ final class FrequencyCalculatorTests: XCTestCase {
         XCTAssertEqual(calc.daysOverdue(for: person, in: [cadence]), 0,
                         "No days overdue when custom due date is in the future")
     }
+
+    // MARK: - #395: never-contacted copy
+
+    private func makeNeverContactedPerson(cadenceId: UUID, cadenceAddedAt: Date?) -> Person {
+        Person(
+            identity: Person.Identity(id: UUID(), displayName: "Sample Person", initials: "SP", avatarColor: "#FF6B6B"),
+            cadenceId: cadenceId,
+            groupIds: [],
+            isPaused: false,
+            isTracked: true,
+            touchState: Person.TouchState(cadenceAddedAt: cadenceAddedAt),
+            notifications: Person.NotificationConfig(notificationsMuted: false, birthdayNotificationsEnabled: true),
+            metadata: Person.Metadata(contactUnavailable: false, isDemoData: false, createdAt: Date(), modifiedAt: Date(), sortOrder: 0)
+        )
+    }
+
+    func testTimeAgoText_nilLastTouchWithCadenceAddedAt_isNotLoggedYet() {
+        let person = makeNeverContactedPerson(cadenceId: UUID(), cadenceAddedAt: Date())
+        XCTAssertEqual(FrequencyCalculator(referenceDate: Date()).timeAgoText(for: person), "Not logged yet")
+    }
+
+    func testTimeAgoText_nilLastTouchNoCadenceAddedAt_isNotLoggedYet() {
+        let person = makeNeverContactedPerson(cadenceId: UUID(), cadenceAddedAt: nil)
+        XCTAssertEqual(FrequencyCalculator(referenceDate: Date()).timeAgoText(for: person), "Not logged yet")
+    }
+
+    func testTimeAgoText_withLastTouch_unchanged() {
+        var person = makeNeverContactedPerson(cadenceId: UUID(), cadenceAddedAt: Date())
+        let now = Date()
+        person.lastTouchAt = now
+        XCTAssertEqual(FrequencyCalculator(referenceDate: now).timeAgoText(for: person), "Today")
+        person.lastTouchAt = Calendar.current.date(byAdding: .day, value: -3, to: now)
+        XCTAssertEqual(FrequencyCalculator(referenceDate: now).timeAgoText(for: person), "3d ago")
+    }
+
+    func testTimeAgoText_nilLastTouch_stillUsesCadenceAddedAtForDueDate() {
+        let cadenceId = UUID()
+        let now = Date()
+        let person = makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: now)
+        let cadence = Cadence(id: cadenceId, name: "Weekly", frequencyDays: 7, warningDays: 2, colorHex: nil, isDefault: true, sortOrder: 0, createdAt: now, modifiedAt: now)
+        XCTAssertEqual(FrequencyCalculator(referenceDate: now).daysUntilDue(for: person, in: [cadence]), 7)
+    }
+
+    // MARK: - #395: hero status lines (merged with the two-line hero, #407)
+
+    /// Mid-year, so the short date never needs a year.
+    private var heroNow: Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 12))!
+    }
+
+    private func heroLines(for person: Person, cadenceId: UUID) -> PersonHeroSection.StatusLines {
+        let now = heroNow
+        let cadence = Cadence(id: cadenceId, name: "Monthly", frequencyDays: 30, warningDays: 7, colorHex: nil, isDefault: true, sortOrder: 0, createdAt: now, modifiedAt: now)
+        return PersonHeroSection.statusLines(for: person, cadence: cadence, referenceDate: now)
+    }
+
+    private func nextDueText(daysFromNow days: Int) -> String {
+        let cal = Calendar.current
+        let due = cal.date(byAdding: .day, value: days, to: cal.startOfDay(for: heroNow))!
+        return "Next due \(due.formatted(Date.FormatStyle().month(.abbreviated).day()))"
+    }
+
+    func testHeroStatus_nilLastTouch_onTrack_isNotLoggedYetWithDueDate_neverAllGood() {
+        let cadenceId = UUID()
+        // Due in 20 days on a 30-day cadence: on track, never touched.
+        let added = Calendar.current.date(byAdding: .day, value: -10, to: heroNow)!
+        let lines = heroLines(for: makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: added), cadenceId: cadenceId)
+        XCTAssertEqual(lines.lastTalked, "Not logged yet")
+        XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 20))
+        XCTAssertFalse(lines.isOverdue)
+    }
+
+    func testHeroStatus_nilLastTouch_dueSoon_isNotLoggedYetWithDueDate() {
+        let cadenceId = UUID()
+        let added = Calendar.current.date(byAdding: .day, value: -29, to: heroNow)!  // due tomorrow
+        let lines = heroLines(for: makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: added), cadenceId: cadenceId)
+        XCTAssertEqual(lines.lastTalked, "Not logged yet")
+        XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 1))
+        XCTAssertFalse(lines.isOverdue)
+    }
+
+    func testHeroStatus_withLastTouch_onTrack_showsLastTalkedAndNextDue() {
+        let cadenceId = UUID()
+        var person = makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: heroNow)
+        person.lastTouchAt = heroNow
+        let lines = heroLines(for: person, cadenceId: cadenceId)
+        XCTAssertEqual(lines.lastTalked, "Last talked today")
+        XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 30))
+    }
 }

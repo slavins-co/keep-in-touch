@@ -35,7 +35,6 @@ struct HomeView: View {
                 .navigationBarTitleDisplayMode(.large)
                 .searchable(text: searchText, prompt: "Search")
                 .toolbar { toolbarContent }
-                .popoverTip(logCatchUpTip)
         }
         .onChange(of: viewModel.selectedCadenceId) { _, newValue in
             if newValue != nil {
@@ -90,9 +89,15 @@ struct HomeView: View {
             viewModel.recordAppOpen()
             Task { await LogCatchUpTip.homeAppeared.donate() }
         }
-        .onChange(of: hasAnyPeople, initial: true) { _, newValue in
-            LogCatchUpTip.hasPeople = newValue
-        }
+    }
+
+    /// Home's sections don't collapse, so any listed person is a visible row.
+    private var tipEligible: Bool {
+        LogCatchUpTip.isTipEligible(
+            showsAllCaughtUpBanner: viewModel.showsAllCaughtUpBanner,
+            isSelectMode: selectionCoordinator.isSelectMode,
+            hasVisibleRow: hasAnyPeople
+        )
     }
 
     private var hasAnyPeople: Bool {
@@ -140,6 +145,14 @@ struct HomeView: View {
                 }
             }
 
+            if tipEligible {
+                Section {
+                    TipView(logCatchUpTip)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
+
             if viewModel.showsAllCaughtUpBanner && !isSelecting {
                 Section {
                     AllCaughtUpView()
@@ -156,12 +169,21 @@ struct HomeView: View {
                           calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
         }
         .listStyle(.insetGrouped)
+        .preference(key: TutorialSectionsKey.self, value: tourSections)
         .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
         .sensoryFeedback(.selection, trigger: selectionCoordinator.selection)
         .overlay { emptyState }
         .refreshable {
             await viewModel.refreshFromContacts()
         }
+    }
+
+    private var tourSections: Set<String> {
+        var sections: Set<String> = []
+        if !viewModel.overduePeople.isEmpty { sections.insert(TutorialAnchor.sectionOverdue) }
+        if !viewModel.dueSoonPeople.isEmpty { sections.insert(TutorialAnchor.sectionDueSoon) }
+        if !viewModel.allGoodPeople.isEmpty { sections.insert(TutorialAnchor.sectionAllGood) }
+        return sections
     }
 
     private func summaryView(_ summary: HomeViewModel.HomeSummary) -> some View {
@@ -235,16 +257,24 @@ struct HomeView: View {
             }
             .tint(DS.Colors.accent)
         }
+        // Single-person actions are off during multi-select, so a catch-up
+        // being batch-logged can't also be logged on its own.
         .contextMenu {
-            Button("Log", systemImage: "checkmark.circle") {
-                personToLog = person
-            }
-            Button("Open", systemImage: "person.crop.circle") {
-                selectPerson(person)
+            if !selectionCoordinator.isSelectMode {
+                Button("Log", systemImage: "checkmark.circle") {
+                    personToLog = person
+                }
+                Button("Open", systemImage: "person.crop.circle") {
+                    selectPerson(person)
+                }
             }
         }
-        .accessibilityAction(named: "Log connection") {
-            personToLog = person
+        .accessibilityActions {
+            if !selectionCoordinator.isSelectMode {
+                Button("Log connection") {
+                    personToLog = person
+                }
+            }
         }
     }
 
@@ -336,7 +366,6 @@ struct HomeView: View {
             )
         }
         .accessibilityValue(viewModel.isFilterActive ? "On" : "Off")
-        .tutorialAnchor(TutorialAnchor.homeFilters)
     }
 
     // MARK: - Actions

@@ -16,6 +16,8 @@ struct KeepInTouchApp: App {
     private let isUITesting: Bool
     @StateObject private var purchaseManager: PurchaseManager
     @State private var showMigrationAlert = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var foregroundTracker = ForegroundActivationTracker()
 
     init() {
         // TipKit needs to be configured BEFORE any tip can render. The
@@ -65,8 +67,22 @@ struct KeepInTouchApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: .coreDataMigrationFailed)) { _ in
                     showMigrationAlert = true
                 }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                    purchaseManager.appWillEnterForeground()
+                }
                 .onOpenURL { url in
                     DeepLinkRouter.shared.handleURL(url)
+                }
+                .onChange(of: scenePhase, initial: true) { _, newPhase in
+                    // Scene-based apps never get applicationWillEnterForeground,
+                    // so the foreground re-arm runs here (#370).
+                    guard foregroundTracker.shouldRearm(
+                        on: newPhase,
+                        sinceLaunchSchedule: Date().timeIntervalSince(AppDelegate.launchScheduledAt)
+                    ) else { return }
+                    AnalyticsService.track("app.foregrounded")
+                    Task { await NotificationScheduler.shared.scheduleAll() }
+                    BirthdayCacheRefresher.refreshInBackground()
                 }
                 .alert("Data Update Required", isPresented: $showMigrationAlert) {
                     Button("Reset App Data", role: .destructive) {
@@ -74,7 +90,7 @@ struct KeepInTouchApp: App {
                     }
                     Button("Cancel", role: .cancel) { }
                 } message: {
-                    Text("Your data couldn't be loaded. You can reset the app to start fresh, or cancel and contact support.")
+                    Text("Your data couldn't be loaded. You can reset the app to start fresh, or cancel and email kit@slavins.co for help.")
                 }
         }
     }

@@ -49,14 +49,13 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         switch self {
         case .welcome, .detailWrap:
             return nil
-        // System search (`.searchable`) lives in UIKit chrome we cannot
-        // anchor, so this step is a centered card (#382).
-        case .homeSearch:
+        // System search (`.searchable`) and toolbar items live in UIKit chrome
+        // we cannot anchor reliably, so these are centered cards (#382).
+        case .homeFilters, .homeSearch:
             return nil
         case .homeOverdue:        return TutorialAnchor.sectionOverdue
         case .homeDueSoon:        return TutorialAnchor.sectionDueSoon
         case .homeAllGood:        return TutorialAnchor.sectionAllGood
-        case .homeFilters:        return TutorialAnchor.homeFilters
         case .detailHero:         return TutorialAnchor.personHero
         case .detailQuickActions: return TutorialAnchor.personQuickActions
         case .detailLogTouch:     return TutorialAnchor.personLogTouch
@@ -97,7 +96,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .homeAllGood:
             return "People you're on top of. Nothing needed right now."
         case .homeFilters:
-            return "Narrow by Frequency to focus on a specific cadence, or by Group to zoom into a circle like Work or Family."
+            return "Use the filter button at the top right. Narrow by Frequency to focus on a specific cadence, or by Group to zoom into a circle like Work or Family."
         case .homeSearch:
             return "Pull down on the list to search by name or nickname when you need to log a touch in a hurry. Let's see what a contact looks like."
         case .detailHero:
@@ -146,7 +145,6 @@ enum TutorialAnchor {
     static let sectionOverdue        = "section-overdue"
     static let sectionDueSoon        = "section-duesoon"
     static let sectionAllGood        = "section-allgood"
-    static let homeFilters           = "home-filters"
     static let personHero            = "person-hero"
     static let personQuickActions    = "person-quick-actions"
     static let personLogTouch        = "person-log-touch"

@@ -42,10 +42,9 @@ final class WalkthroughCoordinator: ObservableObject, ViewModelErrorHandling {
     private let settingsRepository: AppSettingsRepository
     private let hapticsEnabled: Bool
 
-    /// Anchor ids the Home overlay can currently resolve. `nil` = unknown, so
-    /// nothing is skipped. Home steps whose anchor is absent (an empty
-    /// section, a toolbar item that does not advertise bounds) are skipped
-    /// on the way forward instead of showing a card pointing at nothing.
+    /// Anchor ids of the Home sections that have people. `nil` = unknown, so
+    /// nothing is skipped. Steps about an empty section are skipped on the way
+    /// forward instead of showing a card pointing at nothing.
     private(set) var availableAnchors: Set<String>?
 
     init(
@@ -108,8 +107,8 @@ final class WalkthroughCoordinator: ObservableObject, ViewModelErrorHandling {
 
     // MARK: - Private
 
-    /// A Home step is showable when it is a centered card or its anchor is
-    /// currently advertised. Detail steps are never filtered here.
+    /// A Home step is showable when it is a centered card or its section has
+    /// people. Detail steps are never filtered here.
     private func isShowable(_ step: WalkthroughStep) -> Bool {
         guard step.phase == .homeA, let id = step.anchorID, let available = availableAnchors else { return true }
         return available.contains(id)

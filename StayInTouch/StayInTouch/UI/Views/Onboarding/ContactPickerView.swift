@@ -5,15 +5,155 @@
 //  Created by Codex on 2/2/26.
 //
 
+import ContactsUI
 import SwiftUI
 
+/// Onboarding contact picker: a native multi-select `List` with search, a
+/// running count in the bottom toolbar, and the free cap explained inline
+/// when a free user tries to pick one person too many. With iOS 18+ limited
+/// Contacts access it offers the system contact access picker.
 struct ContactPickerView: View {
     @ObservedObject var viewModel: OnboardingViewModel
     @EnvironmentObject private var purchaseManager: PurchaseManager
 
     @State private var paywallTrigger: PaywallTrigger?
+    @State private var isContactAccessPickerPresented = false
 
-    private var groupedContacts: [(String, [ContactSummary])] {
+    private static let question = "Who do you want to keep in touch with?"
+
+    var body: some View {
+        content
+            .navigationTitle(Self.question)
+            .toolbar {
+                if viewModel.isLimitedAccess && !viewModel.contacts.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Add more people", systemImage: "person.crop.circle.badge.plus") {
+                            isContactAccessPickerPresented = true
+                        }
+                    }
+                }
+                if !viewModel.contacts.isEmpty {
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        SelectionCountLabel(
+                            count: viewModel.selectedContactIds.count,
+                            isPro: purchaseManager.isPro
+                        )
+                        Spacer()
+                        Button(viewModel.contactPickerContinueTitle) {
+                            viewModel.continueFromContactPicker()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+            .sensoryFeedback(.selection, trigger: viewModel.selectedContactIds)
+            .modifier(ContactAccessPickerPresenter(isPresented: $isContactAccessPickerPresented) { ids in
+                Task { await viewModel.contactAccessPickerDidFinish(newlySharedIds: ids) }
+            })
+            .sheet(item: $paywallTrigger) { trigger in
+                PaywallView(source: trigger.source)
+                    .environmentObject(purchaseManager)
+            }
+            .onAppear { viewModel.isPro = purchaseManager.isPro }
+            .onChange(of: purchaseManager.isPro) { _, isPro in
+                viewModel.isPro = isPro
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if viewModel.showsLimitedEmptyState {
+            ContentUnavailableView {
+                Label("No one shared yet", systemImage: Symbols.people)
+            } description: {
+                Text("You chose to share only some contacts. Add the people you want to keep in touch with.")
+            } actions: {
+                Button("Add People") {
+                    isContactAccessPickerPresented = true
+                }
+                .buttonStyle(.borderedProminent)
+                skipButton
+            }
+        } else if viewModel.contacts.isEmpty {
+            ContentUnavailableView {
+                Label("No contacts yet", systemImage: Symbols.people)
+            } description: {
+                Text("There is no one in Contacts yet. You can add people later.")
+            } actions: {
+                skipButton
+            }
+        } else {
+            contactList
+        }
+    }
+
+    private var skipButton: some View {
+        Button("Skip for Now") {
+            viewModel.continueFromContactPicker()
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private var contactList: some View {
+        List(selection: selectionBinding) {
+            Section {
+            } header: {
+                Text(Self.question)
+                    .font(DS.Typography.title)
+                    .foregroundStyle(.primary)
+                    .textCase(nil)
+                    .accessibilityAddTraits(.isHeader)
+            }
+
+            ForEach(groupedContacts, id: \.letter) { section in
+                Section(section.letter) {
+                    ForEach(section.contacts) { contact in
+                        ContactPickerRow(
+                            name: contact.displayName,
+                            isSelected: viewModel.selectedContactIds.contains(contact.identifier)
+                        )
+                    }
+                }
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .searchable(
+            text: searchBinding,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search"
+        )
+        .overlay {
+            if !viewModel.searchText.isEmpty && viewModel.filteredContacts.isEmpty {
+                ContentUnavailableView.search(text: viewModel.searchText)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if viewModel.showsCapNotice {
+                CapNotice {
+                    paywallTrigger = PaywallTrigger(source: "cap_onboarding")
+                }
+                .transition(.opacity)
+            }
+        }
+        .motion(value: viewModel.showsCapNotice)
+    }
+
+    /// Routes List selection through the view model, which enforces the free cap.
+    private var selectionBinding: Binding<Set<String>> {
+        Binding(
+            get: { viewModel.selectedContactIds },
+            set: { viewModel.updateVisibleSelection($0) }
+        )
+    }
+
+    private var searchBinding: Binding<String> {
+        Binding(
+            get: { viewModel.searchText },
+            set: { viewModel.searchText = String($0.prefix(100)) }
+        )
+    }
+
+    private var groupedContacts: [(letter: String, contacts: [ContactSummary])] {
         let grouped = Dictionary(grouping: viewModel.filteredContacts) { contact -> String in
             let firstChar = contact.displayName.prefix(1).uppercased()
             return firstChar.rangeOfCharacter(from: CharacterSet.letters) != nil ? firstChar : "#"
@@ -23,90 +163,68 @@ struct ContactPickerView: View {
             if lhs.key == "#" { return false }
             if rhs.key == "#" { return true }
             return lhs.key < rhs.key
-        }.map { (key, contacts) in
-            (key, contacts.sorted { $0.displayName < $1.displayName })
+        }.map { key, contacts in
+            (letter: key, contacts: contacts.sorted { $0.displayName < $1.displayName })
         }
     }
+}
+
+private struct ContactPickerRow: View {
+    let name: String
+    let isSelected: Bool
 
     var body: some View {
-        VStack(spacing: DS.Spacing.md) {
-            Text("Who Do You Want to Keep In Touch With?")
-                .font(DS.Typography.title)
-                .padding(.top)
+        Text(name)
+            .font(DS.Typography.contactName)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
 
-            TextField("Search contacts...", text: Binding(
-                get: { viewModel.searchText },
-                set: { viewModel.searchText = String($0.prefix(100)) }
-            ))
-                .textFieldStyle(.roundedBorder)
-                .padding(.horizontal)
+/// "4 of 12 free" for free users, "4 selected" for Pro. The number rolls.
+private struct SelectionCountLabel: View {
+    let count: Int
+    let isPro: Bool
 
-            ScrollViewReader { proxy in
-                HStack(spacing: 0) {
-                    ScrollView {
-                        LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                            ForEach(groupedContacts, id: \.0) { section in
-                                Section {
-                                    ForEach(section.1) { contact in
-                                        Button(action: { viewModel.toggleSelection(for: contact.identifier) }) {
-                                            HStack {
-                                                Text(contact.displayName)
-                                                    .font(DS.Typography.contactName)
-                                                Spacer()
-                                                if viewModel.selectedContactIds.contains(contact.identifier) {
-                                                    Image(systemName: "checkmark.circle.fill")
-                                                        .foregroundStyle(DS.Colors.accent)
-                                                } else {
-                                                    Image(systemName: "circle")
-                                                        .foregroundStyle(DS.Colors.secondaryText)
-                                                }
-                                            }
-                                            .padding(.horizontal, DS.Spacing.lg)
-                                            .padding(.vertical, DS.Spacing.md)
-                                            .background(DS.Colors.background)
-                                        }
-                                        .buttonStyle(.plain)
-                                        Divider()
-                                            .padding(.leading, DS.Spacing.lg)
-                                    }
-                                } header: {
-                                    Text(section.0)
-                                        .font(DS.Typography.sectionHeader)
-                                        .foregroundStyle(DS.Colors.secondaryText)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, DS.Spacing.lg)
-                                        .padding(.vertical, DS.Spacing.sm)
-                                        .background(DS.Colors.groupedBackground)
-                                }
-                                .id(section.0)
-                            }
-                        }
-                    }
+    var body: some View {
+        Text(isPro ? "\(count) selected" : "\(count) of \(ProConfig.freeContactLimit) free")
+            .font(.subheadline)
+            .monospacedDigit()
+            .lineLimit(2)
+            .contentTransition(.numericText())
+            .motion(value: count)
+    }
+}
 
-                    SectionIndexView(sections: groupedContacts.map { $0.0 }) { section in
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            proxy.scrollTo(section, anchor: .top)
-                        }
-                    }
-                    .padding(.trailing, DS.Spacing.xs)
-                }
-            }
+private struct CapNotice: View {
+    let onSeePro: () -> Void
 
-            Button("Continue") {
-                if ContactCapGate.wouldExceedFreeLimit(currentTrackedCount: 0, adding: viewModel.selectedContactIds.count, isPro: purchaseManager.isPro) {
-                    AnalyticsService.track("pro.cap_blocked", parameters: ["source": "onboarding", "attempted": String(viewModel.selectedContactIds.count)])
-                    paywallTrigger = PaywallTrigger(source: "cap_onboarding")
-                } else {
-                    viewModel.continueFromContactPicker()
-                }
-            }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-            .padding(.horizontal)
-            .padding(.bottom)
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text(OnboardingViewModel.capMessage)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Button("See Pro", action: onSeePro)
+                .buttonStyle(.bordered)
+                .controlSize(.large)
         }
-        .sheet(item: $paywallTrigger) { trigger in
-            PaywallView(source: trigger.source)
-                .environmentObject(purchaseManager)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DS.Spacing.lg)
+        .padding(.vertical, DS.Spacing.md)
+        .background(.bar)
+    }
+}
+
+/// Presents the iOS 18 contact access picker; a no-op on iOS 17, where
+/// limited Contacts access does not exist.
+private struct ContactAccessPickerPresenter: ViewModifier {
+    @Binding var isPresented: Bool
+    let onFinish: @Sendable ([String]) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.contactAccessPicker(isPresented: $isPresented, completionHandler: onFinish)
+        } else {
+            content
         }
     }
 }

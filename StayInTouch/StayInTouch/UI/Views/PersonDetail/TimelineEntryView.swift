@@ -36,13 +36,18 @@ struct TimelineEntryView: View {
 
             // Content column — bottom padding here so timeline line bridges the gap
             VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                HStack {
-                    Text("\(event.method.rawValue)\(event.timeOfDay.map { " \u{00B7} \($0.rawValue)" } ?? "")")
-                        .font(DS.Typography.timelineTitle)
-                    Spacer()
-                    Text(event.at.formatted(date: .abbreviated, time: .omitted))
-                        .font(DS.Typography.timelineMono)
-                        .foregroundStyle(DS.Colors.secondaryText)
+                // Side by side when it fits; stacked at large text sizes so
+                // nothing truncates.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        titleText
+                        Spacer()
+                        dateText
+                    }
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                        titleText
+                        dateText
+                    }
                 }
                 if let notes = event.notes, !notes.isEmpty {
                     Text(notes)
@@ -58,8 +63,19 @@ struct TimelineEntryView: View {
         .accessibilityHint("Opens editor with additional options")
     }
 
+    private var titleText: some View {
+        Text("\(event.method.displayName)\(event.timeOfDay.map { " \u{00B7} \($0.rawValue)" } ?? "")")
+            .font(.body.weight(.semibold))
+    }
+
+    private var dateText: some View {
+        Text(event.at.formatted(date: .abbreviated, time: .omitted))
+            .font(.body)
+            .foregroundStyle(DS.Colors.secondaryText)
+    }
+
     private var accessibilityDescription: String {
-        let method = event.method.rawValue
+        let method = event.method.displayName
         let date = event.at.formatted(date: .abbreviated, time: .omitted)
         let timeOfDay = event.timeOfDay.map { ", \($0.rawValue)" } ?? ""
         let notes = event.notes.map { ", \($0)" } ?? ""

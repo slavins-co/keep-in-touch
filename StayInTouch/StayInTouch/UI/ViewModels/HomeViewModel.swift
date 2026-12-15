@@ -40,13 +40,15 @@ final class HomeViewModel: ObservableObject {
     /// have overdue people would be misleading (parallels the fix in
     /// PR #282 for the widget's `hasTrackedPeople` under group filter).
     /// Also suppressed on a fresh install (use `EmptyStateView`), and when
+    /// nobody tracked has a logged touch yet (#395) - "reached out to
+    /// everyone" would be false for people who were never contacted. Also suppressed while
     /// the "Next up" summary is showing: the summary replaces the banner so
     /// the two never stack (#382 review).
     var showsAllCaughtUpBanner: Bool {
         summary == nil
             && overduePeople.isEmpty
             && dueSoonPeople.isEmpty
-            && !allGoodPeople.isEmpty
+            && allGoodPeople.contains(where: { $0.lastTouchAt != nil })
             && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && selectedCadenceId == nil
             && selectedGroupId == nil
@@ -281,15 +283,18 @@ final class HomeViewModel: ObservableObject {
         }
         var nextUp: NextUp?
         if overduePeople.isEmpty && dueSoonPeople.isEmpty {
-            let calculator = FrequencyCalculator()
             let now = Date()
-            nextUp = allGoodPeople
-                .filter { !$0.isSnoozed(at: now) }
-                .compactMap { person -> NextUp? in
-                    guard let days = calculator.daysUntilDue(for: person, cadencesById: cadencesById) else { return nil }
-                    return NextUp(name: person.displayName, daysUntilDue: days)
-                }
-                .min { $0.daysUntilDue < $1.daysUntilDue }
+            let service = PersonStatusService(referenceDate: now)
+            // With everyone snoozed there is nothing to name. Otherwise a
+            // snooze that ends first is next, matching the "Later" order.
+            if allGoodPeople.contains(where: { !$0.isSnoozed(at: now) }) {
+                nextUp = allGoodPeople
+                    .compactMap { person -> NextUp? in
+                        guard let days = service.daysUntilAttention(for: person, cadencesById: cadencesById) else { return nil }
+                        return NextUp(name: person.displayName, daysUntilDue: days)
+                    }
+                    .min { $0.daysUntilDue < $1.daysUntilDue }
+            }
         }
         summary = Self.summary(overdueCount: overduePeople.count, dueSoonCount: dueSoonPeople.count, nextUp: nextUp)
     }

@@ -14,4 +14,12 @@ enum TouchMethod: String, CaseIterable, Codable, Sendable {
     case email = "Email"
     case facetime = "FaceTime"
     case other = "Other"
+
+    /// User-facing name. `rawValue` is persisted and stays unchanged (#407).
+    var displayName: String {
+        switch self {
+        case .irl: return "In person"
+        default: return rawValue
+        }
+    }
 }
