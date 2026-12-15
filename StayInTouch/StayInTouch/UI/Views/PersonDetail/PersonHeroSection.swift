@@ -166,49 +166,55 @@ struct PersonHeroSection: View {
         viewModel.groups.filter { viewModel.person.groupIds.contains($0.id) }
     }
 
-    private var currentStatus: ContactStatus {
-        guard let cadence = viewModel.cadence else { return .onTrack }
-        return FrequencyCalculator().status(for: viewModel.person, in: [cadence])
-    }
-
-    private var daysOverdue: Int {
-        guard let cadence = viewModel.cadence else { return 0 }
-        return FrequencyCalculator().daysOverdue(for: viewModel.person, in: [cadence])
-    }
-
-    private var daysUntilDue: Int {
-        guard let cadence = viewModel.cadence else { return 0 }
-        return max(0, FrequencyCalculator().daysUntilDue(for: viewModel.person, in: [cadence]) ?? 0)
-    }
-
     private func statusLabel() -> String {
-        let cadenceName = viewModel.cadence?.name ?? "Frequency"
+        Self.statusLabel(for: viewModel.person, cadence: viewModel.cadence, referenceDate: Date())
+    }
 
-        if viewModel.person.isPaused {
+    /// Hero status line. Pure so it can be unit tested. A person with no
+    /// logged touch never reads "All good" (#395): they get "Not logged yet"
+    /// plus the due date derived from the cadence start.
+    static func statusLabel(for person: Person, cadence: Cadence?, referenceDate: Date) -> String {
+        let cadenceName = cadence?.name ?? "Frequency"
+        let calculator = FrequencyCalculator(referenceDate: referenceDate)
+        let status: ContactStatus = cadence.map { calculator.status(for: person, in: [$0]) } ?? .onTrack
+
+        if person.isPaused {
             return "\(cadenceName) \u{00B7} Paused"
         }
 
-        if viewModel.person.isSnoozed(), let snoozedUntil = viewModel.person.snoozedUntil {
-            let formatted = Self.dueDateFormatter.string(from: snoozedUntil)
+        if person.isSnoozed(at: referenceDate), let snoozedUntil = person.snoozedUntil {
+            let formatted = dueDateFormatter.string(from: snoozedUntil)
             return "\(cadenceName) \u{00B7} Snoozed until \(formatted)"
         }
 
-        switch currentStatus {
+        if person.lastTouchAt == nil, status != .overdue {
+            if let cadence, let due = calculator.effectiveDueDate(for: person, in: [cadence]) {
+                return "\(cadenceName) \u{00B7} Not logged yet \u{00B7} Due \(dueDateFormatter.string(from: due))"
+            }
+            return "\(cadenceName) \u{00B7} Not logged yet"
+        }
+
+        switch status {
         case .onTrack:
             return "\(cadenceName) \u{00B7} All good"
         case .dueSoon:
-            let days = daysUntilDue
+            let days = max(0, cadence.flatMap { calculator.daysUntilDue(for: person, in: [$0]) } ?? 0)
             return days > 0 ? "\(cadenceName) \u{00B7} Due in \(days)d" : "\(cadenceName) \u{00B7} Check in soon"
         case .overdue:
-            let days = daysOverdue
+            let days = cadence.map { calculator.daysOverdue(for: person, in: [$0]) } ?? 0
             if days >= 14 {
                 let weeks = days / 7
                 return "\(cadenceName) \u{00B7} Overdue by \(weeks) week\(weeks == 1 ? "" : "s")"
             }
             return "\(cadenceName) \u{00B7} Overdue by \(days) day\(days == 1 ? "" : "s")"
         case .unknown:
-            return "\(cadenceName) \u{00B7} No connections yet"
+            return "\(cadenceName) \u{00B7} Not logged yet"
         }
+    }
+
+    private var currentStatus: ContactStatus {
+        guard let cadence = viewModel.cadence else { return .onTrack }
+        return FrequencyCalculator().status(for: viewModel.person, in: [cadence])
     }
 
     private var statusLineColor: Color {
@@ -217,6 +223,10 @@ struct PersonHeroSection: View {
         }
         if viewModel.person.isSnoozed() {
             return DS.Colors.textMuted
+        }
+        // #395: the label says "Not logged yet", so don't paint it the "All good" color.
+        if viewModel.person.lastTouchAt == nil, currentStatus == .onTrack {
+            return DS.Colors.statusColor(for: .unknown)
         }
         return DS.Colors.statusColor(for: currentStatus)
     }
