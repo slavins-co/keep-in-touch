@@ -54,6 +54,46 @@ Nothing outside `DesignLab` prototypes changes screens until Brad decides Round 
 | P6 Plan review | A HOLD pass by the `plan-reviewer` agent on this plan as step 0 of the run, applying only fixes that keep scope; the rest listed for Brad. | Run in prep instead (2026-12-15). Verdict: approve with changes. Its 15 fixes that keep scope are applied throughout this section; its two items for Brad became P7 and P8. |
 | P7 Run length | The run needs about 125-215 points of the 5-hour window, so 2-3 windows with 1-2 waits; the pages may land after 09:00 and share a window with Brad's daytime use (the 80% gate leaves him 20%). Accept it. | Approved (2026-12-15): OK to run past 09:00; Brad pauses or steers it if needed. |
 | P8 Updating `design-lab` | `git merge feature/design-audit` into `design-lab` instead of a rebase: same result for a branch that never merges, and no history rewrite. | Approved (2026-12-15) |
+| **Round 2 proposals (2026-12-15; `design/audits/2026-12-15-proposals.md`, pages below; bugs B1-B13 and DESIGN.md's open questions are on the visual page)** | | |
+| P1 Color tokens and contrast | Accept (visual only) | |
+| P2 Type roles | Accept (visual only) | |
+| P3 Voice and copy pass (in-app strings) | Accept (visual only) | |
+| P4 The stamp component | Accept (visual only) | |
+| P5 The postmark component | Accept (visual only) | |
+| P6 iOS 26 target, API cleanup and the app shell | Accept (visual only) | |
+| P7 Toasts and banners | Accept (behavior or flow, strong recommendation) | |
+| P8 Dialogs and confirmations | Accept (behavior or flow, strong recommendation) | |
+| P9 Home top: the headline, caught up and the filter line | Accept (behavior or flow, strong recommendation) | |
+| P10 Home register rows | Accept (visual only) | |
+| P11 Home empty states | Accept (visual only) | |
+| P12 Select mode and the bulk bar | Close call: keep the tab bar while selecting (I6) | |
+| P13 Fresh start | Close call: keep the full-screen cover | |
+| P14 The log sheet and the method picker (also Edit connection) | Accept (behavior or flow, strong recommendation) | |
+| P15 The bulk log sheet | Accept (visual only) | |
+| P16 Protect unsaved changes in editor sheets | Accept (behavior or flow, strong recommendation) | |
+| P17 Detail title block and status | Accept (visual only) | |
+| P18 Detail actions: quick actions and the Log button | Accept (visual only) | |
+| P19 "For next time" and the ledger | Accept (visual only) | |
+| P20 Contact Settings sheet | Accept (behavior or flow, strong recommendation) | |
+| P21 Remove person: keep the confirmation | Close call: keep the Remove confirmation (I17) | |
+| P22 Onboarding step layout and copy | Accept (behavior or flow, strong recommendation) | |
+| P23 Onboarding picker and choice steps | Accept (visual only) | |
+| P24 Paywall | Close call: pin the purchase block at AX sizes (it takes about 55% of the screen at AX 5) | |
+| P25 Settings restyle: root, Notifications, Data & Privacy, Import | Accept (visual only) | |
+| P26 Settings: "Reset last contact dates" gets its own section | Accept (behavior or flow, strong recommendation) | |
+| P27 Keep the in-app Appearance setting | Close call: keep the in-app Appearance setting | |
+| P28 Manage lists: Frequencies, Groups, Paused, Snoozed | Accept (behavior or flow, strong recommendation) | |
+| P29 Stats and insights | Accept (visual only) | |
+| P30 Contacts tab and the contact pickers | Accept (behavior or flow, strong recommendation) | |
+| P31 Home Screen and Lock Screen widgets | Accept (visual only) | |
+| P32 The walkthrough card | Accept (visual only) | |
+| P33 Notification templates | Accept (visual only) | |
+| P34 SF Symbols pass | Accept (visual only) | |
+| P35 The app icon (H5) | Accept (visual only) | |
+| P36 Motion tokens and Reduce Motion | Accept (visual only) | |
+| P37 The signature moment: the postmark lands (H4) | Accept (visual only) | |
+| P38 Home log continuity | Accept (visual only) | |
+| P39 Haptics | Accept (visual only) | |
 
 ## Detailed Plan
 
@@ -165,9 +205,9 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 - [x] Commit on `design-lab`; copy the before-and-after sheets to `docs/screens/2026-12-15-design-audit/proposals/` on the audit branch. (`design-lab` `f75c139`: 8 `DLAfter*.swift` files. 139 pairs and strips, re-encoded to 900 px, 8.9 MB, with each group's `index.md`. I-8: P37 landing keyframes and Reduce Motion cross-fade, P35 icon pair and small sizes; gaps: the status body reflows about 22 pt during the landing, and the dark icon's edge vanishes on a near-black home screen.)
 
 **J. Review pages** (orchestrator; template: `/private/tmp/claude-501/s/907370551534/scratchpad/review-r1/index.html`, publish from files, then declare `db`)
-- [ ] J1 "KIT redesign, round 2": visual proposals, each with before and after side by side, Accept / Reject / Steer and a note, saved to db `rulings`. Sorted close calls, then only-Brad items, then clear defaults with one accept-all.
-- [ ] J2 A separate new artifact, "KIT redesign, behavior and flow changes": only the proposals that change a behavior or a UI flow, sorted strong recommendations first (accept-all), then close calls, each naming the invariants it touches.
-- [ ] Add every proposal to the Decisions table with Brad's column blank; record both page URLs and slugs here.
+- [x] J1 "KIT redesign, round 2": visual proposals, each with before and after side by side, Accept / Reject / Steer and a note, saved to db `rulings`. Sorted close calls, then only-Brad items, then clear defaults with one accept-all.
+- [x] J2 A separate new artifact, "KIT redesign, behavior and flow changes": only the proposals that change a behavior or a UI flow, sorted strong recommendations first (accept-all), then close calls, each naming the invariants it touches.
+- [x] Add every proposal to the Decisions table with Brad's column blank; record both page URLs and slugs here. J1: https://claude.ai/artifact/FpyzX9E7AQXppRoP1mqZu4 (slug `78130554-c003-458d-8f80-695fc21a9d0b`; 24 visual proposals, 8 decisions from DESIGN.md's questions, 13 bugs to approve for filing, 3 device checks; 88 files). J2: https://claude.ai/artifact/21zDv36FQXNQkZ5PxExJGj (slug `083c6743-d247-4056-90cc-373f16ffc63c`; 10 strong recommendations, 5 close calls; 58 files). Both private, `db` declared, rulings in collection `rulings` with ids `r2-p<n>`, `r2-b<n>`, `r2-q<n>`, `r2-dev-<x>`. Built by an Opus lane (about 294K tokens) from `scratchpad/r2build/`, checked in headless Chromium at phone and desktop width, light and dark.
 
 **K. Bugs I44 and I46** (S3; skip if the weekly gate is near)
 - [ ] Commit the plan first: `origin/main` doesn't track it, so it is absent from the working tree on these branches; tick K's boxes after returning.
