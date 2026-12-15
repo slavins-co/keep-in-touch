@@ -234,7 +234,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
     func saveNextTouchNotes(_ notes: String?) {
         if isPreview || isRemoved { return }
-        var updated = person
+        // Start from the stored row: a widget or intent may have logged a
+        // touch since this screen loaded.
+        var updated = personRepository.fetch(id: person.id) ?? person
         updated.nextTouchNotes = notes?.isEmpty == true ? nil : notes
         updated.modifiedAt = Date()
         // Quiet: the notes card saves per typing pause, and the one

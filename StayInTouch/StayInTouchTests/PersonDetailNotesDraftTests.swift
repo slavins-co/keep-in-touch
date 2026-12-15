@@ -128,7 +128,7 @@ final class PersonDetailNotesDraftTests: XCTestCase {
         let savesBefore = personRepo.savedPersons.count
 
         // The card loads the stored text; the field's onChange reports it.
-        let shown = PersonConversationContextCard.normalizedEdit(long, previous: "", stored: long)
+        let shown = PersonConversationContextCard.normalizedEdit(long, previous: "", loaded: long)
         XCTAssertEqual(shown, long, "stored text is never truncated on open")
         sut.update(shown)
         try await Task.sleep(for: .milliseconds(300))
@@ -139,15 +139,15 @@ final class PersonDetailNotesDraftTests: XCTestCase {
 
     func test_typedTextOverLimit_isClamped() {
         let typed = String(repeating: "y", count: 501)
-        let shown = PersonConversationContextCard.normalizedEdit(typed, previous: "short", stored: "short")
+        let shown = PersonConversationContextCard.normalizedEdit(typed, previous: "yyy", loaded: "yyy")
         XCTAssertEqual(shown.count, PersonConversationContextCard.maxLength)
     }
 
     func test_oneKeystrokeInLongStoredNote_keepsTheStoredText() {
         let long = String(repeating: "x", count: 600)
 
-        let appended = PersonConversationContextCard.normalizedEdit(long + "z", previous: long, stored: long)
-        let inserted = PersonConversationContextCard.normalizedEdit("z" + long, previous: long, stored: long)
+        let appended = PersonConversationContextCard.normalizedEdit(long + "z", previous: long, loaded: long)
+        let inserted = PersonConversationContextCard.normalizedEdit("z" + long, previous: long, loaded: long)
 
         XCTAssertEqual(appended, long)
         XCTAssertEqual(inserted, long, "typing at the start must not push the tail off")
@@ -158,13 +158,34 @@ final class PersonDetailNotesDraftTests: XCTestCase {
         let shorter = String(long.dropLast(10))
 
         XCTAssertEqual(
-            PersonConversationContextCard.normalizedEdit(shorter, previous: long, stored: long), shorter
+            PersonConversationContextCard.normalizedEdit(shorter, previous: long, loaded: long), shorter
         )
         XCTAssertEqual(
-            PersonConversationContextCard.normalizedEdit(shorter + "y", previous: shorter, stored: long),
+            PersonConversationContextCard.normalizedEdit(shorter + "y", previous: shorter, loaded: long),
             shorter + "y",
             "edits up to the stored length are allowed"
         )
+    }
+
+    func test_pasteInsideNearlyFullNote_doesNotDropItsEnding() {
+        let note = String(repeating: "a", count: 494) + "END"
+        let pasted = String(repeating: "b", count: 50) + note
+
+        XCTAssertEqual(
+            PersonConversationContextCard.normalizedEdit(pasted, previous: note, loaded: note), note
+        )
+    }
+
+    func test_notesSave_keepsATouchLoggedOutsideTheOpenDetail() {
+        let sut = makeSUT()
+        var logged = person!
+        logged.lastTouchAt = Date(timeIntervalSince1970: 1_800_000_000)
+        personRepo.people = [logged]
+
+        sut.update("Typed after Siri logged a call")
+        sut.flush()
+
+        XCTAssertEqual(personRepo.savedPersons.last?.lastTouchAt, logged.lastTouchAt)
     }
 
     func test_pendingDraft_isNotSavedAfterPersonRemoved() {

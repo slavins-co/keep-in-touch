@@ -235,7 +235,10 @@ struct PersonHeroSection: View {
         case 2..<14: return "\(days) days ago"
         case 14..<60: return "\(days / 7) weeks ago"
         default:
-            let months = Calendar.current.dateComponents([.month], from: date, to: referenceDate).month ?? 0
+            let calendar = Calendar.current
+            let months = calendar.dateComponents(
+                [.month], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: referenceDate)
+            ).month ?? 0
             if months < 12 { return "\(max(2, months)) months ago" }
             let years = months / 12
             return years == 1 ? "a year ago" : "\(years) years ago"
