@@ -234,23 +234,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
                 let seeder = DemoDataSeeder(context: backgroundContext)
                 seeder.seedIfNeeded()
             } else {
-                let repo = CoreDataPersonRepository(context: backgroundContext)
-                let touchRepo = CoreDataTouchEventRepository(context: backgroundContext)
-                let demoPeople = repo.fetchAll().filter { $0.isDemoData }
-                for person in demoPeople {
-                    do {
-                        // Cascade: delete TouchEvents before Person
-                        let events = touchRepo.fetchAll(for: person.id)
-                        for event in events {
-                            try touchRepo.delete(id: event.id)
-                        }
-                        try repo.delete(id: person.id)
-                    } catch let error as RepositoryError {
-                        AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.updateDemoData")
-                    } catch {
-                        AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.updateDemoData (unexpected)")
-                    }
-                }
+                DemoDataSeeder(context: backgroundContext).removeAll()
             }
         }
         NotificationCenter.default.post(name: .personDidChange, object: nil)

@@ -910,6 +910,65 @@ final class OnboardingViewModelTests: XCTestCase {
         vm.goBack()
         XCTAssertEqual(vm.step, .groupAssignment)
     }
+
+    // MARK: - Leaving the sample-data path (#401)
+
+    private func makeSampleDataVM(_ stack: CoreDataStack) -> OnboardingViewModel {
+        OnboardingViewModel(
+            coreDataStack: stack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { .authorized },
+            requestContactsAccess: { true },
+            fetchContacts: { [] }
+        )
+    }
+
+    private func sampleCount(in stack: CoreDataStack) -> Int {
+        CoreDataPersonRepository(context: stack.viewContext).fetchAll().filter(\.isDemoData).count
+    }
+
+    private func waitForSamples(in stack: CoreDataStack, present: Bool) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while (sampleCount(in: stack) > 0) != present, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    func testContinueWithoutContactsAfterSampleDataRemovesIt() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+        let vm = makeSampleDataVM(stack)
+        vm.skipContactsPermission()
+        vm.useDemoData = true
+        vm.continueFromContactsRequired()
+        try await waitForSamples(in: stack, present: true)
+        XCTAssertGreaterThan(sampleCount(in: stack), 0)
+
+        vm.goBack()
+        vm.continueWithoutContacts()
+        try await waitForSamples(in: stack, present: false)
+
+        XCTAssertEqual(sampleCount(in: stack), 0)
+        XCTAssertEqual(settingsRepo.settings?.demoModeEnabled, false)
+    }
+
+    func testAllowingContactsAfterSampleDataRemovesIt() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+        let vm = makeSampleDataVM(stack)
+        vm.skipContactsPermission()
+        vm.useDemoData = true
+        vm.continueFromContactsRequired()
+        try await waitForSamples(in: stack, present: true)
+
+        vm.goBack()
+        await vm.requestContactsPermissionFromRequired()
+        try await waitForSamples(in: stack, present: false)
+
+        XCTAssertEqual(vm.step, .contactPicker)
+        XCTAssertEqual(sampleCount(in: stack), 0)
+        XCTAssertEqual(settingsRepo.settings?.demoModeEnabled, false)
+    }
 }
 
 /// Mutable Contacts status for tests that change it mid-flow.

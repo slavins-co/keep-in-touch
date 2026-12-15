@@ -78,6 +78,25 @@ final class DemoDataSeeder: @unchecked Sendable {
         }
     }
 
+    /// Deletes every sample person and their touch events.
+    func removeAll() {
+        context.performAndWait {
+            let repo = CoreDataPersonRepository(context: context)
+            let touchRepo = CoreDataTouchEventRepository(context: context)
+            for person in repo.fetchAll() where person.isDemoData {
+                do {
+                    // Cascade: delete TouchEvents before Person
+                    for event in touchRepo.fetchAll(for: person.id) {
+                        try touchRepo.delete(id: event.id)
+                    }
+                    try repo.delete(id: person.id)
+                } catch {
+                    AppLogger.logError(error, category: AppLogger.viewModel, context: "DemoDataSeeder.removeAll")
+                }
+            }
+        }
+    }
+
     private static let demoNames = [
         "Ava Brooks", "Liam Carter", "Mia Nguyen", "Noah Patel", "Sophia Kim",
         "Ethan Rivera", "Isabella Moore", "Lucas Reed", "Amelia Scott", "Mason Lee",

@@ -95,6 +95,9 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     private let announce: @MainActor (String) -> Void
 
     private var settings: AppSettings?
+    /// One serial queue for seeding and removing sample data, so a removal
+    /// can never overtake the seed it is undoing.
+    private lazy var demoContext = coreDataStack.newBackgroundContext()
     /// Set once the picked people are persisted. `start()` must not rewind
     /// the flow after that, or the import could run a second time.
     private var hasImported = false
@@ -299,6 +302,8 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     func continueFromContactsRequired() {
         if useDemoData {
             seedDemoData()
+        } else {
+            discardDemoData()
         }
         pushAndNavigate(to: .notificationsPermission)
     }
@@ -428,6 +433,8 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
 
     private func pushAndNavigate(to newStep: Step) {
         guard path.last != newStep else { return }
+        // Picking real people ends the sample-data path, however it was reached.
+        if newStep == .contactPicker { discardDemoData() }
         path.append(newStep)
     }
 
@@ -506,10 +513,26 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         }
         self.settings = settings
 
-        let backgroundContext = coreDataStack.newBackgroundContext()
-        backgroundContext.perform {
+        let context = demoContext
+        context.perform {
             // Create seeder inside closure to avoid capturing non-Sendable type
-            DemoDataSeeder(context: backgroundContext).seedIfNeeded()
+            DemoDataSeeder(context: context).seedIfNeeded()
+        }
+    }
+
+    /// Swipe-back can leave "Try with sample data" behind: remove the sample
+    /// people and turn demo mode off again.
+    private func discardDemoData() {
+        guard var settings, settings.demoModeEnabled else { return }
+        settings.demoModeEnabled = false
+        handleWrite("OnboardingViewModel.discardDemoData", fallback: .saveFailed("Onboarding")) {
+            try settingsRepository.save(settings)
+        }
+        self.settings = settings
+
+        let context = demoContext
+        context.perform {
+            DemoDataSeeder(context: context).removeAll()
         }
     }
 
