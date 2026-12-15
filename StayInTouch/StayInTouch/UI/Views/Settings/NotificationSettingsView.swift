@@ -148,7 +148,7 @@ struct NotificationSettingsView: View {
                 }
             )) {
                 Label("Weekly Digest", systemImage: "bell.badge.fill")
-                    .foregroundStyle(DS.Colors.statusDueSoon)
+                    .foregroundStyle(viewModel.effectiveNotificationsEnabled ? DS.Colors.statusDueSoon : DS.Colors.secondaryText)
             }
             .disabled(!viewModel.effectiveNotificationsEnabled)
 
@@ -186,7 +186,9 @@ struct NotificationSettingsView: View {
         } header: {
             Text("Weekly Digest")
         } footer: {
-            if !viewModel.effectiveNotificationsEnabled {
+            // Only when the user turned Daily Reminders off; a system denial
+            // has its own Open Settings section.
+            if !viewModel.settings.notificationsEnabled {
                 Text("Turn on Daily Reminders to get the weekly digest.")
             }
         }

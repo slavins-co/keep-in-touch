@@ -897,24 +897,20 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
     }
 
     func testToggleStaysOnWhileSystemPromptIsUp() async {
-        // The digest only reads on alongside Daily Reminders.
-        var stored = TestFactory.makeSettings()
-        stored.notificationsEnabled = true
-        settingsRepo.settings = stored
         sut.load()
         center.status = .notDetermined
         await sut.refreshAuthorization()
         let viewModel = sut!
         let seen = expectation(description: "prompt")
         center.duringRequest = { @MainActor in
-            XCTAssertTrue(viewModel.effectiveDigestEnabled)
+            XCTAssertTrue(viewModel.effectiveNotificationsEnabled)
             seen.fulfill()
         }
 
-        await sut.setDigestEnabled(true)
+        await sut.setNotificationsEnabled(true)
 
         await fulfillment(of: [seen], timeout: 1)
-        XCTAssertTrue(sut.effectiveDigestEnabled)
+        XCTAssertTrue(sut.effectiveNotificationsEnabled)
     }
 
     func testDeniedPromptRestoresOnlyTheToggledSetting() async {
