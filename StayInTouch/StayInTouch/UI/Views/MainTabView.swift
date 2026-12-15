@@ -78,20 +78,17 @@ struct MainTabView: View {
             if !isOn { batchEditContext = nil }
         }
         .successToast()
-        .overlay {
-            // Dimming lives here so it fades in place instead of
-            // sliding with the fullScreenCover transition.
-            if selectedPerson != nil {
-                DS.Colors.sheetOverlay
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.3), value: selectedPerson != nil)
-        .fullScreenCover(item: $selectedPerson) { person in
-            DismissableFullScreenCover {
+        .sheet(item: $selectedPerson) { person in
+            NavigationStack {
                 PersonDetailView(person: person)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            closeDetailButton
+                        }
+                    }
             }
+            .environmentObject(purchaseManager)
+            .presentationDetents([.large])
         }
         .sheet(item: $bulkLogState) { state in
             bulkLogSheet(for: state)
@@ -138,6 +135,18 @@ struct MainTabView: View {
                     freshStartReason = nil
                 }
             )
+        }
+    }
+
+    /// System close on iOS 26+ (glass X); "Done" before that.
+    @ViewBuilder
+    private var closeDetailButton: some View {
+        if #available(iOS 26.0, *) {
+            Button(role: .close) { selectedPerson = nil }
+                .accessibilityLabel("Close contact details")
+        } else {
+            Button("Done") { selectedPerson = nil }
+                .accessibilityLabel("Close contact details")
         }
     }
 
