@@ -1,0 +1,104 @@
+# Keep In Touch motion
+
+Rules for anything that moves. Linked from `design/DESIGN.md`. The tokens live in `Motion` in `StayInTouch/StayInTouch/UI/Motion.swift`, next to today's `MotionPolicy` and `.motion(value:)` helper, which become wrappers over the tokens. `DS.Motion` (bare durations used with `.easeInOut`) retires as its call sites move to the tokens. The widget doesn't animate, so it has no `Motion`.
+
+Deployment target: iOS 17.0 today; iOS 26 is decided (R1.1) and lands as a foundation issue after Round 2. Nothing below needs a fallback once it lands, glass included. Until then, iOS 26-only APIs wait for that issue rather than gaining `#available` fallbacks.
+
+Worked example: `~/Developer/slavins-co/package-tracker/design/motion.md` (Inbound).
+
+## Tokens
+
+```swift
+enum Motion {
+    /// Toggles, expand and collapse, the select-mode bar, text changing in place.
+    static let quick = Animation.smooth(duration: 0.25)
+    /// Banners, toasts, the onboarding-to-Home switch, tour steps.
+    static let standard = Animation.smooth(duration: 0.3)
+    /// Larger reveals: Stats, custom panels. System sheets keep system timing.
+    static let sheet = Animation.smooth(duration: 0.35)
+    /// The signature moment: the postmark landing on the stamp.
+    static let postmark = Animation.spring(duration: 0.3, bounce: 0)
+    /// Fades nobody triggers directly, and every Reduce Motion cross-fade.
+    static let fade = Animation.easeOut(duration: 0.2)
+}
+```
+
+`Animation.smooth(duration:)` is a spring with no bounce (`extraBounce` defaults to 0); `Animation.spring(duration:bounce:)` takes bounce 0 explicitly. Both signatures are checked against the iOS 27.2 SDK's SwiftUICore interface. Proposed, Round 2: the names and values follow H4 and the template; today's code has none of them.
+
+## Rules
+
+1. **Purpose gate.** Every animation names its job: continuity, feedback, or the one signature moment. If it has no job, it doesn't animate. Frequent actions get no motion. The signature moment is the one exception: logging is the app's most frequent action, but the landing plays only when logging from person detail, lasts about 0.3 s and never blocks input (H4).
+2. **Tokens, not numbers.** Use `Motion.quick`, `.standard`, `.sheet`, `.postmark` and `.fade`. Never inline a duration. Don't use `.snappy` as a token: it carries a small bounce (0.15).
+3. **Springs for anything touched, with bounce 0.** Bounce 0.15-0.3 only on the release of a flick or throw, never above 0.4. Linear timing is for spinners only. `.easeOut` is only for fades nobody triggers directly (`Motion.fade`). Today's `.easeInOut(duration:)` calls (select-mode bar, settings expand, toasts, tour, Stats) move to the springs.
+4. **Always interruptible.** Don't sequence with `DispatchQueue.asyncAfter` (the app has none in UI code today); use `withAnimation(_:completionCriteria:_:completion:)`, `PhaseAnimator` or `KeyframeAnimator`. Never block input during a transition.
+5. **Gestures track the finger 1:1** (`.interactiveSpring` while dragging), then hand their velocity to a spring on release. Home's swipe to log is the system's and already does this.
+6. **Spatial continuity.** Person detail is a sheet, so it opens and closes as a system sheet. No zoom from the row is proposed. For in-screen morphs, use `matchedGeometryEffect` with one visible source per id. Exit the way you entered.
+7. **Change in place.** Numbers use `.contentTransition(.numericText())` with `Motion.quick`: the days column after a log, the detail status lines (today), the contact picker count (today). Symbols use `.contentTransition(.symbolEffect(.replace))`.
+8. **Liquid Glass (iOS 26+):** system components first: toolbars, sheets, the tab bar and the scroll-edge effect under `safeAreaBar`. The app adds no custom glass in this spec.
+9. **Haptics** fire at the moment that causes them, never on their own, and only after the write succeeds (I2). `sensoryFeedback`: `.selection` for ticks, `.impact` for a snap or commit, `.success` or `.error` for an outcome. On person detail the postmark's `.impact(weight: .medium)` replaces today's `Haptics.success()` in the log path, so one log gives one haptic.
+10. **Reduce Motion ships in the same change.** Large motion becomes a `Motion.fade` cross-fade or nothing, and symbol effects use `.symbolEffectsRemoved(reduceMotion)`. Today, transitions that move an edge (toasts, the select-mode bar, the quick-action Undo banner) still move with Reduce Motion on; under this spec they become opacity only. Check system transitions with Reduce Motion on; don't assume.
+11. **One entrance per screen**, at most 250 ms as perceived. Working screens get no staggered chains. None is proposed.
+12. **Done means recorded.** Record the flow, take frames at its start, middle and end, record one more run with a tap mid-transition, then repeat with Reduce Motion on (recipe below). Frame review is a smoke test for broken or jumpy motion. It doesn't judge feel.
+
+## The signature moment: the postmark lands (H4)
+
+| | |
+|---|---|
+| Where | Person detail only. Nowhere else has a stamp and a postmark on screen together (H3). |
+| Trigger | The log sheet's save succeeds and the sheet finishes closing (start it from the sheet's `onDismiss` when a landing is pending, so the user sees it). Not on quick actions: the user is in Messages or Phone when that touch logs, so the new postmark is simply in place on return. Not for bulk log, the Home swipe, Siri, the notification action or widgets. |
+| Motion | The new postmark starts at scale 1.25, opacity 0, rotated -14 degrees and offset up and to the leading side by 0.15 x its size, then springs to scale 1, opacity 1, -9 degrees, no offset, with `Motion.postmark`. The previous postmark fades out underneath in the same spring. The stamp doesn't move. |
+| Haptic | `.sensoryFeedback(.impact(weight: .medium), trigger:)` on a value bumped by the landing's completion, with `completionCriteria: .logicallyComplete` so it lands at contact, not at the end of the settle. |
+| Reduce Motion | The new postmark cross-fades in over the old one with `Motion.fade`; no scale, rotation or offset. The haptic stays. |
+| Undo | Undoing or deleting the latest touch swaps the postmark back to the previous one (or to none) with `Motion.fade`. No landing, no new haptic. |
+| VoiceOver | The postmark is hidden. The status lines change in place and carry the news. |
+| Interrupted | A tap or scroll during the landing goes through; the spring retargets. Opening the log sheet again mid-landing jumps the postmark to its end state. |
+
+Proposed, Round 2: everything in this table beyond H4's sentence. The phase A prototype is static, so the landing has no recording yet.
+
+## Flows
+
+"Today" is what `main` ships; "Proposed" rows change it.
+
+| Flow | Motion | Job | Token | Reduce Motion | Status |
+|---|---|---|---|---|---|
+| Log from person detail | Log sheet closes, then the postmark lands; impact haptic at contact | Signature, feedback | `Motion.postmark` | Cross-fade, haptic stays | Proposed (today: success haptic, status lines change in place with a 0.2 s ease-out) |
+| Detail status lines after a log | Text changes in place, `numericText` | Feedback | `Motion.quick` | No animation | Today, token proposed |
+| Quick action (Message, Call, FaceTime, Email) | Undo banner arrives from the top; the postmark is in place on return | Feedback | `Motion.standard` | Opacity only | Today, token and Reduce Motion proposed |
+| Undo or delete the latest touch | Postmark swaps back | Continuity | `Motion.fade` | Same | Proposed |
+| Log from Home (swipe, context menu, VoiceOver action) | System swipe, log sheet, success haptic, toast; the row moves between sections; the days number changes in place | Feedback | System; `Motion.quick` for the number | System; number not animated | Today, number change proposed |
+| Bulk log commit | Sheet closes, success haptic, toast | Feedback | System | System | Today |
+| Enter and leave select mode | Action bar from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (`.easeInOut` 0.25), token and Reduce Motion proposed |
+| Open and close person detail | System sheet | Continuity | System | System | Today |
+| Contact settings expand | Opacity and slide | Continuity | `Motion.quick` | Opacity only | Today (`.easeInOut` 0.25), token proposed |
+| Success and error toasts | From the top with opacity | Feedback | `Motion.standard` | Opacity only | Today (`.easeInOut` 0.3), token and Reduce Motion proposed |
+| Onboarding step to step | Cross-fade | Continuity | `Motion.fade` | Same | Today |
+| Onboarding to Home | Cross-fade | Continuity | `Motion.standard` | Opacity | Today (`.easeInOut` 0.3), token proposed |
+| Onboarding finish | Success haptic, symbol replace | Feedback | System | `.symbolEffectsRemoved(reduceMotion)` | Today |
+| Paywall purchase | Success haptic when Pro turns on | Feedback | none | none | Today |
+| Pull to refresh | System `refreshable` | Feedback | System | System | Today |
+| Swipe actions, context menus | System | Feedback | System | System | Today |
+| Fresh start | System full-screen cover | Continuity | System | System | Today |
+| Tour steps | Cross-fade | Continuity | `Motion.standard` | Opacity | Today (`.easeInOut` 0.3), token proposed |
+| Stats reveal | Animated reveal | Continuity | `Motion.sheet` | No animation | Today (`.easeInOut` 0.35), token proposed |
+| Contact picker selection | Count changes in place, selection haptic | Feedback | `Motion.quick` | No animation | Today |
+
+Not proposed: a zoom from a Home row into person detail (detail is a sheet; rule 6), any entrance animation on Home, motion on the onboarding stamps.
+
+## Recording recipe (rule 12)
+
+`simctl` writes a frame only when the screen changes (variable frame rate), so find transitions by frame timestamps, not by frame number. The audit's simulator is `iPhone 18 Pro`.
+
+```bash
+D=<simulator udid>
+xcrun simctl io $D recordVideo --codec=h264 --force flow.mov &   # stop with: kill -INT $!
+# tap, wait, tap back; then:
+ffprobe -v error -select_streams v -show_entries frame=pts_time -of csv=p=0 flow.mov > times.txt
+# frames closer than 0.1 s apart form one transition; pick its first, middle and last
+ffmpeg -i flow.mov -vf "select='eq(n\,1)+eq(n\,48)+eq(n\,97)',scale=240:-1,tile=3x1" -frames:v 1 -vsync 0 strip.png
+```
+
+- **Mid-transition tap:** send the second tap straight after the first. One continuous burst of frames means it landed mid-transition. For the signature moment, tap the stamp area or scroll during the landing.
+- **Reduce Motion:** `xcrun simctl spawn $D defaults write com.apple.Accessibility ReduceMotionEnabled -bool true`, then relaunch. Set it back to `false` afterwards; other sessions share simulators.
+- **Start jumps:** crop to the region that moves (for the postmark, the detail's top-trailing corner, for example `crop=iw*0.45:ih*0.22:iw*0.55:ih*0.08`) and compare frame 0 with frames 1-3.
+- **Haptics** don't show on video. Check the `sensoryFeedback` trigger in a unit test or on a device.
+- **Hitches:** use `xctrace` on a device or the Mac. The Simulator leaves the hitch lanes empty.

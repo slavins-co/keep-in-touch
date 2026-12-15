@@ -96,7 +96,7 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 - **5-hour window:** launch a lane only if the current reading plus its estimate stays at or under 80%. Estimates to start from (log actuals): Opus prototyper 8-12 points, Sonnet builder 3-6, Opus lens 2-4, Sonnet code lens 2-3, adversarial reviewer 8-12, orchestrator 1-2 per phase. Inventory lane 3-6. Lenses running in parallel: add up their upper estimates before launching. A `kit-prototyper` lane takes at most 5 proposals, so it fits its estimate. At 80%: launch nothing, let lanes in flight finish, then wait for the reset with one background Bash command `until [ $(date +%s) -ge <resetsAt epoch + 120> ]; do sleep 60; done`. On waking, read `get_usage` again: still over 80%, wait again; otherwise resume at the next box. A lane in flight is never killed for the gate.
 - **Weekly:** at 50%, finish the step in hand, commit what is green, write the run report and the morning reminder, and stop.
 - **Orchestrator context:** open images only for the hybrid check (phase A), proposal triage (phase H) and the phase I group sheets; never print raw logs or JSON; lanes report in at most 10 lines; log readings, not narration.
-- **Orchestrator context window (Brad, 2026-12-15):** lanes and subagents do all reading-heavy work so this context stays clean. Check `get_usage` context at every phase end. At 85% (auto-compact is at 97%), finish the step in hand, tick the plan's boxes, update the run log and triage table, run the `session-recap` skill, then go on; compaction resumes from the first open box.
+- **Orchestrator context window (Brad, 2026-12-15):** lanes and subagents do all reading-heavy work so this context stays clean. Check `get_usage` context at every phase end. At about 570K tokens used (Brad set auto-compact to 700K on 2026-12-15; `get_usage` may still show 97%), finish the step in hand, tick the plan's boxes, update the run log and triage table, run the `session-recap` skill, then go on; compaction resumes from the first open box.
 - **Say "stop at X% used"**, never "X% remaining".
 
 ### Lanes and how to check them
@@ -115,20 +115,20 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 
 ### Phases (in order)
 **A. Hybrid prototypes** (`design-lab`, one `kit-prototyper` lane)
-- [ ] Merge `feature/design-audit` into `design-lab` (P8).
-- [ ] Assignment (it says: DESIGN.md and motion.md don't exist yet; the spec is H1-H6 in this plan's Decisions table): `DLHybrid.swift` with Home, person detail and onboarding 1 in the hybrid (H1-H4, H6), stamps from `DLStamp`, postmark from `DLPostmarkView`; fix `DLIcons.swift` envelope-tick geometry (H5). Previews: home, detail, onboarding, icon. Renders light, dark, and Home and detail at AX 5.
-- [ ] Orchestrator opens the sheet once: stamps readable at row size, stamp edge visible on paper in both modes, onboarding description two lines, tick geometry exact. One fix round at most; then commit on `design-lab`.
-- [ ] Copy the sheet to `docs/screens/2026-12-15-design-audit/hybrid/`.
+- [x] Merge `feature/design-audit` into `design-lab` (P8).
+- [x] Assignment (it says: DESIGN.md and motion.md don't exist yet; the spec is H1-H6 in this plan's Decisions table): `DLHybrid.swift` with Home, person detail and onboarding 1 in the hybrid (H1-H4, H6), stamps from `DLStamp`, postmark from `DLPostmarkView`; fix `DLIcons.swift` envelope-tick geometry (H5). Previews: home, detail, onboarding, icon. Renders light, dark, and Home and detail at AX 5.
+- [x] Orchestrator opens the sheet once: stamps readable at row size, stamp edge visible on paper in both modes, onboarding description two lines, tick geometry exact. One fix round at most; then commit on `design-lab`.
+- [x] Copy the sheet to `docs/screens/2026-12-15-design-audit/hybrid/`. (A done: `design-lab` `dca332f`, `DLHybrid.swift`; tick geometry exact by construction and on the zoomed render; onboarding copy now two lines; spec gaps for B: `HY.secondary` `#5C6170`/`#A0A7B4` because system secondary text is about 3.5:1 on paper, `HY.stampEdge`, `HY.onInk`, bottom action buttons stop growing at AX2. Notes for H: detail at AX 5 the floating button has no backdrop over scrolled content; stamp initials are small at row size.)
 
 **B. Spec** (`feature/design-audit`, orchestrator)
-- [ ] `design/DESIGN.md` from the runbook template for the hybrid: purpose (convey who to reach out to; act: log), mode (working, editorial), the idea, a states table (Home buckets, detail status lines, empty, caught up, contacts denied, paused, snoozed, unavailable, birthday), type table (New York and SF Pro roles, sizes by text style, tabular figures, Bold Text), color table with jobs and contrast (H1 values), layout (register, stamps, page margins, corners), iconography (SF Symbols outline, the stamp and postmark components, the icon H5), voice ("Your turn", past due, two-line onboarding copy), verify-before-done.
-- [ ] `design/motion.md` from the template: spring tokens (bounce 0, 0.25-0.4 s), the signature moment H4, Reduce Motion rules, rule 12.
-- [ ] `design/references/README.md` from the template (format and the screens worth capturing; no screenshots needed tonight).
-- [ ] `CLAUDE.md`: a "Design" section pointing at `design/DESIGN.md` as the entry point for every UI change, plus the rule that behavior or UI-flow changes go to Brad in their own artifact.
-- [ ] Commit; tests.
+- [x] `design/DESIGN.md` from the runbook template for the hybrid: purpose (convey who to reach out to; act: log), mode (working, editorial), the idea, a states table (Home buckets, detail status lines, empty, caught up, contacts denied, paused, snoozed, unavailable, birthday), type table (New York and SF Pro roles, sizes by text style, tabular figures, Bold Text), color table with jobs and contrast (H1 values), layout (register, stamps, page margins, corners), iconography (SF Symbols outline, the stamp and postmark components, the icon H5), voice ("Your turn", past due, two-line onboarding copy), verify-before-done.
+- [x] `design/motion.md` from the template: spring tokens (bounce 0, 0.25-0.4 s), the signature moment H4, Reduce Motion rules, rule 12.
+- [x] `design/references/README.md` from the template (format and the screens worth capturing; no screenshots needed tonight).
+- [x] `CLAUDE.md`: a "Design" section pointing at `design/DESIGN.md` as the entry point for every UI change, plus the rule that behavior or UI-flow changes go to Brad in their own artifact.
+- [x] Commit; tests. (B drafted by an Opus general-purpose lane, about 327K tokens, reviewed in full by the orchestrator; spot checks passed: SDK symbols, `columnWidth`, `showsAllCaughtUpBanner`, iPhone-only, Quarterly 90/10, UI test strings, contrast. No Swift changed since the last green suite at `251c254`, so no new test run. DESIGN.md's six open questions go to the review pages in J.)
 
 **C. Inventory** (`kit-inventory` lane)
-- [ ] Output `design/audits/2026-12-15-inventory.md`. Orchestrator checks the counts against the views folder; commit with phase D.
+- [x] Output `design/audits/2026-12-15-inventory.md`. Orchestrator checks the counts against the views folder; commit with phase D. (223 states in 8 areas; 103 cited files all exist; uncited UI files are view models and helpers. Existing previews: 3 app, 7 widget. Unplaced: What's New (no view), `SelectedAvatarChips`.)
 
 **D. Fixtures and baseline previews** (`feature/design-audit`)
 - [ ] D1 `StayInTouch/StayInTouch/Previews/PreviewFixtures.swift` (DEBUG): port `DLBaselineStore` and the fixture specs from `design-lab`'s `DLFixtures.swift` under new names (`PreviewStore`, `PreviewSpec`, `PreviewPerson` and so on; no `DL*` type outside `DesignLab/`, or `design-lab` stops compiling after the phase I merge), plus a 100-person list, a contacts-denied settings row, Pro and free `PurchaseManager`s, and a Bold Text wrapper (`.environment(\.legibilityWeight, .bold)`). One `kit-preview-builder` lane with fixtures as its only file.
@@ -186,6 +186,7 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 | 2026-12-15 (prep) | P6 | - | - | plan-reviewer HOLD, about 110K tokens: approve with changes; 15 fixes applied, P7 and P8 approved by Brad |
 | 2026-12-15 00:45 | step 0 | 64 | 99 | kickoff received; holding for Brad's weekly reset (start rule: weekly at most 45%), checking every 10 min; bridge, agents, scratchpad OK; Mac on battery at 4% |
 | 2026-12-15 01:38 | step 0 | 0 | 0 | Brad reset weekly; baseline; window resets 06:30 EST; run starts |
+| 2026-12-15 02:00 | A, C | 6 | 1 | prototyper about 100K tokens, inventory about 133K; per-lane cost far under the estimates |
 
 ### Triage table (filled in phase H)
 | # | Finding | Class | Size | Evidence | Source | Fix direction | Issue |

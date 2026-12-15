@@ -109,6 +109,12 @@ Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotificatio
 - **UI tests**: 3 launch-only smoke/perf tests (`-uiTesting` flag → in-memory store). Flow coverage (onboarding, log touch) does NOT exist yet - planned, see tasks/ARCHITECTURE-REVIEW.md step A5
 - **Manual QA**: See FINAL-PRD.md section 7
 
+## Design
+
+- `design/DESIGN.md` is the entry point for every UI change: read it, and `design/motion.md` for anything that moves, before touching a view. A UI change it doesn't cover updates it in the same PR.
+- A change to a behavior or a UI flow goes to Brad in its own review artifact for confirmation before it is built, sorted into strong recommendations (an improvement with minimal drawback) and genuine close calls (Brad, 2026-12-15).
+- What must not change: `design/audits/2026-12-14-invariants.md`. The redesign audit and its decisions: `tasks/plans/2026-12-14-design-audit.md`.
+
 ## Accessibility
 
 - All interactive elements need `.accessibilityLabel()`. Hints describe outcomes, not gestures.
