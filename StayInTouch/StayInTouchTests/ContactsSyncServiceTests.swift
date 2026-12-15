@@ -1,0 +1,108 @@
+//
+//  ContactsSyncServiceTests.swift
+//  KeepInTouchTests
+//
+//  Safety of the background Contacts sync (#397): a failed or empty fetch must
+//  never mark tracked people as unavailable, and duplicate identifiers must
+//  not trap.
+//
+
+import CoreData
+import XCTest
+@testable import StayInTouch
+
+final class ContactsSyncServiceTests: XCTestCase {
+    private struct FetchFailure: Error {}
+
+    private var stack: CoreDataTestStack!
+    private var context: NSManagedObjectContext!
+    private var repo: CoreDataPersonRepository!
+
+    override func setUp() {
+        super.setUp()
+        stack = CoreDataTestStack()
+        context = stack.container.newBackgroundContext()
+        repo = CoreDataPersonRepository(context: context)
+    }
+
+    func testThrowingFetchLeavesUnavailableFlagsUnchanged() async throws {
+        try repo.save(makePerson(name: "Sample One", cnIdentifier: "cn-1", unavailable: false))
+        try repo.save(makePerson(name: "Sample Two", cnIdentifier: "cn-2", unavailable: true))
+
+        await ContactsSyncService.syncExistingContacts(
+            isAuthorized: true,
+            fetch: { throw FetchFailure() },
+            context: context
+        )
+
+        XCTAssertEqual(flags(), ["Sample One": false, "Sample Two": true])
+    }
+
+    func testEmptyFetchWithTrackedPeopleSkipsDiff() async throws {
+        try repo.save(makePerson(name: "Sample One", cnIdentifier: "cn-1", unavailable: false))
+
+        await ContactsSyncService.syncExistingContacts(
+            isAuthorized: true,
+            fetch: { [] },
+            context: context
+        )
+
+        XCTAssertEqual(flags(), ["Sample One": false])
+    }
+
+    func testDuplicateIdentifiersDoNotTrapAndFirstWins() async throws {
+        try repo.save(makePerson(name: "Old Name", cnIdentifier: "cn-1", unavailable: true))
+
+        await ContactsSyncService.syncExistingContacts(
+            isAuthorized: true,
+            fetch: {
+                [
+                    ContactSummary(identifier: "cn-1", displayName: "First Entry", initials: "FE"),
+                    ContactSummary(identifier: "cn-1", displayName: "Second Entry", initials: "SE")
+                ]
+            },
+            context: context
+        )
+
+        XCTAssertEqual(flags(), ["First Entry": false])
+    }
+
+    func testSuccessfulFetchStillMarksMissingContactUnavailable() async throws {
+        try repo.save(makePerson(name: "Present", cnIdentifier: "cn-1", unavailable: false))
+        try repo.save(makePerson(name: "Gone", cnIdentifier: "cn-2", unavailable: false))
+
+        await ContactsSyncService.syncExistingContacts(
+            isAuthorized: true,
+            fetch: { [ContactSummary(identifier: "cn-1", displayName: "Present", initials: "PR")] },
+            context: context
+        )
+
+        XCTAssertEqual(flags(), ["Present": false, "Gone": true])
+    }
+
+    // MARK: - Helpers
+
+    private func flags() -> [String: Bool] {
+        var result: [String: Bool] = [:]
+        context.performAndWait {
+            context.refreshAllObjects()
+            for person in repo.fetchTracked(includePaused: true) {
+                result[person.displayName] = person.contactUnavailable
+            }
+        }
+        return result
+    }
+
+    private func makePerson(name: String, cnIdentifier: String, unavailable: Bool) -> Person {
+        Person(
+            identity: Person.Identity(id: UUID(), cnIdentifier: cnIdentifier, displayName: name, initials: String(name.prefix(2)), avatarColor: "#FF6B6B"),
+            cadenceId: UUID(),
+            groupIds: [],
+            isPaused: false,
+            isTracked: true,
+            touchState: Person.TouchState(cadenceAddedAt: Date()),
+            notifications: Person.NotificationConfig(notificationsMuted: false, birthdayNotificationsEnabled: true),
+            metadata: Person.Metadata(contactUnavailable: unavailable, isDemoData: false, createdAt: Date(), modifiedAt: Date(), sortOrder: 0)
+        )
+    }
+}
