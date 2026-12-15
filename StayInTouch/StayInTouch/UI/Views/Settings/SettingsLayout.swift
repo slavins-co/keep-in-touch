@@ -1,0 +1,101 @@
+//
+//  SettingsLayout.swift
+//  KeepInTouch
+//
+//  Structure of the Settings screen (#408): section order, Help rows with the
+//  debug-only test notification, Pro row text and the row symbols. Kept out
+//  of the view so the order and the Release gating are unit-testable.
+//
+
+import Foundation
+
+/// Settings sections, top to bottom. Pro sits near the bottom, above About.
+enum SettingsSection: CaseIterable {
+    case people
+    case general
+    case help
+    case pro
+    case about
+}
+
+/// Rows in the Help section. `sendTestNotification` exists only in DEBUG
+/// builds; Release shows the first three.
+enum SettingsHelpRow: Equatable {
+    case showMeAround
+    case resetTips
+    case sampleData
+    case sendTestNotification
+
+    static func rows(includeDebugRows: Bool) -> [SettingsHelpRow] {
+        let rows: [SettingsHelpRow] = [.showMeAround, .resetTips, .sampleData]
+        return includeDebugRows ? rows + [.sendTestNotification] : rows
+    }
+
+    /// The rows for this build configuration.
+    static var current: [SettingsHelpRow] {
+        #if DEBUG
+        rows(includeDebugRows: true)
+        #else
+        rows(includeDebugRows: false)
+        #endif
+    }
+
+    var title: String {
+        switch self {
+        case .showMeAround: "Show me around"
+        case .resetTips: "Reset tips"
+        case .sampleData: "Try with sample data"
+        case .sendTestNotification: "Send test notification"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .showMeAround: SettingsSymbol.showMeAround
+        case .resetTips: SettingsSymbol.resetTips
+        case .sampleData: SettingsSymbol.sampleData
+        case .sendTestNotification: SettingsSymbol.testNotification
+        }
+    }
+}
+
+/// Text for the single Pro row and for Pro-locked rows.
+enum SettingsProRow {
+    static let title = "Keep In Touch Pro"
+
+    /// Trailing secondary text on locked rows, read by VoiceOver too.
+    static let lockedBadge = "Pro"
+
+    /// "Active" for Pro users; the price for free users once the product has
+    /// loaded, otherwise nothing.
+    static func trailingText(isPro: Bool, displayPrice: String?) -> String? {
+        isPro ? "Active" : displayPrice
+    }
+}
+
+/// SF Symbols used by Settings rows (outline, rendered monochrome).
+enum SettingsSymbol {
+    static let frequencies = "repeat"
+    static let groups = Symbols.groups
+    static let paused = Symbols.paused
+    static let snoozed = Symbols.snoozed
+    static let addFromContacts = "person.crop.circle.badge.plus"
+    static let resetLastContact = "arrow.counterclockwise"
+    static let notifications = Symbols.bell
+    static let appearance = "circle.lefthalf.filled"
+    static let dataAndPrivacy = "hand.raised"
+    static let stats = Symbols.stats
+    static let showMeAround = "questionmark.circle"
+    static let resetTips = "lightbulb"
+    static let sampleData = "wand.and.sparkles"
+    static let testNotification = "bell.badge"
+    static let pro = "star"
+    static let contactSupport = Symbols.email
+    static let privacyPolicy = Symbols.lock
+
+    static let all: [String] = [
+        frequencies, groups, paused, snoozed, addFromContacts, resetLastContact,
+        notifications, appearance, dataAndPrivacy, stats, showMeAround, resetTips,
+        sampleData, testNotification, pro, contactSupport, privacyPolicy
+    ]
+}
