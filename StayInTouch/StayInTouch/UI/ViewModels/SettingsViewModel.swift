@@ -139,7 +139,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         return status.allowsDelivery || (status == .notDetermined && isRequestingAuthorization)
     }
     var effectiveNotificationsEnabled: Bool { settings.notificationsEnabled && systemAllowsDelivery }
-    var effectiveDigestEnabled: Bool { settings.digestEnabled && systemAllowsDelivery }
+    /// The digest is sent only alongside Daily Reminders (the scheduler skips
+    /// it when they are off), so it reads off while they are off.
+    var effectiveDigestEnabled: Bool { settings.digestEnabled && effectiveNotificationsEnabled }
     var effectiveBirthdayNotificationsEnabled: Bool { settings.birthdayNotificationsEnabled && systemAllowsDelivery }
 
     /// Reads the live system status (on appear and on return to foreground).

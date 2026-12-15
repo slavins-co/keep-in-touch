@@ -140,7 +140,7 @@ struct NotificationSettingsView: View {
     }
 
     private var weeklyDigestSection: some View {
-        Section("Weekly Digest") {
+        Section {
             Toggle(isOn: Binding(
                 get: { viewModel.effectiveDigestEnabled },
                 set: { newValue in
@@ -150,6 +150,7 @@ struct NotificationSettingsView: View {
                 Label("Weekly Digest", systemImage: "bell.badge.fill")
                     .foregroundStyle(DS.Colors.statusDueSoon)
             }
+            .disabled(!viewModel.effectiveNotificationsEnabled)
 
             if viewModel.effectiveDigestEnabled {
                 Button {
@@ -181,6 +182,12 @@ struct NotificationSettingsView: View {
                 .accessibilityValue(viewModel.settings.digestTime.formatted)
                 .accessibilityHint("Opens time picker")
                 .padding(.leading, DS.Spacing.lg)
+            }
+        } header: {
+            Text("Weekly Digest")
+        } footer: {
+            if !viewModel.effectiveNotificationsEnabled {
+                Text("Turn on Daily Reminders to get the weekly digest.")
             }
         }
     }

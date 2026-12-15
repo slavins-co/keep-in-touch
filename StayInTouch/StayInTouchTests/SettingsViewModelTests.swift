@@ -880,7 +880,27 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
         XCTAssertTrue(sut.settings.notificationsEnabled)
     }
 
+    func testDigestReadsOffWhileDailyRemindersAreOff() async {
+        var stored = TestFactory.makeSettings()
+        stored.notificationsEnabled = true
+        stored.digestEnabled = true
+        settingsRepo.settings = stored
+        sut.load()
+        center.status = .authorized
+        await sut.refreshAuthorization()
+        XCTAssertTrue(sut.effectiveDigestEnabled)
+
+        await sut.setNotificationsEnabled(false)
+
+        XCTAssertFalse(sut.effectiveDigestEnabled, "The scheduler never sends the digest without Daily Reminders")
+        XCTAssertTrue(sut.settings.digestEnabled, "The stored choice comes back when Daily Reminders are turned on")
+    }
+
     func testToggleStaysOnWhileSystemPromptIsUp() async {
+        // The digest only reads on alongside Daily Reminders.
+        var stored = TestFactory.makeSettings()
+        stored.notificationsEnabled = true
+        settingsRepo.settings = stored
         sut.load()
         center.status = .notDetermined
         await sut.refreshAuthorization()
