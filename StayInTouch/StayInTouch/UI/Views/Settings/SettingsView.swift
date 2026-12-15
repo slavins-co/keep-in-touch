@@ -26,7 +26,7 @@ struct SettingsView: View {
     var body: some View {
         List {
             // Pro upgrade sits up top while it's a call to action; once unlocked
-            // it drops to the bottom (just the "Active" + Restore rows) so it's
+            // it drops to the bottom (just the "Active" row) so it's
             // out of the way.
             if !purchaseManager.isPro {
                 proSection
@@ -156,17 +156,6 @@ struct SettingsView: View {
                 } label: {
                     Label("Unlock Keep In Touch Pro", systemImage: "star.circle.fill")
                 }
-
-                // Restore only matters when the user isn't entitled — someone who
-                // already has Pro (incl. grandfathered) has nothing to restore.
-                // The paywall (non-Pro only) also carries Restore, so App Review
-                // still finds the required mechanism.
-                Button {
-                    Task { await purchaseManager.restore() }
-                } label: {
-                    Label("Restore Purchases", systemImage: "arrow.clockwise")
-                }
-                .accessibilityHint("Restores a previous Pro purchase")
             }
         } header: {
             if !purchaseManager.isPro {
@@ -356,6 +345,16 @@ struct SettingsView: View {
         "v\(GeneratedVersion.marketing) (\(GeneratedVersion.build))"
     }
 
+    /// Prefills the subject with the app version. The fallback is a hardcoded,
+    /// known-valid literal, so the unwrap is safe.
+    private var supportURL: URL {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = "kit@slavins.co"
+        components.queryItems = [URLQueryItem(name: "subject", value: "Keep In Touch \(appVersion)")]
+        return components.url ?? URL(string: "mailto:kit@slavins.co")!
+    }
+
     private var aboutSection: some View {
         Section {
             Button {
@@ -374,6 +373,14 @@ struct SettingsView: View {
 
             NavigationLink(destination: AdvancedSettingsView(viewModel: viewModel)) {
                 Label("Advanced Settings", systemImage: "gearshape.2")
+            }
+
+            Link(destination: supportURL) {
+                Label("Contact Support", systemImage: "envelope")
+            }
+
+            Link(destination: DataSettingsView.privacyPolicyURL) {
+                Label("Privacy Policy", systemImage: "lock")
             }
         } header: {
             Text("About")
