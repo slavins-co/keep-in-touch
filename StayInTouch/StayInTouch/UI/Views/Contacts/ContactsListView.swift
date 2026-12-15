@@ -19,41 +19,27 @@ struct ContactsListView: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(spacing: 0) {
-            contactsHeader
-
-            if viewModel.allPeople.isEmpty {
-                Spacer()
-                EmptyStateView(
-                    title: "No contacts yet",
-                    message: "Import contacts from Settings to get started.",
-                    systemImage: "person.2.slash"
-                )
-                Spacer()
-            } else if listViewModel.filteredPeople.isEmpty && !listViewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                // "No contacts found" message only makes sense when actively
-                // searching. Otherwise an empty `filteredPeople` is just the
-                // one-frame gap before `.onAppear` wires the Combine binding
-                // — render the list (which will populate momentarily).
-                Spacer()
-                EmptyStateView(
-                    title: "No contacts found",
-                    message: "Try a different search.",
-                    systemImage: "magnifyingglass"
-                )
-                Spacer()
-                contactsSearchBar
-            } else {
-                contactsList
-                    .overlay(alignment: .bottom) {
-                        contactsSearchBar
+        NavigationStack {
+            content
+                .navigationTitle("Contacts")
+                .navigationBarTitleDisplayMode(.large)
+                .searchable(text: searchText, prompt: "Search")
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(selectionCoordinator.isSelectMode ? "Done" : "Select") {
+                            toggleSelectMode()
+                        }
+                        .disabled(viewModel.allPeople.isEmpty && !selectionCoordinator.isSelectMode)
+                        .accessibilityHint(selectionCoordinator.isSelectMode
+                                           ? "Leaves selection without logging"
+                                           : "Selects several people to log one connection for all of them")
                     }
-            }
+                }
         }
         .onAppear {
             // Subscribing here (rather than in `init`) lets the view model
             // bind to the injected `HomeViewModel` once the view is mounted.
-            // Safe to call repeatedly — `bind` replaces its prior cancellables.
+            // Safe to call repeatedly - `bind` replaces its prior cancellables.
             listViewModel.bind(to: viewModel)
         }
         .onReceive(NotificationCenter.default.publisher(for: .personDidChange)) { _ in
@@ -64,42 +50,38 @@ struct ContactsListView: View {
         }
     }
 
-    // MARK: - Header
-
-    private var contactsHeader: some View {
-        // Until the Combine binding wires up (`.onAppear` runs after the
-        // first body render), `listViewModel.filteredPeople` is empty
-        // even though `viewModel.allPeople` has items. Fall back to the
-        // upstream count when there's no active search — same value the
-        // user expects post-bind, just available a frame earlier.
-        let trimmedQuery = listViewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let count = trimmedQuery.isEmpty && listViewModel.filteredPeople.isEmpty
-            ? viewModel.allPeople.count
-            : listViewModel.filteredPeople.count
-        return HStack {
-            Text("\(count) Contacts")
-                .font(DS.Typography.homeSubtitle)
-                .foregroundStyle(Color(.secondaryLabel))
-            Spacer()
-            Button {
-                if selectionCoordinator.isSelectMode {
-                    selectionCoordinator.exit()
-                } else {
-                    selectionCoordinator.enter(origin: .people)
-                    AnalyticsService.track("bulk_log.opened", parameters: ["origin": "people"])
-                }
-            } label: {
-                Text(selectionCoordinator.isSelectMode ? "Cancel" : "Select")
-                    .font(DS.Typography.filterLabel)
-                    .foregroundStyle(DS.Colors.filterAccent)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(selectionCoordinator.isSelectMode ? "Exit selection mode" : "Enter selection mode")
-            .accessibilityHint("Selects multiple contacts to log a group connection")
+    @ViewBuilder
+    private var content: some View {
+        if viewModel.allPeople.isEmpty {
+            ContentUnavailableView(
+                "No people yet",
+                systemImage: Symbols.people,
+                description: Text("Import contacts from Settings to get started.")
+            )
+        } else if listViewModel.filteredPeople.isEmpty && !listViewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // "No results" only makes sense when actively searching. Otherwise
+            // an empty `filteredPeople` is just the one-frame gap before
+            // `.onAppear` wires the Combine binding.
+            ContentUnavailableView.search
+        } else {
+            contactsList
         }
-        .padding(.horizontal)
-        .padding(.vertical, DS.Spacing.sm)
-        .background(DS.Colors.secondaryBackground)
+    }
+
+    private var searchText: Binding<String> {
+        Binding(
+            get: { listViewModel.searchText },
+            set: { listViewModel.updateSearchText($0) }
+        )
+    }
+
+    private func toggleSelectMode() {
+        if selectionCoordinator.isSelectMode {
+            selectionCoordinator.exit()
+        } else {
+            selectionCoordinator.enter(origin: .people)
+            AnalyticsService.track("bulk_log.opened", parameters: ["origin": "people"])
+        }
     }
 
     // MARK: - Contacts List
@@ -212,14 +194,4 @@ struct ContactsListView: View {
         }
         .accessibilityLabel("Section \(letter)")
     }
-
-    // MARK: - Search Bar
-
-    private var contactsSearchBar: some View {
-        FloatingSearchBar(text: Binding(
-            get: { listViewModel.searchText },
-            set: { listViewModel.updateSearchText($0) }
-        ))
-    }
-
 }

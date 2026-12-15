@@ -42,6 +42,11 @@ final class WalkthroughCoordinator: ObservableObject, ViewModelErrorHandling {
     private let settingsRepository: AppSettingsRepository
     private let hapticsEnabled: Bool
 
+    /// Anchor ids of the Home sections that have people. `nil` = unknown, so
+    /// nothing is skipped. Steps about an empty section are skipped on the way
+    /// forward instead of showing a card pointing at nothing.
+    private(set) var availableAnchors: Set<String>?
+
     init(
         settingsRepository: AppSettingsRepository,
         hapticsEnabled: Bool = true
@@ -67,14 +72,14 @@ final class WalkthroughCoordinator: ObservableObject, ViewModelErrorHandling {
         guard let step = currentStep else { return }
         playHaptic()
         guard let index = Self.stepOrder.firstIndex(of: step),
-              index + 1 < Self.stepOrder.count else {
+              let nextIndex = ((index + 1)..<Self.stepOrder.count).first(where: { isShowable(Self.stepOrder[$0]) }) else {
             markComplete()
             return
         }
-        let next = Self.stepOrder[index + 1]
+        let next = Self.stepOrder[nextIndex]
         stepHistory.append(step)
         // Crossing the A → B boundary navigates into the demo PersonDetail.
-        if step == .homeSearch && next == .detailHero {
+        if step.phase == .homeA && next.phase == .detailB {
             isPresentingDemoDetail = true
         }
         currentStep = next
@@ -84,7 +89,7 @@ final class WalkthroughCoordinator: ObservableObject, ViewModelErrorHandling {
     func back() {
         guard let previous = stepHistory.popLast() else { return }
         // Crossing the B → A boundary backwards dismisses the demo PersonDetail.
-        if currentStep == .detailHero && previous == .homeSearch {
+        if currentStep?.phase == .detailB && previous.phase == .homeA {
             isPresentingDemoDetail = false
         }
         currentStep = previous
@@ -96,7 +101,18 @@ final class WalkthroughCoordinator: ObservableObject, ViewModelErrorHandling {
         markComplete()
     }
 
+    func updateAvailableAnchors(_ ids: Set<String>) {
+        availableAnchors = ids
+    }
+
     // MARK: - Private
+
+    /// A Home step is showable when it is a centered card or its section has
+    /// people. Detail steps are never filtered here.
+    private func isShowable(_ step: WalkthroughStep) -> Bool {
+        guard step.phase == .homeA, let id = step.anchorID, let available = availableAnchors else { return true }
+        return available.contains(id)
+    }
 
     private func playHaptic() {
         guard hapticsEnabled else { return }

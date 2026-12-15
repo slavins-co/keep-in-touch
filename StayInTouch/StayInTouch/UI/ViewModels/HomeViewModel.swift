@@ -41,9 +41,12 @@ final class HomeViewModel: ObservableObject {
     /// PR #282 for the widget's `hasTrackedPeople` under group filter).
     /// Also suppressed on a fresh install (use `EmptyStateView`), and when
     /// nobody tracked has a logged touch yet (#395) - "reached out to
-    /// everyone" would be false for people who were never contacted.
+    /// everyone" would be false for people who were never contacted. Also suppressed while
+    /// the "Next up" summary is showing: the summary replaces the banner so
+    /// the two never stack (#382 review).
     var showsAllCaughtUpBanner: Bool {
-        overduePeople.isEmpty
+        summary == nil
+            && overduePeople.isEmpty
             && dueSoonPeople.isEmpty
             && allGoodPeople.contains(where: { $0.lastTouchAt != nil })
             && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -51,15 +54,27 @@ final class HomeViewModel: ObservableObject {
             && selectedGroupId == nil
     }
 
+    /// One-line Home summary (#382). Nil while searching or filtering, and
+    /// when nobody is due and nobody has an upcoming due date.
+    @Published private(set) var summary: HomeSummary?
+
+    /// True when a frequency or group filter narrows the list (#382). Drives
+    /// the filled toolbar filter symbol.
+    var isFilterActive: Bool {
+        selectedCadenceId != nil || selectedGroupId != nil
+    }
+
     @Published private(set) var isRefreshing = false
     @Published var freshStartReason: FreshStartDetector.Reason?
-    @Published private(set) var refreshToken = UUID()
 
     private let personRepository: PersonRepository
     private let cadenceRepository: CadenceRepository
     private let groupRepository: GroupRepository
     private let settingsRepository: AppSettingsRepository
     private var promptStore: FreshStartPromptStore
+    /// Optional so existing call sites (and tests) that never log from Home
+    /// don't touch `AppDependencies.shared`; resolved lazily in `logTouch`.
+    private let touchEventRepository: TouchEventRepository?
     private var searchTask: Task<Void, Never>?
 
     init(
@@ -67,13 +82,15 @@ final class HomeViewModel: ObservableObject {
         cadenceRepository: CadenceRepository = AppDependencies.shared.cadenceRepository,
         groupRepository: GroupRepository = AppDependencies.shared.groupRepository,
         settingsRepository: AppSettingsRepository = AppDependencies.shared.settingsRepository,
-        promptStore: FreshStartPromptStore = FreshStartPromptStore()
+        promptStore: FreshStartPromptStore = FreshStartPromptStore(),
+        touchEventRepository: TouchEventRepository? = nil
     ) {
         self.personRepository = personRepository
         self.cadenceRepository = cadenceRepository
         self.groupRepository = groupRepository
         self.settingsRepository = settingsRepository
         self.promptStore = promptStore
+        self.touchEventRepository = touchEventRepository
         load()
     }
 
@@ -82,7 +99,8 @@ final class HomeViewModel: ObservableObject {
             personRepository: dependencies.personRepository,
             cadenceRepository: dependencies.cadenceRepository,
             groupRepository: dependencies.groupRepository,
-            settingsRepository: dependencies.settingsRepository
+            settingsRepository: dependencies.settingsRepository,
+            touchEventRepository: dependencies.touchEventRepository
         )
     }
 
@@ -98,8 +116,9 @@ final class HomeViewModel: ObservableObject {
         cadencesById = Dictionary(uniqueKeysWithValues: cadences.map { ($0.id, $0) })
         groupsById = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, $0) })
 
+        // Row identity is the Person id, so a reload keeps the List's
+        // scroll position (#382 removed the refreshToken rebuild).
         applyFilters()
-        refreshToken = UUID()
     }
 
     func updateSearchText(_ text: String) {
@@ -152,6 +171,7 @@ final class HomeViewModel: ObservableObject {
         dueSoonPeople = buckets.dueSoon
         allGoodPeople = buckets.onTrack
 
+        updateSummary()
         evaluateFreshStartPrompt()
     }
 
@@ -180,6 +200,103 @@ final class HomeViewModel: ObservableObject {
 
             return nameMatch || nicknameMatch || groupMatch
         }
+    }
+
+    // MARK: - Filters (#382)
+
+    func clearFilters() {
+        selectedCadenceId = nil
+        selectedGroupId = nil
+        applyFilters()
+    }
+
+    // MARK: - Swipe to log (#34)
+
+    /// Logs one connection for `personId` from Home's swipe or context
+    /// menu, through the same use case as bulk log (newest-wins headline).
+    /// Returns false when the person no longer exists or the write fails.
+    @discardableResult
+    func logTouch(for personId: UUID, method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay?) -> Bool {
+        let useCase = BulkLogTouchUseCase(
+            personRepository: personRepository,
+            touchEventRepository: touchEventRepository ?? AppDependencies.shared.touchEventRepository
+        )
+        do {
+            let result = try useCase.execute(
+                personIds: [personId],
+                method: method,
+                notes: notes,
+                date: date,
+                timeOfDay: timeOfDay
+            )
+            guard result.touchEventsWritten > 0 else { return false }
+            AnalyticsService.track("connection.logged", parameters: ["method": method.rawValue, "source": "home"])
+            load()
+            NotificationCenter.default.post(name: .personDidChange, object: personId)
+            return true
+        } catch {
+            AppLogger.logError(error, category: AppLogger.viewModel, context: "HomeViewModel.logTouch")
+            return false
+        }
+    }
+
+    // MARK: - Summary (#382)
+
+    struct HomeSummary: Equatable {
+        let headline: String
+        let detail: String?
+    }
+
+    struct NextUp: Equatable {
+        let name: String
+        let daysUntilDue: Int
+    }
+
+    /// Pure text rule for the Home summary line. Counts carry no color; the
+    /// headline names the work, the detail the next wave.
+    static func summary(overdueCount: Int, dueSoonCount: Int, nextUp: NextUp?) -> HomeSummary? {
+        func people(_ n: Int) -> String { n == 1 ? "1 person" : "\(n) people" }
+        if overdueCount > 0 {
+            return HomeSummary(
+                headline: "\(people(overdueCount)) to reach out to",
+                detail: dueSoonCount > 0 ? "\(dueSoonCount) more coming up soon" : nil
+            )
+        }
+        if dueSoonCount > 0 {
+            return HomeSummary(headline: "\(people(dueSoonCount)) coming up soon", detail: nil)
+        }
+        guard let nextUp else { return nil }
+        let when: String
+        switch nextUp.daysUntilDue {
+        case ...0: when = "today"
+        case 1: when = "tomorrow"
+        default: when = "in \(nextUp.daysUntilDue) days"
+        }
+        return HomeSummary(headline: "Next up: \(nextUp.name), \(when)", detail: nil)
+    }
+
+    private func updateSummary() {
+        let isSearching = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !isSearching && !isFilterActive else {
+            summary = nil
+            return
+        }
+        var nextUp: NextUp?
+        if overduePeople.isEmpty && dueSoonPeople.isEmpty {
+            let now = Date()
+            let service = PersonStatusService(referenceDate: now)
+            // With everyone snoozed there is nothing to name. Otherwise a
+            // snooze that ends first is next, matching the "Later" order.
+            if allGoodPeople.contains(where: { !$0.isSnoozed(at: now) }) {
+                nextUp = allGoodPeople
+                    .compactMap { person -> NextUp? in
+                        guard let days = service.daysUntilAttention(for: person, cadencesById: cadencesById) else { return nil }
+                        return NextUp(name: person.displayName, daysUntilDue: days)
+                    }
+                    .min { $0.daysUntilDue < $1.daysUntilDue }
+            }
+        }
+        summary = Self.summary(overdueCount: overduePeople.count, dueSoonCount: dueSoonPeople.count, nextUp: nextUp)
     }
 
     // MARK: - Fresh Start Prompt

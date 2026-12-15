@@ -63,6 +63,32 @@ final class WalkthroughCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.isPresentingDemoDetail)
     }
 
+    func test_advance_skipsStepsForEmptySections() {
+        coordinator.start()
+        // Only the Later section has people.
+        coordinator.updateAvailableAnchors([TutorialAnchor.sectionAllGood])
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .homeAllGood)
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .homeFilters, "A centered card, so never skipped")
+        coordinator.back()
+        XCTAssertEqual(coordinator.currentStep, .homeAllGood)
+        coordinator.back()
+        XCTAssertEqual(coordinator.currentStep, .welcome)
+    }
+
+    func test_advance_withNoHomeSections_keepsOnlyCenteredHomeSteps() {
+        coordinator.start()
+        coordinator.updateAvailableAnchors([])
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .homeFilters, "The filter card needs no section")
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .homeSearch)
+        coordinator.advance()
+        XCTAssertEqual(coordinator.currentStep, .detailHero)
+        XCTAssertTrue(coordinator.isPresentingDemoDetail)
+    }
+
     func test_advance_atFinalStep_marksComplete_persistsFlag() async {
         coordinator.start()
         // Advance to .detailWrap (13th step, index 13).

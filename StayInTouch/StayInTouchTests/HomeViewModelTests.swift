@@ -47,18 +47,6 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isRefreshing, "isRefreshing should be false after refresh completes")
     }
 
-    func testLoadUpdatesRefreshToken() {
-        let vm = HomeViewModel(
-            personRepository: InMemoryPersonRepository(people: []),
-            cadenceRepository: InMemoryCadenceRepository(cadences: []),
-            groupRepository: InMemoryGroupRepository(groups: []),
-            settingsRepository: InMemorySettingsRepository()
-        )
-        let oldToken = vm.refreshToken
-        vm.load()
-        XCTAssertNotEqual(vm.refreshToken, oldToken, "load() must update refreshToken to force LazyVStack rebuild")
-    }
-
     func testFilterByCadence() {
         let cadenceA = UUID()
         let cadenceB = UUID()
@@ -168,7 +156,7 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertFalse(vm.showsAllCaughtUpBanner, "Should not show the banner on a fresh install — use EmptyStateView instead")
     }
 
-    func testShowsAllCaughtUpBanner_allOnTrack_true() {
+    func testShowsAllCaughtUpBanner_nextUpSummaryShowing_false() {
         let cadenceId = UUID()
         let recent = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
         let vm = HomeViewModel(
@@ -179,7 +167,38 @@ final class HomeViewModelTests: XCTestCase {
             groupRepository: InMemoryGroupRepository(groups: []),
             settingsRepository: InMemorySettingsRepository()
         )
-        XCTAssertTrue(vm.showsAllCaughtUpBanner, "Should show the banner when tracked contacts exist and all are on-track")
+        XCTAssertNotNil(vm.summary, "All on track still yields a Next up summary")
+        XCTAssertFalse(vm.showsAllCaughtUpBanner, "The Next up summary replaces the banner so the two never stack")
+    }
+
+    func testSummary_nextUpIsASnoozeEndingBeforeAnyDueDate() {
+        let cadenceId = UUID()
+        let day: (Int) -> Date = { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
+        var snoozed = makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: day(-60))
+        snoozed.snoozedUntil = day(1)
+        let notSnoozed = makePerson(name: "Bob", cadenceId: cadenceId, groupIds: [], lastTouchAt: day(-1))
+        let vm = HomeViewModel(
+            personRepository: InMemoryPersonRepository(people: [snoozed, notSnoozed]),
+            cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
+            groupRepository: InMemoryGroupRepository(groups: []),
+            settingsRepository: InMemorySettingsRepository()
+        )
+        XCTAssertEqual(vm.summary?.headline, "Next up: Alice, tomorrow")
+    }
+
+    func testShowsAllCaughtUpBanner_noSummary_true() {
+        let cadenceId = UUID()
+        let recent = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+        var snoozed = makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: recent)
+        snoozed.snoozedUntil = Calendar.current.date(byAdding: .day, value: 3, to: Date())
+        let vm = HomeViewModel(
+            personRepository: InMemoryPersonRepository(people: [snoozed]),
+            cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
+            groupRepository: InMemoryGroupRepository(groups: []),
+            settingsRepository: InMemorySettingsRepository()
+        )
+        XCTAssertNil(vm.summary)
+        XCTAssertTrue(vm.showsAllCaughtUpBanner, "With no summary, the banner is the only caught-up line")
     }
 
     func testShowsAllCaughtUpBanner_onlyNeverContactedPeople_false() {
@@ -198,10 +217,15 @@ final class HomeViewModelTests: XCTestCase {
     func testShowsAllCaughtUpBanner_oneNeverContactedOneLogged_true() {
         let cadenceId = UUID()
         let recent = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+        // Both snoozed so no Next up summary competes with the banner.
+        var never = makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: nil)
+        never.snoozedUntil = Calendar.current.date(byAdding: .day, value: 3, to: Date())
+        var logged = makePerson(name: "Bob", cadenceId: cadenceId, groupIds: [], lastTouchAt: recent)
+        logged.snoozedUntil = Calendar.current.date(byAdding: .day, value: 3, to: Date())
         let vm = HomeViewModel(
             personRepository: InMemoryPersonRepository(people: [
-                makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: nil),
-                makePerson(name: "Bob", cadenceId: cadenceId, groupIds: [], lastTouchAt: recent)
+                never,
+                logged
             ]),
             cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
             groupRepository: InMemoryGroupRepository(groups: []),
@@ -280,10 +304,11 @@ final class HomeViewModelTests: XCTestCase {
     func testShowsAllCaughtUpBanner_whitespaceOnlySearch_true() {
         let cadenceId = UUID()
         let recent = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+        // Snoozed so no Next up summary competes with the banner.
+        var alice = makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: recent)
+        alice.snoozedUntil = Calendar.current.date(byAdding: .day, value: 3, to: Date())
         let vm = HomeViewModel(
-            personRepository: InMemoryPersonRepository(people: [
-                makePerson(name: "Alice", cadenceId: cadenceId, groupIds: [], lastTouchAt: recent)
-            ]),
+            personRepository: InMemoryPersonRepository(people: [alice]),
             cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
             groupRepository: InMemoryGroupRepository(groups: []),
             settingsRepository: InMemorySettingsRepository()
