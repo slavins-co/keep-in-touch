@@ -209,6 +209,33 @@ final class WidgetDataProviderTests: XCTestCase {
         XCTAssertEqual(filtered.overdueCount, 1)
     }
 
+    /// I46: the widget's "Group" option feeds `groupFilter`, which matches `PersonEntity.groupId`
+    /// (the cadence), not `tagIds` (the app's Groups). The picker (`GroupAppEntityQuery`) lists
+    /// `GroupEntity` rows, which are cadences. A real Group id therefore matches nobody.
+    /// The picker itself is widget-extension code and is not in the test target, so this test
+    /// covers the filter half: filtering by a real Group should find its members.
+    func testSnapshot_groupFilter_matchesRealGroupMembers() {
+        let cadenceId = UUID()
+        seedGroup(id: cadenceId, name: "Monthly", frequencyDays: 10, warningDays: 2)
+
+        let groupId = UUID()
+        let tag = TagEntity(context: context)
+        tag.id = groupId
+        tag.name = "Family"
+        tag.colorHex = "#FF6B6B"
+        tag.sortOrder = 0
+        tag.createdAt = Date()
+        tag.modifiedAt = Date()
+
+        let member = seedPerson(name: "Member", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        member.tagIds = [groupId] as NSArray
+        _ = seedPerson(name: "Outsider", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        try? context.save()
+
+        let filtered = WidgetDataProvider.snapshot(context: context, groupFilter: groupId)
+        XCTAssertEqual(filtered.featured.map(\.displayName), ["Member"], "Filtering by a real Group should show that Group's members")
+    }
+
     func testSnapshot_excludesPausedAndDemoAndUntracked() {
         let cadenceId = UUID()
         _ = seedGroup(id: cadenceId, frequencyDays: 10, warningDays: 2)
