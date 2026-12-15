@@ -40,13 +40,15 @@ final class HomeViewModel: ObservableObject {
     /// have overdue people would be misleading (parallels the fix in
     /// PR #282 for the widget's `hasTrackedPeople` under group filter).
     /// Also suppressed on a fresh install (use `EmptyStateView`), and when
+    /// nobody tracked has a logged touch yet (#395) - "reached out to
+    /// everyone" would be false for people who were never contacted. Also suppressed while
     /// the "Next up" summary is showing: the summary replaces the banner so
     /// the two never stack (#382 review).
     var showsAllCaughtUpBanner: Bool {
         summary == nil
             && overduePeople.isEmpty
             && dueSoonPeople.isEmpty
-            && !allGoodPeople.isEmpty
+            && allGoodPeople.contains(where: { $0.lastTouchAt != nil })
             && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && selectedCadenceId == nil
             && selectedGroupId == nil

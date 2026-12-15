@@ -71,6 +71,86 @@ final class WidgetDataProviderTests: XCTestCase {
         XCTAssertNil(snap.themeOverride)
     }
 
+    func testSnapshot_hasLoggedTouch_falseWhenNobodyEverLogged() {
+        let cadenceId = UUID()
+        _ = seedGroup(id: cadenceId, frequencyDays: 30, warningDays: 3)
+        _ = seedPerson(name: "Alice", cadenceId: cadenceId, lastTouchAt: nil, groupAddedAt: Date())
+
+        let snap = WidgetDataProvider.snapshot(context: context)
+        XCTAssertTrue(snap.hasTrackedPeople)
+        XCTAssertFalse(snap.hasLoggedTouch)
+    }
+
+    func testSnapshot_hasLoggedTouch_trueWhenAnyTrackedPersonLogged() {
+        let cadenceId = UUID()
+        _ = seedGroup(id: cadenceId, frequencyDays: 30, warningDays: 3)
+        _ = seedPerson(name: "Alice", cadenceId: cadenceId, lastTouchAt: nil, groupAddedAt: Date())
+        _ = seedPerson(name: "Bob", cadenceId: cadenceId, lastTouchAt: daysAgo(1))
+
+        XCTAssertTrue(WidgetDataProvider.snapshot(context: context).hasLoggedTouch)
+    }
+
+    func testSnapshot_hasLoggedTouch_ignoresDemoAndUntracked() {
+        let cadenceId = UUID()
+        _ = seedGroup(id: cadenceId, frequencyDays: 30, warningDays: 3)
+        _ = seedPerson(name: "Demo", cadenceId: cadenceId, lastTouchAt: daysAgo(1), isDemoData: true)
+        _ = seedPerson(name: "Gone", cadenceId: cadenceId, lastTouchAt: daysAgo(1), isTracked: false)
+
+        XCTAssertFalse(WidgetDataProvider.snapshot(context: context).hasLoggedTouch)
+    }
+
+    func testSnapshot_hasLoggedTouch_scopedToGroupFilter() {
+        let cadenceA = UUID()
+        let cadenceB = UUID()
+        _ = seedGroup(id: cadenceA, frequencyDays: 30, warningDays: 3)
+        _ = seedGroup(id: cadenceB, frequencyDays: 30, warningDays: 3)
+        _ = seedPerson(name: "Alice", cadenceId: cadenceA, lastTouchAt: nil, groupAddedAt: Date())
+        _ = seedPerson(name: "Bob", cadenceId: cadenceB, lastTouchAt: daysAgo(1))
+
+        XCTAssertFalse(WidgetDataProvider.snapshot(context: context, groupFilter: cadenceA).hasLoggedTouch)
+        XCTAssertTrue(WidgetDataProvider.snapshot(context: context, groupFilter: cadenceB).hasLoggedTouch)
+        XCTAssertTrue(WidgetDataProvider.snapshot(context: context).hasLoggedTouch)
+    }
+
+    func testSnapshot_hasLoggedTouch_ignoresPausedPeople() {
+        let cadenceId = UUID()
+        _ = seedGroup(id: cadenceId, frequencyDays: 30, warningDays: 3)
+        _ = seedPerson(name: "Paused", cadenceId: cadenceId, lastTouchAt: daysAgo(1), isPaused: true)
+
+        XCTAssertFalse(WidgetDataProvider.snapshot(context: context).hasLoggedTouch)
+    }
+
+    func testSnapshot_hasLoggedTouch_defaultsFalse() {
+        let snap = WidgetDataProvider.Snapshot(
+            overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: true,
+            trackedCount: 0, themeOverride: nil, upcomingBirthdays: [], birthdaysFillWidget: true
+        )
+        XCTAssertFalse(snap.hasLoggedTouch)
+    }
+
+    // MARK: - emptyStateMessage
+
+    func testEmptyStateMessage_noTrackedPeople() {
+        XCTAssertEqual(
+            WidgetDataProvider.emptyStateMessage(hasTrackedPeople: false, hasLoggedTouch: false),
+            "Add someone to track"
+        )
+    }
+
+    func testEmptyStateMessage_trackedButNobodyLogged_isNeutral() {
+        XCTAssertEqual(
+            WidgetDataProvider.emptyStateMessage(hasTrackedPeople: true, hasLoggedTouch: false),
+            "No one is due yet"
+        )
+    }
+
+    func testEmptyStateMessage_caughtUp() {
+        XCTAssertEqual(
+            WidgetDataProvider.emptyStateMessage(hasTrackedPeople: true, hasLoggedTouch: true),
+            "You've reached out to everyone.\nWay to go!"
+        )
+    }
+
     func testSnapshot_onlyOnTrackPeople() {
         let cadenceId = UUID()
         _ = seedGroup(id: cadenceId, frequencyDays: 30, warningDays: 3)

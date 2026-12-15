@@ -35,7 +35,6 @@ struct HomeView: View {
                 .navigationBarTitleDisplayMode(.large)
                 .searchable(text: searchText, prompt: "Search")
                 .toolbar { toolbarContent }
-                .popoverTip(logCatchUpTip)
         }
         .onChange(of: viewModel.selectedCadenceId) { _, newValue in
             if newValue != nil {
@@ -90,9 +89,15 @@ struct HomeView: View {
             viewModel.recordAppOpen()
             Task { await LogCatchUpTip.homeAppeared.donate() }
         }
-        .onChange(of: hasAnyPeople, initial: true) { _, newValue in
-            LogCatchUpTip.hasPeople = newValue
-        }
+    }
+
+    /// Home's sections don't collapse, so any listed person is a visible row.
+    private var tipEligible: Bool {
+        LogCatchUpTip.isTipEligible(
+            showsAllCaughtUpBanner: viewModel.showsAllCaughtUpBanner,
+            isSelectMode: selectionCoordinator.isSelectMode,
+            hasVisibleRow: hasAnyPeople
+        )
     }
 
     private var hasAnyPeople: Bool {
@@ -136,6 +141,14 @@ struct HomeView: View {
             if let summary = viewModel.summary, !isSelecting {
                 Section {
                     summaryView(summary)
+                        .listRowBackground(Color.clear)
+                }
+            }
+
+            if tipEligible {
+                Section {
+                    TipView(logCatchUpTip)
+                        .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
             }

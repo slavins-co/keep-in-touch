@@ -9,6 +9,7 @@ import SwiftUI
 
 struct ContactsRequiredView: View {
     @ObservedObject var viewModel: OnboardingViewModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: DS.Spacing.xxl) {
@@ -35,25 +36,31 @@ struct ContactsRequiredView: View {
                 .padding(.horizontal)
 
             Button {
-                Task { await viewModel.requestContactsPermissionFromRequired() }
+                Task { await viewModel.enableContactsFromRequired() }
             } label: {
-                Text("Enable Contacts Now")
-                    .frame(maxWidth: .infinity)
+                Text(viewModel.contactsAccessNeedsSettings ? "Open Settings" : "Enable Contacts Now")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(DS.Colors.secondaryText)
+            .buttonStyle(OnboardingPrimaryButtonStyle())
+            .accessibilityHint(viewModel.contactsAccessNeedsSettings ? "Opens the Settings app to allow Contacts access" : "Asks for access to your contacts")
             .padding(.horizontal)
 
             Button {
                 viewModel.continueFromContactsRequired()
             } label: {
                 Text("Continue")
+                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
+            .buttonStyle(.plain)
+            .foregroundStyle(DS.Colors.secondaryText)
             .padding(.horizontal)
 
             Spacer()
         }
         .padding()
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                viewModel.refreshContactsAccessStatus()
+            }
+        }
     }
 }

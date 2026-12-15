@@ -69,6 +69,20 @@ final class ContactImportServiceTests: XCTestCase {
         XCTAssertEqual(people.first?.cnIdentifier, "abc-123")
     }
 
+    func testImportSelectedContacts_sameIdentifiersTwice_createsOnePersonEach() async {
+        let summaries = [
+            ContactSummary(identifier: "id-1", displayName: "Sample Person One", initials: "SO"),
+            ContactSummary(identifier: "id-2", displayName: "Sample Person Two", initials: "ST")
+        ]
+
+        await sut.importSelectedContacts(summaries)
+        await sut.importSelectedContacts(summaries)
+
+        let people = personRepo.fetchAll()
+        XCTAssertEqual(people.count, 2)
+        XCTAssertEqual(Set(people.compactMap(\.cnIdentifier)), ["id-1", "id-2"])
+    }
+
     func testImportSelectedContacts_assignsGroupFromGroupAssignments() async {
         let altCadenceId = UUID()
         let altCadence = Cadence(
@@ -116,6 +130,67 @@ final class ContactImportServiceTests: XCTestCase {
 
         let touchEvents = touchRepo.fetchAll(for: people.first!.id)
         XCTAssertEqual(touchEvents.count, 0, "No TouchEvent should be created when cantRemember is selected")
+    }
+
+    // MARK: - #395: staggered first due dates
+
+    /// Formula: for the i-th (0-based) of n "Can't remember" people on a cadence of F days,
+    /// due = startOfDay(today) + 1 + floor(i * F / n) days. For n = 4, F = 30 that is day 1, 8, 16, 23.
+    func testImportSelectedContacts_fourCantRememberOnMonthly_dueOnDay1_8_16_23_fromTomorrow() async {
+        let summaries = ["Ann", "Ben", "Cam", "Dee"].enumerated().map { i, name in
+            ContactSummary(identifier: "stagger-\(i)", displayName: "\(name) Sample", initials: "S\(i)")
+        }
+        let now = Date()
+        await sut.importSelectedContacts(summaries, lastTouchSelections: [:])
+
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        let cadence = cadenceRepo.fetchAll().first!
+        let calc = FrequencyCalculator(referenceDate: now)
+        let people = personRepo.fetchAll().sorted { $0.sortOrder < $1.sortOrder }
+        XCTAssertEqual(people.map(\.displayName), summaries.map(\.displayName), "Order follows the picker order")
+        let offsets = people.map { calc.calendarDaysBetween(from: today, to: calc.effectiveDueDate(for: $0, in: [cadence])!) }
+        XCTAssertEqual(offsets, [1, 8, 16, 23])
+        XCTAssertTrue(people.allSatisfy { $0.lastTouchAt == nil })
+    }
+
+    func testImportSelectedContacts_stagger_nobodyOverdueOnDayZero_andOverdueQueryAgrees() async {
+        let summaries = (0..<4).map { ContactSummary(identifier: "day0-\($0)", displayName: "P\($0) Sample", initials: "P\($0)") }
+        let now = Date()
+        await sut.importSelectedContacts(summaries, lastTouchSelections: [:])
+
+        let cadence = cadenceRepo.fetchAll().first!
+        let calc = FrequencyCalculator(referenceDate: now)
+        for person in personRepo.fetchAll() {
+            XCTAssertNotEqual(calc.status(for: person, in: [cadence]), .overdue)
+            XCTAssertEqual(calc.daysOverdue(for: person, in: [cadence]), 0)
+        }
+        XCTAssertTrue(personRepo.fetchOverdue(referenceDate: now).isEmpty, "Core Data overdue predicate must agree on day 0")
+    }
+
+    func testImportSelectedContacts_stagger_overduePredicateFlipsOnlyAfterDueDate() async {
+        let summaries = (0..<2).map { ContactSummary(identifier: "flip-\($0)", displayName: "P\($0) Sample", initials: "P\($0)") }
+        let now = Date()
+        await sut.importSelectedContacts(summaries, lastTouchSelections: [:])
+        // Offsets are 1 and 16. Two days out the first is overdue, the second is not.
+        let later = Calendar.current.date(byAdding: .day, value: 2, to: now)!
+        let overdue = personRepo.fetchOverdue(referenceDate: later)
+        XCTAssertEqual(overdue.map(\.displayName), ["P0 Sample"])
+    }
+
+    func testImportSelectedContacts_stagger_seededPeopleAreNotStaggered() async {
+        let a = ContactSummary(identifier: "seed-a", displayName: "Seeded Sample", initials: "SS")
+        let b = ContactSummary(identifier: "seed-b", displayName: "Unseeded Sample", initials: "US")
+        let now = Date()
+        await sut.importSelectedContacts([a, b], lastTouchSelections: ["seed-a": .thisWeek])
+
+        let cadence = cadenceRepo.fetchAll().first!
+        let calc = FrequencyCalculator(referenceDate: now)
+        let today = Calendar.current.startOfDay(for: now)
+        let unseeded = personRepo.fetchAll().first { $0.cnIdentifier == "seed-b" }!
+        XCTAssertEqual(calc.calendarDaysBetween(from: today, to: calc.effectiveDueDate(for: unseeded, in: [cadence])!), 1, "A lone unseeded person is due tomorrow")
+        let seeded = personRepo.fetchAll().first { $0.cnIdentifier == "seed-a" }!
+        XCTAssertNotNil(seeded.lastTouchAt)
     }
 
     func testImportSelectedContacts_emptyInput_savesNothing() async {

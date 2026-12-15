@@ -83,7 +83,7 @@ extension WidgetDataProvider.Snapshot {
     )
 
     static let empty = WidgetDataProvider.Snapshot(overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: false, trackedCount: 0, themeOverride: nil, upcomingBirthdays: [], birthdaysFillWidget: true)
-    static let allCaughtUp = WidgetDataProvider.Snapshot(overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: true, trackedCount: 5, themeOverride: nil, upcomingBirthdays: [], birthdaysFillWidget: true)
+    static let allCaughtUp = WidgetDataProvider.Snapshot(overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: true, hasLoggedTouch: true, trackedCount: 5, themeOverride: nil, upcomingBirthdays: [], birthdaysFillWidget: true)
 }
 
 extension WidgetPersonStatus {
@@ -180,7 +180,7 @@ struct SmallWidgetView: View {
                 birthdayLayout(cohort)
                     .widgetURL(cohort.tapURL)
             } else {
-                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople)
+                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
                     .widgetURL(DeepLinkRoute.overdue.url())
             }
         }
@@ -297,7 +297,7 @@ struct MediumWidgetView: View {
 
     var body: some View {
         if snapshot.featured.isEmpty && birthdayCohorts.isEmpty {
-            EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople)
+            EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
                 .widgetURL(DeepLinkRoute.overdue.url())
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -405,13 +405,14 @@ private struct GroupChip: View {
 
 struct EmptyStateView: View {
     let hasTrackedPeople: Bool
+    var hasLoggedTouch: Bool = false
 
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: hasTrackedPeople ? "hand.wave.fill" : "person.crop.circle.badge.plus")
                 .font(.title)
-                .foregroundStyle(hasTrackedPeople ? BrandColors.heroAccentGreen : .secondary)
-            Text(hasTrackedPeople ? "You've reached out to everyone.\nWay to go!" : "Add someone to track")
+                .foregroundStyle(hasTrackedPeople && hasLoggedTouch ? BrandColors.heroAccentGreen : .secondary)
+            Text(WidgetDataProvider.emptyStateMessage(hasTrackedPeople: hasTrackedPeople, hasLoggedTouch: hasLoggedTouch))
                 .font(.caption)
                 .fontWeight(.medium)
                 .multilineTextAlignment(.center)
