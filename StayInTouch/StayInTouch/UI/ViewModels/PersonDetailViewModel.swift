@@ -55,8 +55,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let messengerAvailability: MessengerAvailabilityChecking
     /// Removal and Undo both go through this one store.
     private let removalStore: PersonRemovalStore
-    /// Set once the person is deleted; later writes are ignored (#406 review).
+    /// Set once the person is deleted; later writes are ignored (#406, #407).
     private(set) var isRemoved = false
+    /// Notes were saved without a `.personDidChange` post (#407).
+    private var hasQuietChanges = false
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -231,11 +233,23 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func saveNextTouchNotes(_ notes: String?) {
-        if isPreview { return }
-        var updated = person
+        if isPreview || isRemoved { return }
+        // Start from the stored row: a widget or intent may have logged a
+        // touch since this screen loaded.
+        var updated = personRepository.fetch(id: person.id) ?? person
         updated.nextTouchNotes = notes?.isEmpty == true ? nil : notes
         updated.modifiedAt = Date()
-        savePerson(updated)
+        // Quiet: the notes card saves per typing pause, and the one
+        // list reload happens when the card disappears (#407).
+        savePerson(updated, notify: false)
+        hasQuietChanges = true
+    }
+
+    /// Posts the one list refresh for notes saved quietly while typing.
+    func notifyPersonChanged() {
+        if isPreview || isRemoved || !hasQuietChanges { return }
+        hasQuietChanges = false
+        NotificationCenter.default.post(name: .personDidChange, object: person.id)
     }
 
     func snooze(until date: Date) {
@@ -424,7 +438,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         let removed = handleRepositoryWrite("PersonDetailViewModel.removePerson", fallback: .deleteFailed("PersonDetail")) {
             try useCase.remove(person)
         }
-        // The sheet may still be up; an edit there must not re-create them.
+        // A pending notes draft flushes when the sheet closes; it must not
+        // re-save the person who was just deleted (#407).
         if removed != nil { isRemoved = true }
         return removed
     }
@@ -595,7 +610,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// `.personDidChange` so downstream observers (NotificationScheduler,
     /// HomeView, ContactsListView) still see every mutation — the debounce on
     /// the scheduler side coalesces bursts without dropping any.
-    private func savePerson(_ updated: Person) {
+    private func savePerson(_ updated: Person, notify: Bool = true) {
         if isRemoved { return }
         let previous = person
         handleRepositoryWrite("PersonDetailViewModel.savePerson", fallback: .saveFailed("PersonDetail")) {
@@ -610,7 +625,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
                 availableGroups = groups.filter { !updated.groupIds.contains($0.id) }
             }
 
-            NotificationCenter.default.post(name: .personDidChange, object: updated.id)
+            if notify {
+                NotificationCenter.default.post(name: .personDidChange, object: updated.id)
+            }
         }
     }
 
