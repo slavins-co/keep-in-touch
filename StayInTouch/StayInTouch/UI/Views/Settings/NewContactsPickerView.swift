@@ -79,13 +79,13 @@ struct NewContactsPickerView: View {
             .navigationTitle("Add Contacts")
             .environment(\.editMode, .constant(.active))
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") {
                         onCancel()
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Import") {
                         let selected = contacts.filter { selection.contains($0.identifier) }
                         if ContactCapGate.wouldExceedFreeLimit(

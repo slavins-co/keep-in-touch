@@ -17,8 +17,8 @@ final class NotificationSchedulerTests: XCTestCase {
 
     private let cadenceId = UUID()
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         mockNotificationCenter = MockUserNotificationCenter()
         mockPersonRepo = MockPersonRepository()
         mockCadenceRepo = MockCadenceRepository()
@@ -31,13 +31,13 @@ final class NotificationSchedulerTests: XCTestCase {
         )
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         sut = nil
         mockNotificationCenter = nil
         mockPersonRepo = nil
         mockCadenceRepo = nil
         mockSettingsRepo = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Helpers

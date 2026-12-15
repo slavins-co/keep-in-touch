@@ -9,6 +9,7 @@ import CoreData
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class DefaultDataSeederTests: XCTestCase {
     func testSeedCreatesDefaultCadencesGroupsAndSettings() throws {
         let testStack = CoreDataTestStack()

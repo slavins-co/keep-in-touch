@@ -8,6 +8,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class PersonStatusServiceTests: XCTestCase {
     /// Person 4 days from due with cadence warningDays=5 should appear in dueSoon
     /// regardless of any global settings window. FrequencyCalculator is the single

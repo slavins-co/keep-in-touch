@@ -22,7 +22,7 @@ struct PersonDetailView: View {
 
     // Inline toggles
     @State private var showFullHistory = false
-    @State private var settingsExpanded = false
+    @State private var settingsExpanded: Bool
 
     // Date picker working values
     @State private var pickedResumeDate = Date()
@@ -41,9 +41,15 @@ struct PersonDetailView: View {
 
     init(person: Person, mode: PersonDetailViewModel.Mode = .normal) {
         _viewModel = StateObject(wrappedValue: PersonDetailViewModel(person: person, mode: mode))
-        if case .preview = mode {
-            _settingsExpanded = State(initialValue: true)
-        }
+        // No declaration default: with @State as a macro (27 SDK) an init assignment
+        // is discarded when an inline default exists (TN3211).
+        self.settingsExpanded = Self.initialSettingsExpanded(for: mode)
+    }
+
+    /// Preview/tutorial mode opens the settings zone; normal mode starts collapsed.
+    static func initialSettingsExpanded(for mode: PersonDetailViewModel.Mode) -> Bool {
+        if case .preview = mode { return true }
+        return false
     }
 
     var body: some View {
@@ -353,10 +359,10 @@ struct PersonDetailView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { activeSheet = nil }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
                         onSave()
                         activeSheet = nil

@@ -20,7 +20,7 @@ struct SectionIndexView: View {
                     Text(section)
                         .font(.caption2)
                         .fontWeight(.semibold)
-                        .foregroundColor(DS.Colors.accent)
+                        .foregroundStyle(DS.Colors.accent)
                         .frame(minWidth: 24, minHeight: 18)
                 }
                 .buttonStyle(.plain)

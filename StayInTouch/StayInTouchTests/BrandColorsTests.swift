@@ -11,6 +11,7 @@ import XCTest
 import SwiftUI
 @testable import StayInTouch
 
+@MainActor
 final class BrandColorsTests: XCTestCase {
 
     func test_heroAccentGreenHex_isBrandValue() {

@@ -14,10 +14,10 @@ import XCTest
 final class IntentActionsTests: XCTestCase {
     private var harness: IntentTestHarness!
 
-    override func tearDown() {
+    override func tearDown() async throws {
         harness?.tearDown()
         harness = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testLogTouchTracksAnalyticsWithSiriSource() throws {

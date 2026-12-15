@@ -17,16 +17,16 @@ final class PrivacyOverlayManagerTests: XCTestCase {
     private var center: NotificationCenter!
     private var manager: PrivacyOverlayManager!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         center = NotificationCenter()
         manager = PrivacyOverlayManager.testInstance(notificationCenter: center)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         manager = nil
         center = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func test_initialState_isHidden() {

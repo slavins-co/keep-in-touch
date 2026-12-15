@@ -18,7 +18,17 @@ final class DeepLinkRouter: ObservableObject {
     }
 
     @Published var pending: Destination?
-    @Published var selectedTab: Int = 0
+    /// Valid indices of the main TabView (Home, Contacts, Settings); keep in step with
+    /// the `.tag(_:)` values in MainTabView. The 27 SDK can crash a TabView whose
+    /// selection is not an existing tab, so writes are clamped.
+    static let validTabs = 0...2
+
+    @Published var selectedTab: Int = 0 {
+        didSet {
+            let clamped = min(max(selectedTab, Self.validTabs.lowerBound), Self.validTabs.upperBound)
+            if clamped != selectedTab { selectedTab = clamped }
+        }
+    }
 
     /// Parse notification userInfo and set the pending destination.
     nonisolated func handleNotification(userInfo: [AnyHashable: Any]) {

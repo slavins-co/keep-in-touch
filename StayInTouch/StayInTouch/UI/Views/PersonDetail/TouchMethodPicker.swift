@@ -95,7 +95,7 @@ struct TouchMethodPicker: View {
             isSelected ? DS.Colors.accent.opacity(0.12) : Color.clear
         )
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.sm))
-        .foregroundColor(isSelected ? DS.Colors.accent : DS.Colors.secondaryText)
+        .foregroundStyle(isSelected ? DS.Colors.accent : DS.Colors.secondaryText)
     }
 
     @ViewBuilder
@@ -111,13 +111,13 @@ struct TouchMethodPicker: View {
                             Image(systemName: DS.touchMethodIcon(method))
                                 .font(.body)
                                 .frame(width: 24)
-                                .foregroundColor(DS.Colors.secondaryText)
+                                .foregroundStyle(DS.Colors.secondaryText)
                             Text(method.rawValue)
-                                .foregroundColor(.primary)
+                                .foregroundStyle(Color.primary)
                             Spacer()
                             if selection == method {
                                 Image(systemName: "checkmark")
-                                    .foregroundColor(DS.Colors.accent)
+                                    .foregroundStyle(DS.Colors.accent)
                             }
                         }
                     }
@@ -128,7 +128,7 @@ struct TouchMethodPicker: View {
             .navigationTitle("More")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Cancel") { showingMoreSheet = false }
                 }
             }

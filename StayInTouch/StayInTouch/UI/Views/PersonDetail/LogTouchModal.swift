@@ -31,10 +31,10 @@ struct LogTouchModal: View {
             }
             .navigationTitle("Log Connection")
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") {
                         Haptics.success()
                         onSave(selectedMethod, notes.isEmpty ? nil : notes, touchDate, selectedTimeOfDay)

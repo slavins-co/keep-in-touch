@@ -12,12 +12,13 @@ import CoreData
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class WidgetDataProviderTests: XCTestCase {
 
     private var context: NSManagedObjectContext!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         context = CoreDataTestStack().container.viewContext
     }
 

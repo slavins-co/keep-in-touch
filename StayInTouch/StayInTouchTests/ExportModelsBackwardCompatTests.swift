@@ -10,6 +10,7 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class ExportModelsBackwardCompatTests: XCTestCase {
 
     private let decoder: JSONDecoder = {

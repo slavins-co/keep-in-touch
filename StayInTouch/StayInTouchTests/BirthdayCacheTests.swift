@@ -9,20 +9,21 @@
 import XCTest
 @testable import StayInTouch
 
+@MainActor
 final class BirthdayCacheTests: XCTestCase {
 
     private var tempURL: URL!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         tempURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("birthdayCacheTest-\(UUID().uuidString).json")
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         if let tempURL { try? FileManager.default.removeItem(at: tempURL) }
         tempURL = nil
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     func testWriteThenRead_roundTrips() {

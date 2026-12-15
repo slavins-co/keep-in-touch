@@ -43,13 +43,13 @@ struct GroupEditorSheet: View {
             }
             .navigationTitle(group == nil ? "New Group" : "Edit Group")
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") {
                         onCancel()
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") { handleSave() }
                         .disabled(!isValid)
                 }
