@@ -38,7 +38,7 @@ Nothing outside `DesignLab` prototypes changes screens in this session unless Br
 
 ## Detailed Plan
 
-Context for a fresh session: repo `slavins-co/keep-in-touch`, main checkout `~/Developer/slavins-co/keep-in-touch` (never a worktree, because Xcode renders from it). `main` at `e2eebdb` when this started. Runbook: `~/.claude/skills/ios-design-pass/SKILL.md` and its `references/`. House style: `~/.claude/rules/design.md`. Precedence: Brad's words, house style, this repo's `design/DESIGN.md`, then any skill. Research: Homelab `reports/iOS app design toolkit for Claude.md`. Worked example: `~/Developer/slavins-co/package-tracker/design/`.
+Context for a fresh session: repo `slavins-co/keep-in-touch`, main checkout `~/Developer/slavins-co/keep-in-touch` (never a worktree, because Xcode renders from it). `origin/main` at `bd4f80d` when this started (two commits past the prompt's `e2eebdb`: #432, #433); the audit branch is rebased on it. Runbook: `~/.claude/skills/ios-design-pass/SKILL.md` and its `references/`. House style: `~/.claude/rules/design.md`. Precedence: Brad's words, house style, this repo's `design/DESIGN.md`, then any skill. Research: Homelab `reports/iOS app design toolkit for Claude.md`. Worked example: `~/Developer/slavins-co/package-tracker/design/`.
 
 ### Phase 0: Preflight
 - [x] Read the session prompt, runbook (SKILL, setup, audit), research Decisions, pilot results and addendum, Inbound `DESIGN.md`.
