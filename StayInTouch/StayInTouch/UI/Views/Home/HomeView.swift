@@ -156,7 +156,6 @@ struct HomeView: View {
             if viewModel.showsAllCaughtUpBanner && !isSelecting {
                 Section {
                     AllCaughtUpView()
-                        .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
             }
@@ -232,11 +231,7 @@ struct HomeView: View {
     ) -> some View {
         let card = ContactCard(
             person: person,
-            frequencyName: cadencesById[person.cadenceId]?.name ?? "Frequency",
-            status: calculator.status(for: person, cadencesById: cadencesById),
-            daysOverdue: calculator.daysOverdue(for: person, cadencesById: cadencesById),
-            timeAgo: calculator.timeAgoText(for: person),
-            lastMethod: person.lastTouchMethod,
+            rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
             groups: person.groupIds.compactMap { groupsById[$0] }
         )
 
@@ -388,13 +383,15 @@ struct HomeView: View {
         MotionPolicy.withMotion(reduceMotion: reduceMotion) { viewModel.clearFilters() }
     }
 
-    private func logTouch(for person: Person, method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay?) {
-        if viewModel.logTouch(for: person.id, method: method, notes: notes, date: date, timeOfDay: timeOfDay) {
-            SuccessToastManager.shared.show("Logged a connection with \(person.displayName)")
-        } else {
-            ErrorToastManager.shared.show(AppError(message: "Couldn't log that connection. Please try again."))
+    /// Returns false when the save failed: the sheet then stays open with its
+    /// own "Couldn't save" alert and the typed notes (#369).
+    private func logTouch(for person: Person, method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay?) -> Bool {
+        guard viewModel.logTouch(for: person.id, method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
+            return false
         }
+        SuccessToastManager.shared.show("Logged a connection with \(person.displayName)")
         personToLog = nil
+        return true
     }
 
     private func addContactsFromEmptyState() {

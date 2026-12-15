@@ -36,17 +36,11 @@ struct ContactPhotoView: View {
     }
 
     private var avatarBackgroundColor: Color {
-        guard !avatarColor.isEmpty else {
-            return DS.Colors.accent.opacity(0.7)
-        }
-        return DS.Colors.avatarColors(for: avatarColor, scheme: colorScheme).background
+        DS.Colors.avatarColors(for: avatarColor, scheme: colorScheme).background
     }
 
     private var avatarTextColor: Color {
-        guard !avatarColor.isEmpty else {
-            return .white
-        }
-        return DS.Colors.avatarColors(for: avatarColor, scheme: colorScheme).text
+        DS.Colors.avatarColors(for: avatarColor, scheme: colorScheme).text
     }
 
     private func loadImage() async -> UIImage? {

@@ -4,199 +4,185 @@
 //
 //  Created by Codex on 2/2/26.
 //
+//  One contact row for Home and the Contacts tab (#405): avatar, name,
+//  when they were last logged, and when they are due. Color appears only
+//  on the due text for overdue and due soon. From xxLarge text the row
+//  stacks so the name and due text wrap instead of truncating. Below that,
+//  the due text keeps its full width beside or under the name.
+//
 
 import SwiftUI
 
 struct ContactCard: View {
     let person: Person
-    let frequencyName: String
-    let status: ContactStatus
-    let daysOverdue: Int
-    let timeAgo: String
-    let lastMethod: TouchMethod?
+    let rowStatus: ContactRowStatus
     let groups: [Group]
-    /// When non-nil, renders a leading select-mode checkmark in place of
-    /// the chevron behavior. `nil` = not in select mode (default).
+    /// When non-nil, renders a leading select-mode checkmark (Contacts tab).
+    /// `nil` = not in select mode (default).
     var isSelected: Bool? = nil
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 40
+
+    /// From xxLarge up the row stacks vertically and drops the avatar so the
+    /// name and due text get the full width. Side by side, the due text
+    /// squeezed names to "J..." on narrow phones from xxLarge (#405 review).
+    nonisolated static func usesStackedLayout(for size: DynamicTypeSize) -> Bool {
+        size >= .xxLarge
+    }
 
     var body: some View {
-        HStack(alignment: .center, spacing: DS.Spacing.contactCardAvatarSpacing(scheme: colorScheme)) {
+        HStack(alignment: .center, spacing: DS.Spacing.md) {
             if let isSelected {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
+                    .font(.title3)
                     .foregroundStyle(isSelected ? DS.Colors.heroAccentGreen : DS.Colors.muted)
                     .accessibilityHidden(true)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.opacity)
             }
 
-            ContactPhotoView(
-                cnIdentifier: person.cnIdentifier,
-                displayName: person.displayName,
-                avatarColor: person.avatarColor,
-                size: 48
-            )
-
-            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                HStack(spacing: DS.Spacing.xs) {
-                    nameText
-                        .font(DS.Typography.contactCardName)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if person.birthday?.isToday == true {
-                        Image(systemName: "gift.fill")
-                            .font(.caption)
-                            .foregroundStyle(Color.pink)
-                    }
+            if Self.usesStackedLayout(for: dynamicTypeSize) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    nameLine
+                    lastLoggedLine
+                    dueLine
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ContactPhotoView(
+                    cnIdentifier: person.cnIdentifier,
+                    displayName: person.displayName,
+                    avatarColor: person.avatarColor,
+                    size: avatarSize
+                )
+                .accessibilityHidden(true)
 
-                metadataRow
-            }
-
-            Spacer(minLength: DS.Spacing.xs)
-
-            HStack(spacing: DS.Spacing.sm) {
-                if let firstGroup = groups.first {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Text(firstGroup.name.uppercased())
-                            .font(DS.Typography.groupBadgeLabel)
-                            .foregroundStyle(DS.Colors.groupBadgeText)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(DS.Colors.groupBadgeBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                        if groups.count > 1 {
-                            Text("+\(groups.count - 1)")
-                                .font(DS.Typography.groupBadgeLabel)
-                                .foregroundStyle(DS.Colors.groupBadgeText)
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    // The due text is never squeezed: it shares the name's
+                    // line when both fit whole, and drops below it otherwise.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
+                            nameLine
+                            Spacer(minLength: 0)
+                            dueLine
+                        }
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                            nameLine
+                            dueLine
                         }
                     }
+                    lastLoggedLine
                 }
-                statusSymbol
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.vertical, DS.Spacing.contactCardVerticalPadding(scheme: colorScheme))
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityDescription)
+        .accessibilityLabel(Self.accessibilityLabel(
+            name: person.displayName,
+            nickname: person.displayNickname,
+            isSelected: isSelected,
+            birthdayToday: isBirthdayToday,
+            rowStatus: rowStatus,
+            groupNames: groups.map(\.name)
+        ))
     }
 
-    // MARK: - Name
+    private var isBirthdayToday: Bool {
+        person.birthday?.isToday == true
+    }
+
+    // MARK: - Lines
+
+    private var nameLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
+            nameText
+                .font(.body.weight(.semibold))
+                .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 1)
+            if isBirthdayToday {
+                Image(systemName: Symbols.gift)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Birthday today")
+            }
+        }
+    }
 
     private var nameText: Text {
-        let base = Text(person.displayName)
-            .foregroundStyle(DS.Colors.primaryText)
-        if let nickname = person.displayNickname {
-            let suffix = Text(" (\(nickname))")
-                .foregroundStyle(Color(.secondaryLabel))
-            return Text("\(base)\(suffix)")
-        }
-        return base
+        let name = Text(person.displayName).foregroundStyle(.primary)
+        guard let nickname = person.displayNickname else { return name }
+        return Text("\(name) \(Text("(\(nickname))").foregroundStyle(.secondary))")
     }
 
-    // MARK: - Metadata Row
+    private var lastLoggedLine: some View {
+        Text(secondaryText)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 2)
+    }
+
+    /// "Last talked 3 weeks ago", plus group names as plain text.
+    private var secondaryText: String {
+        guard !groups.isEmpty else { return rowStatus.lastLoggedText }
+        return ([rowStatus.lastLoggedText] + groups.map(\.name)).joined(separator: ", ")
+    }
 
     @ViewBuilder
-    private var metadataRow: some View {
-        if person.isPaused {
-            Label("Paused", systemImage: "moon.fill")
-                .font(DS.Typography.contactCardMeta)
-                .foregroundStyle(Color(.tertiaryLabel))
-        } else if person.isSnoozed() {
-            Text("Snoozed \u{00B7} \(frequencyName)")
-                .font(DS.Typography.contactCardMeta)
-                .foregroundStyle(DS.Colors.textMuted)
-        } else {
-            Text("\(timeAgo) \u{00B7} \(frequencyName)")
-                .font(DS.Typography.contactCardMeta)
-                .foregroundStyle(Color(.secondaryLabel))
-                .lineLimit(1)
+    private var dueLine: some View {
+        if let dueText = rowStatus.dueText {
+            Text(dueText)
+                .font(.subheadline)
+                .foregroundStyle(dueColor)
         }
     }
 
-    // MARK: - Status Symbol
-
-    @ViewBuilder
-    private var statusSymbol: some View {
-        if person.isPaused {
-            Image(systemName: "moon.fill")
-                .font(.system(size: 12))
-                .foregroundStyle(Color(.tertiaryLabel))
-        } else if person.isSnoozed() {
-            Image(systemName: "clock.fill")
-                .font(.system(size: 12))
-                .foregroundStyle(DS.Colors.textMuted)
-        } else if person.customDueDate != nil {
-            HStack(spacing: DS.Spacing.xs) {
-                Image(systemName: "calendar.badge.clock")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color(.secondaryLabel))
-                StatusIndicator(status: status, dotOnly: true)
-            }
-        } else {
-            StatusIndicator(status: status, dotOnly: true)
+    private var dueColor: Color {
+        switch rowStatus.emphasis {
+        case .overdue: return DS.Colors.statusOverdueText
+        case .dueSoon: return DS.Colors.statusDueSoonText
+        case .none: return DS.Colors.secondaryText
         }
     }
 
     // MARK: - Accessibility
 
-    private var accessibilityDescription: String {
+    /// One combined VoiceOver label: "Sample Person, last talked 3 weeks
+    /// ago, due in 2 days". The tap hint lives on the call site's Button.
+    nonisolated static func accessibilityLabel(
+        name: String,
+        nickname: String?,
+        isSelected: Bool?,
+        birthdayToday: Bool,
+        rowStatus: ContactRowStatus,
+        groupNames: [String]
+    ) -> String {
         var parts: [String] = []
         if let isSelected {
             parts.append(isSelected ? "Selected" : "Not selected")
         }
-        if let nickname = person.displayNickname {
-            parts.append("Contact \(person.displayName), also known as \(nickname)")
-        } else {
-            parts.append("Contact \(person.displayName)")
+        parts.append(name)
+        if let nickname {
+            parts.append("also known as \(nickname)")
         }
-
-        if person.birthday?.isToday == true {
+        if birthdayToday {
             parts.append("birthday today")
         }
-
-        if person.isPaused {
-            parts.append("paused")
-        } else if person.isSnoozed() {
-            parts.append("snoozed")
-        } else {
-            switch status {
-            case .overdue:
-                parts.append(daysOverdue > 0 ? "overdue by \(daysOverdue) days" : "overdue")
-            case .dueSoon:
-                parts.append("due soon")
-            case .onTrack:
-                parts.append("on track")
-            case .unknown:
-                parts.append("no contact yet")
-            }
-
-            if person.lastTouchAt == nil {
-                // #395: timeAgo reads "Not logged yet" here; never voice "last contacted Not logged yet".
-                if status != .unknown { parts.append("not logged yet") }
-            } else if status != .unknown {
-                parts.append("last contacted \(timeAgo)")
-            }
-
-            if let method = lastMethod {
-                parts.append("via \(method.displayName)")
-            }
-
-            if person.customDueDate != nil {
-                parts.append("has custom due date")
-            }
+        parts.append(rowStatus.lastLoggedText.lowercasedFirstLetter)
+        if let dueText = rowStatus.dueText {
+            parts.append(dueText.lowercasedFirstLetter)
         }
-
-        parts.append("\(frequencyName) frequency")
-        if !groups.isEmpty {
-            let groupNames = groups.map(\.name).joined(separator: ", ")
-            parts.append(groups.count == 1 ? "group \(groupNames)" : "groups \(groupNames)")
+        if !groupNames.isEmpty {
+            let joined = groupNames.joined(separator: ", ")
+            parts.append(groupNames.count == 1 ? "group \(joined)" : "groups \(joined)")
         }
-        if isSelected == nil {
-            parts.append("tap to view details")
-        }
-
         return parts.joined(separator: ", ")
+    }
+}
+
+private extension String {
+    var lowercasedFirstLetter: String {
+        prefix(1).lowercased() + dropFirst()
     }
 }

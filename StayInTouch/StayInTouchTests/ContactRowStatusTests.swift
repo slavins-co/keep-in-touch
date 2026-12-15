@@ -1,0 +1,188 @@
+//
+//  ContactRowStatusTests.swift
+//  StayInTouchTests
+//
+//  Row copy for Home and Contacts (#405): text status, color only for
+//  overdue and due soon, "Not logged yet" when nothing was ever logged.
+//
+
+import XCTest
+import SwiftUI
+@testable import StayInTouch
+
+final class ContactRowStatusTests: XCTestCase {
+
+    private func make(
+        status: ContactStatus,
+        daysUntilDue: Int?,
+        daysSinceLogged: Int? = 4,
+        isPaused: Bool = false,
+        isSnoozed: Bool = false
+    ) -> ContactRowStatus {
+        ContactRowStatus(
+            status: status,
+            daysUntilDue: daysUntilDue,
+            daysSinceLogged: daysSinceLogged,
+            isPaused: isPaused,
+            isSnoozed: isSnoozed
+        )
+    }
+
+    // MARK: - Due text
+
+    func test_overdue_readsOverdueByDays_inRed() {
+        let row = make(status: .overdue, daysUntilDue: -3)
+        XCTAssertEqual(row.dueText, "Overdue by 3 days")
+        XCTAssertEqual(row.emphasis, .overdue)
+    }
+
+    func test_overdueByOneDay_isSingular() {
+        XCTAssertEqual(make(status: .overdue, daysUntilDue: -1).dueText, "Overdue by 1 day")
+    }
+
+    func test_dueToday_readsDueToday_inRed() {
+        let row = make(status: .overdue, daysUntilDue: 0)
+        XCTAssertEqual(row.dueText, "Due today")
+        XCTAssertEqual(row.emphasis, .overdue)
+    }
+
+    func test_dueSoon_tomorrow_inOrange() {
+        let row = make(status: .dueSoon, daysUntilDue: 1)
+        XCTAssertEqual(row.dueText, "Due tomorrow")
+        XCTAssertEqual(row.emphasis, .dueSoon)
+    }
+
+    func test_dueSoon_inDays_inOrange() {
+        let row = make(status: .dueSoon, daysUntilDue: 3)
+        XCTAssertEqual(row.dueText, "Due in 3 days")
+        XCTAssertEqual(row.emphasis, .dueSoon)
+    }
+
+    func test_dueLater_isPlainSecondary() {
+        let row = make(status: .onTrack, daysUntilDue: 12)
+        XCTAssertEqual(row.dueText, "Due in 12 days")
+        XCTAssertEqual(row.emphasis, .none)
+    }
+
+    func test_paused_and_snoozed_haveNoColor() {
+        let paused = make(status: .onTrack, daysUntilDue: -5, isPaused: true)
+        XCTAssertEqual(paused.dueText, "Paused")
+        XCTAssertEqual(paused.emphasis, .none)
+
+        let snoozed = make(status: .onTrack, daysUntilDue: -5, isSnoozed: true)
+        XCTAssertEqual(snoozed.dueText, "Snoozed")
+        XCTAssertEqual(snoozed.emphasis, .none)
+    }
+
+    func test_noDueDate_hasNoDueText() {
+        let row = make(status: .unknown, daysUntilDue: nil, daysSinceLogged: nil)
+        XCTAssertNil(row.dueText)
+        XCTAssertEqual(row.emphasis, .none)
+    }
+
+    // MARK: - Last logged text
+
+    func test_notLoggedYet() {
+        let row = make(status: .onTrack, daysUntilDue: 10, daysSinceLogged: nil)
+        XCTAssertEqual(row.lastLoggedText, "Not logged yet")
+    }
+
+    func test_lastLogged_relativeBuckets() {
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 0).lastLoggedText, "Last talked today")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 1).lastLoggedText, "Last talked yesterday")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 6).lastLoggedText, "Last talked 6 days ago")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 21).lastLoggedText, "Last talked 3 weeks ago")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 7).lastLoggedText, "Last talked 1 week ago")
+        XCTAssertEqual(make(status: .overdue, daysUntilDue: -40, daysSinceLogged: 95).lastLoggedText, "Last talked 3 months ago")
+        XCTAssertEqual(make(status: .overdue, daysUntilDue: -300, daysSinceLogged: 400).lastLoggedText, "Last talked over a year ago")
+    }
+
+    func test_lastLogged_monthsUseCalendarMonths_neverTwelve() {
+        func text(_ days: Int) -> String {
+            make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: days).lastLoggedText
+        }
+        XCTAssertEqual(text(359), "Last talked 11 months ago")
+        XCTAssertEqual(text(360), "Last talked 11 months ago")
+        XCTAssertEqual(text(364), "Last talked 11 months ago")
+        XCTAssertEqual(text(365), "Last talked over a year ago")
+    }
+
+    // MARK: - AX layout switch
+
+    func test_stackedLayout_fromXXLargeUp() {
+        XCTAssertFalse(ContactCard.usesStackedLayout(for: .large))
+        XCTAssertFalse(ContactCard.usesStackedLayout(for: .xLarge))
+        XCTAssertTrue(ContactCard.usesStackedLayout(for: .xxLarge))
+        XCTAssertTrue(ContactCard.usesStackedLayout(for: .xxxLarge))
+        XCTAssertTrue(ContactCard.usesStackedLayout(for: .accessibility1))
+        XCTAssertTrue(ContactCard.usesStackedLayout(for: .accessibility5))
+    }
+
+    // MARK: - VoiceOver
+
+    func test_accessibilityLabel_combinesNameLastTalkedAndDue() {
+        let label = ContactCard.accessibilityLabel(
+            name: "Sample Person",
+            nickname: nil,
+            isSelected: nil,
+            birthdayToday: false,
+            rowStatus: make(status: .dueSoon, daysUntilDue: 2, daysSinceLogged: 21),
+            groupNames: []
+        )
+        XCTAssertEqual(label, "Sample Person, last talked 3 weeks ago, due in 2 days")
+    }
+
+    func test_accessibilityLabel_includesBirthdayNicknameAndGroups() {
+        let label = ContactCard.accessibilityLabel(
+            name: "Sample Person",
+            nickname: "Sam",
+            isSelected: true,
+            birthdayToday: true,
+            rowStatus: make(status: .overdue, daysUntilDue: -3, daysSinceLogged: nil),
+            groupNames: ["Family", "Book club"]
+        )
+        XCTAssertEqual(
+            label,
+            "Selected, Sample Person, also known as Sam, birthday today, not logged yet, overdue by 3 days, groups Family, Book club"
+        )
+    }
+
+    // MARK: - Avatar contrast
+
+    func test_lightModeAvatarInitials_passContrastOnEveryPaletteColor() {
+        for entry in AvatarColors.entries {
+            let ratio = AvatarColors.contrastRatio(entry.lightHex, AvatarColors.lightModeTextHex(forBackground: entry.lightHex))
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "Initials on \(entry.lightHex) are \(ratio):1")
+        }
+    }
+
+    func test_darkModeAvatarInitials_passContrastOnEveryPaletteColor() {
+        for entry in AvatarColors.entries {
+            let ratio = AvatarColors.contrastRatio(entry.darkBackgroundHex, entry.darkTextHex)
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "Dark initials on \(entry.darkBackgroundHex) are \(ratio):1")
+        }
+    }
+
+    func test_unknownBackground_picksHigherContrastInk() {
+        XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "#FFFF00"), AvatarColors.darkInkHex)
+        XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "#000080"), "FFFFFF")
+    }
+
+    func test_emptyOrMalformedAvatarColor_resolvesToContrastSafeFallback() {
+        for hex in ["", "   ", "#12345", "zzzzzz", "#1234567"] {
+            let resolved = AvatarColors.resolvedHex(hex)
+            XCTAssertEqual(resolved, AvatarColors.fallbackEntry.lightHex, "\(hex)")
+            let ratio = AvatarColors.contrastRatio(resolved, AvatarColors.lightModeTextHex(forBackground: resolved))
+            XCTAssertGreaterThanOrEqual(ratio, 4.5)
+        }
+        XCTAssertEqual(AvatarColors.resolvedHex("#4ECDC4"), "#4ECDC4")
+        XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "not a color"), AvatarColors.fallbackEntry.lightTextHex)
+    }
+
+    func test_threeDigitHex_isExpandedBeforeLuminance() {
+        XCTAssertEqual(AvatarColors.rgbHex("#FA3"), "FFAA33")
+        XCTAssertEqual(AvatarColors.contrastRatio("#FFF", "#000"), 21, accuracy: 0.001)
+        XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "#FFF"), AvatarColors.darkInkHex)
+        XCTAssertEqual(AvatarColors.lightModeTextHex(forBackground: "#000"), "FFFFFF")
+    }
+}
