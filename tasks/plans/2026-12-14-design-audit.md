@@ -85,17 +85,18 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 > Start the KIT Round 2 overnight run: tasks/plans/2026-12-14-design-audit.md, section "Overnight run: Round 2". Unattended; follow its gates.
 
 ### Start checks (run step 0)
-- [ ] `get_usage`: log the baseline in the run log. Weekly should be near 0; if it is above 45%, stop and say so.
-- [ ] `request_keep_awake` with `until: "session_idle"`. Brad keeps the lid open, the charger in, Xcode open on KIT, and the Claude app running.
-- [ ] Bridge alive: `python3 -I ~/.claude/skills/ios-design-pass/scripts/xbridge.py tool <sock> XcodeListWorkspaces '{}' 60`. If the socket is gone, restart it (`XB_ROOT=<repo> nohup python3 -I .../xbridge.py serve <sock> &`) and call `XcodeOpenWorkspace` through it; note the workspace id. If Xcode asks for approval, skip every render step and list it.
-- [ ] Agent files callable: the Agent tool's type list shows `kit-*`. If not (they were added mid-session), use `general-purpose` with `model` set as in the file and the prompt "Read `.claude/agents/<name>.md` and follow its body as your instructions; your assignment: …".
+- [x] `get_usage`: log the baseline in the run log. Weekly should be near 0; if it is above 45%, stop and say so.
+- [x] `request_keep_awake` with `until: "session_idle"`. Brad keeps the lid open, the charger in, Xcode open on KIT, and the Claude app running.
+- [x] Bridge alive: `python3 -I ~/.claude/skills/ios-design-pass/scripts/xbridge.py tool <sock> XcodeListWorkspaces '{}' 60`. If the socket is gone, restart it (`XB_ROOT=<repo> nohup python3 -I .../xbridge.py serve <sock> &`) and call `XcodeOpenWorkspace` through it; note the workspace id. If Xcode asks for approval, skip every render step and list it.
+- [x] Agent files callable: the Agent tool's type list shows `kit-*`. If not (they were added mid-session), use `general-purpose` with `model` set as in the file and the prompt "Read `.claude/agents/<name>.md` and follow its body as your instructions; your assignment: …".
 - [x] P6 plan review: done in prep (2026-12-15), fixes applied.
-- [ ] Scratchpad intact: `dd-lanes/` (seeded in prep with `cp -Rc dd-tests dd-lanes`), `vendor/adversarial-ios-design-78ad92f/`, `review-r1/index.html`. If a reboot cleared it: re-seed `dd-lanes` from a fresh `build-for-testing`, re-fetch the vendor folder (command in the runbook's `references/audit.md`), and for J rebuild the page from the Round 1 artifact (`read_artifact` on slug `30283fd9-0e0a-4bc4-97f3-e405ad1a8ba9`).
+- [x] Scratchpad intact: `dd-lanes/` (seeded in prep with `cp -Rc dd-tests dd-lanes`), `vendor/adversarial-ios-design-78ad92f/`, `review-r1/index.html`. If a reboot cleared it: re-seed `dd-lanes` from a fresh `build-for-testing`, re-fetch the vendor folder (command in the runbook's `references/audit.md`), and for J rebuild the page from the Round 1 artifact (`read_artifact` on slug `30283fd9-0e0a-4bc4-97f3-e405ad1a8ba9`).
 
 ### Gates (check at every phase end and before every lane launch)
 - **5-hour window:** launch a lane only if the current reading plus its estimate stays at or under 80%. Estimates to start from (log actuals): Opus prototyper 8-12 points, Sonnet builder 3-6, Opus lens 2-4, Sonnet code lens 2-3, adversarial reviewer 8-12, orchestrator 1-2 per phase. Inventory lane 3-6. Lenses running in parallel: add up their upper estimates before launching. A `kit-prototyper` lane takes at most 5 proposals, so it fits its estimate. At 80%: launch nothing, let lanes in flight finish, then wait for the reset with one background Bash command `until [ $(date +%s) -ge <resetsAt epoch + 120> ]; do sleep 60; done`. On waking, read `get_usage` again: still over 80%, wait again; otherwise resume at the next box. A lane in flight is never killed for the gate.
 - **Weekly:** at 50%, finish the step in hand, commit what is green, write the run report and the morning reminder, and stop.
 - **Orchestrator context:** open images only for the hybrid check (phase A), proposal triage (phase H) and the phase I group sheets; never print raw logs or JSON; lanes report in at most 10 lines; log readings, not narration.
+- **Orchestrator context window (Brad, 2026-12-15):** lanes and subagents do all reading-heavy work so this context stays clean. Check `get_usage` context at every phase end. At 85% (auto-compact is at 97%), finish the step in hand, tick the plan's boxes, update the run log and triage table, run the `session-recap` skill, then go on; compaction resumes from the first open box.
 - **Say "stop at X% used"**, never "X% remaining".
 
 ### Lanes and how to check them
@@ -183,6 +184,8 @@ Brad resets his weekly usage, then types the kickoff in this session (a typed tu
 |---|---|---|---|---|
 | 2026-12-15 00:05 (prep) | prep | 53 | 97 | Round 1 rulings read; prep before Brad's reset |
 | 2026-12-15 (prep) | P6 | - | - | plan-reviewer HOLD, about 110K tokens: approve with changes; 15 fixes applied, P7 and P8 approved by Brad |
+| 2026-12-15 00:45 | step 0 | 64 | 99 | kickoff received; holding for Brad's weekly reset (start rule: weekly at most 45%), checking every 10 min; bridge, agents, scratchpad OK; Mac on battery at 4% |
+| 2026-12-15 01:38 | step 0 | 0 | 0 | Brad reset weekly; baseline; window resets 06:30 EST; run starts |
 
 ### Triage table (filled in phase H)
 | # | Finding | Class | Size | Evidence | Source | Fix direction | Issue |
