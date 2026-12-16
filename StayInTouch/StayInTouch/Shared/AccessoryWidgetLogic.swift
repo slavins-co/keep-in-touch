@@ -192,19 +192,19 @@ enum AccessoryWidgetLogic {
             let name = featured.displayShortName
             if snapshot.overdueCount > 0 {
                 return InlineLabel(
-                    symbol: "person.crop.circle.fill",
+                    symbol: "person.crop.circle",
                     text: "\(snapshot.overdueCount) overdue · \(name) next"
                 )
             }
             if snapshot.dueSoonCount > 0 {
                 return InlineLabel(
-                    symbol: "person.crop.circle.fill",
+                    symbol: "person.crop.circle",
                     text: "\(snapshot.dueSoonCount) due soon · \(name) next"
                 )
             }
         }
         if snapshot.hasTrackedPeople {
-            return InlineLabel(symbol: "hand.wave.fill", text: idleText(hasLoggedTouch: snapshot.hasLoggedTouch))
+            return InlineLabel(symbol: "hand.wave", text: idleText(hasLoggedTouch: snapshot.hasLoggedTouch))
         }
         return InlineLabel(symbol: "person.crop.circle.badge.plus", text: "Add someone to track")
     }

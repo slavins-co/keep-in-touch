@@ -60,6 +60,11 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
         selectedCadenceId != nil || selectedGroupId != nil
     }
 
+    /// How many filters are on, for the filter button's badge (P34).
+    var activeFilterCount: Int {
+        (selectedCadenceId == nil ? 0 : 1) + (selectedGroupId == nil ? 0 : 1)
+    }
+
     /// Everyone tracked is paused, so Home's sections are empty for that
     /// reason and not because there are no people (#442, I27).
     var isEveryonePaused: Bool {

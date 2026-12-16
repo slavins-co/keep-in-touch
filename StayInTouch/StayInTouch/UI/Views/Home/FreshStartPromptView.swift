@@ -31,9 +31,9 @@ struct FreshStartPromptView: View {
                 .padding(.horizontal)
 
             VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                Label("Resets the clock on all your contacts", systemImage: "checkmark.circle.fill")
-                Label("Touch history and groups are preserved", systemImage: "checkmark.circle.fill")
-                Label("Everything starts clean from today", systemImage: "checkmark.circle.fill")
+                Label("Resets the clock on all your contacts", systemImage: Symbols.done)
+                Label("Touch history and groups are preserved", systemImage: Symbols.done)
+                Label("Everything starts clean from today", systemImage: Symbols.done)
             }
             .font(DS.Typography.metadata)
             .foregroundStyle(DS.Colors.secondaryText)

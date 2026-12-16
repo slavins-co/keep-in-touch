@@ -431,15 +431,15 @@ enum DS {
 
     // MARK: - Touch Method Icons
 
-    // Deprecated: `.fill` glyphs (#403). Use `Symbols` outline names; kept until the redesign units migrate.
+    /// Outline glyph for a touch method (P34).
     static func touchMethodIcon(_ method: TouchMethod) -> String {
         switch method {
-        case .text: return "message.fill"
-        case .call: return "phone.fill"
-        case .irl: return "person.2.fill"
-        case .email: return "envelope.fill"
-        case .facetime: return "video.fill"
-        case .other: return "ellipsis.circle.fill"
+        case .text: return Symbols.message
+        case .call: return Symbols.phone
+        case .irl: return Symbols.people
+        case .email: return Symbols.email
+        case .facetime: return Symbols.video
+        case .other: return "ellipsis.circle"
         }
     }
 }

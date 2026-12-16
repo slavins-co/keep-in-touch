@@ -192,7 +192,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
             featured: [makeFeatured(displayName: "Mom", nickname: nil, status: .overdue(daysOverdue: 5))]
         )
         let label = AccessoryWidgetLogic.inlineLabel(snapshot: snapshot)
-        XCTAssertEqual(label.symbol, "person.crop.circle.fill")
+        XCTAssertEqual(label.symbol, "person.crop.circle")
         XCTAssertEqual(label.text, "3 overdue · Mom next")
     }
 
@@ -203,7 +203,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
             featured: [makeFeatured(displayName: "Sam", nickname: nil, status: .dueSoon(daysUntilDue: 1))]
         )
         let label = AccessoryWidgetLogic.inlineLabel(snapshot: snapshot)
-        XCTAssertEqual(label.symbol, "person.crop.circle.fill")
+        XCTAssertEqual(label.symbol, "person.crop.circle")
         XCTAssertEqual(label.text, "2 due soon · Sam next")
     }
 
@@ -228,7 +228,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
     func testInlineLabel_allCaughtUp() {
         let snapshot = makeSnapshot(overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: true)
         let label = AccessoryWidgetLogic.inlineLabel(snapshot: snapshot)
-        XCTAssertEqual(label.symbol, "hand.wave.fill")
+        XCTAssertEqual(label.symbol, "hand.wave")
         XCTAssertEqual(label.text, "All caught up")
     }
 

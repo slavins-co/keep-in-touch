@@ -131,6 +131,15 @@ final class HomeShellViewModelTests: XCTestCase {
         XCTAssertTrue(vm.isFilterActive)
     }
 
+    func testActiveFilterCount_countsEachFilter() {
+        let vm = makeViewModel()
+        XCTAssertEqual(vm.activeFilterCount, 0)
+        vm.selectedCadenceId = cadenceId
+        XCTAssertEqual(vm.activeFilterCount, 1)
+        vm.selectedGroupId = UUID()
+        XCTAssertEqual(vm.activeFilterCount, 2)
+    }
+
     func testClearFilters_resetsBothAndReapplies() {
         let otherCadence = UUID()
         personRepo.people = [

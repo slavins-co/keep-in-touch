@@ -25,10 +25,15 @@ enum Symbols {
     static let email = "envelope"
     static let video = "video"
     static let stats = "chart.bar"
+    static let filter = "line.3.horizontal.decrease"
+    static let birthday = "birthday.cake"
+    static let done = "checkmark.circle"
+    static let warning = "exclamationmark.triangle"
 
     /// Every name in the catalog, for tests that check each one is a real symbol.
     static let all: [String] = [
         people, groups, bell, lock, gift, snoozed, paused,
-        message, phone, email, video, stats
+        message, phone, email, video, stats,
+        filter, birthday, done, warning
     ]
 }

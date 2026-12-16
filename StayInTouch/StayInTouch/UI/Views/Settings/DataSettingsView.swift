@@ -122,7 +122,7 @@ struct DataSettingsView: View {
     private var backupSection: some View {
         Section {
             HStack(spacing: DS.Spacing.md) {
-                Image(systemName: "externaldrive.fill")
+                Image(systemName: "externaldrive")
                     .font(.title3)
                     .foregroundStyle(DS.Colors.secondaryText)
                 Text("Your data is backed up with your device")

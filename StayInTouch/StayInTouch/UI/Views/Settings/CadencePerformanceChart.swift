@@ -86,7 +86,7 @@ struct CadencePerformanceChart: View {
         if let ratio = row.ratio {
             if ratio > 1.0 {
                 HStack(spacing: DS.Spacing.xxs) {
-                    Image(systemName: "checkmark.circle.fill")
+                    Image(systemName: Symbols.done)
                         .foregroundStyle(DS.Colors.secondaryText)
                     Text("Ahead")
                 }

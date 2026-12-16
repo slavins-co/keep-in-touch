@@ -66,7 +66,7 @@ struct ErrorToastModifier: ViewModifier {
             .overlay(alignment: .top) {
                 if let error = manager.currentError {
                     HStack(spacing: DS.Spacing.sm) {
-                        Image(systemName: "exclamationmark.triangle.fill")
+                        Image(systemName: Symbols.warning)
                             .foregroundStyle(.white)
                         Text(error.message)
                             .font(DS.Typography.metadata)
