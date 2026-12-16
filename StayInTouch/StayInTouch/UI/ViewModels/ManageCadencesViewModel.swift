@@ -72,6 +72,9 @@ final class ManageCadencesViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func delete(cadence: Cadence) {
+        // The badged default can't be deleted (I9). Other seeded frequencies
+        // still carry `isDefault`, but they are deletable like any other.
+        guard canDelete(cadence) else { return }
         // Enforce: reassign any remaining people to default cadence before deleting
         if let fallback = cadences.first(where: { $0.isDefault && $0.id != cadence.id })
             ?? cadences.first(where: { $0.id != cadence.id }) {
@@ -108,6 +111,12 @@ final class ManageCadencesViewModel: ObservableObject, ViewModelErrorHandling {
     /// frequency, and that data stays as it is (I9, I28; #442).
     func showsDefaultBadge(for cadence: Cadence) -> Bool {
         defaultCadence()?.id == cadence.id
+    }
+
+    /// Delete is blocked only for the badged default, so the guard and the
+    /// badge never disagree.
+    func canDelete(_ cadence: Cadence) -> Bool {
+        !showsDefaultBadge(for: cadence)
     }
 
     /// "Every 30 days • 1 contact", inflected for one (#442).

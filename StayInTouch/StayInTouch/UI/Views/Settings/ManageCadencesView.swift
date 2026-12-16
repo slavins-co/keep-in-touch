@@ -48,13 +48,13 @@ struct ManageCadencesView: View {
                 }
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) {
-                        guard !cadence.isDefault else { return }
+                        guard viewModel.canDelete(cadence) else { return }
                         deleteTarget = cadence
                         showDeleteConfirm = true
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
-                    .disabled(cadence.isDefault)
+                    .disabled(!viewModel.canDelete(cadence))
                 }
                 .swipeActions(edge: .trailing) {
                     Button {
@@ -85,6 +85,7 @@ struct ManageCadencesView: View {
         .sheet(item: $editingCadence) { cadence in
             CadenceEditorSheet(
                 cadence: cadence,
+                isEffectiveDefault: viewModel.showsDefaultBadge(for: cadence),
                 existingNames: viewModel.cadences.map { $0.name },
                 defaultSortOrder: viewModel.cadences.count,
                 onSave: { cadence, makeDefault in

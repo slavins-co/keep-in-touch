@@ -112,4 +112,42 @@ final class ManageCadencesViewModelTests: XCTestCase {
         XCTAssertEqual(sut.summary(for: customGroup), "Every 30 days \u{2022} 1 contact")
         XCTAssertEqual(sut.summary(for: daily), "Every 1 day \u{2022} 0 contacts")
     }
+
+    // MARK: - Delete guard follows the effective default (#442 follow-up)
+
+    private func seedFourDefaults() -> [Cadence] {
+        let seeded: [Cadence] = ["Weekly", "Biweekly", "Monthly", "Quarterly"].enumerated().map { index, name in
+            var cadence = TestFactory.makeCadence(name: name, isDefault: true)
+            cadence.sortOrder = index
+            return cadence
+        }
+        cadenceRepo.cadences = seeded
+        sut.load()
+        return seeded
+    }
+
+    func testCanDelete_blocksOnlyTheEffectiveDefault() {
+        let seeded = seedFourDefaults()
+        XCTAssertFalse(sut.canDelete(seeded[0]), "The badged default can't be deleted (I9)")
+        XCTAssertTrue(sut.canDelete(seeded[1]), "An unbadged seeded frequency can be deleted")
+        XCTAssertTrue(sut.canDelete(seeded[3]))
+    }
+
+    func testDelete_unbadgedSeededDefault_deletesAndMovesPeopleToEffectiveDefault() {
+        let seeded = seedFourDefaults()
+        personRepo.people = [TestFactory.makePerson(name: "Ann", cadenceId: seeded[1].id)]
+
+        sut.delete(cadence: seeded[1])
+
+        XCTAssertFalse(cadenceRepo.cadences.contains { $0.id == seeded[1].id })
+        XCTAssertEqual(personRepo.people.first?.cadenceId, seeded[0].id, "People move to the badged default")
+    }
+
+    func testDelete_effectiveDefault_isRefused() {
+        let seeded = seedFourDefaults()
+
+        sut.delete(cadence: seeded[0])
+
+        XCTAssertTrue(cadenceRepo.cadences.contains { $0.id == seeded[0].id }, "The badged default survives")
+    }
 }
