@@ -9,6 +9,7 @@ import SwiftUI
 
 struct NewContactsPickerView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var purchaseManager: PurchaseManager
 
     let contacts: [ContactSummary]
@@ -68,7 +69,7 @@ struct NewContactsPickerView: View {
                         .listStyle(.plain)
 
                         SectionIndexView(sections: groupedContacts.map { $0.0 }) { section in
-                            withAnimation(.easeInOut(duration: 0.3)) {
+                            MotionPolicy.withMotion(.easeInOut(duration: 0.3), reduceMotion: reduceMotion) {
                                 proxy.scrollTo(section, anchor: .top)
                             }
                         }

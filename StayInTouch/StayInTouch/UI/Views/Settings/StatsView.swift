@@ -7,6 +7,7 @@ import SwiftUI
 
 struct StatsView: View {
     @StateObject private var viewModel: StatsViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: StatsViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
@@ -26,7 +27,7 @@ struct StatsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { viewModel.load() }
         .onChange(of: viewModel.range) { _, _ in
-            withAnimation(.easeInOut(duration: 0.35)) {
+            MotionPolicy.withMotion(.easeInOut(duration: 0.35), reduceMotion: reduceMotion) {
                 viewModel.load()
             }
         }

@@ -36,7 +36,7 @@ enum Motion {
 7. **Change in place.** Numbers use `.contentTransition(.numericText())` with `Motion.quick`: the days column after a log, the detail status lines (today), the contact picker count (today). Symbols use `.contentTransition(.symbolEffect(.replace))`.
 8. **Liquid Glass (iOS 26+):** system components first: toolbars, sheets, the tab bar and the scroll-edge effect under `safeAreaBar`. The app adds no custom glass in this spec.
 9. **Haptics** fire at the moment that causes them, never on their own, and only after the write succeeds (I2). `sensoryFeedback`: `.selection` for ticks, `.impact` for a snap or commit, `.success` or `.error` for an outcome. On person detail the postmark's `.impact(weight: .medium)` replaces today's `Haptics.success()` in the log path, so one log gives one haptic.
-10. **Reduce Motion ships in the same change.** Large motion becomes a `Motion.fade` cross-fade or nothing, and symbol effects use `.symbolEffectsRemoved(reduceMotion)`. Today, transitions that move an edge (toasts, the select-mode bar, the quick-action Undo banner) still move with Reduce Motion on; under this spec they become opacity only. Check system transitions with Reduce Motion on; don't assume.
+10. **Reduce Motion ships in the same change.** Large motion becomes a `Motion.fade` cross-fade or nothing, and symbol effects use `.symbolEffectsRemoved(reduceMotion)`. Since #444, the toasts, the select-mode bar and contact settings expand fade (opacity only) with Reduce Motion on, through `MotionPolicy.transition(edge:reduceMotion:)` and `.motion(_:value:fadeWhenReduced:)`; the quick-action Undo and import banners don't animate at all then (`.motion(value:)`) and get their fade with the tokens. Check system transitions with Reduce Motion on; don't assume.
 11. **One entrance per screen**, at most 250 ms as perceived. Working screens get no staggered chains. None is proposed.
 12. **Done means recorded.** Record the flow, take frames at its start, middle and end, record one more run with a tap mid-transition, then repeat with Reduce Motion on (recipe below). Frame review is a smoke test for broken or jumpy motion. It doesn't judge feel.
 
@@ -67,10 +67,10 @@ Proposed, Round 2: everything in this table beyond H4's sentence. The phase A pr
 | Undo or delete the latest touch | Postmark swaps back | Continuity | `Motion.fade` | Same | Proposed |
 | Log from Home (swipe, context menu, VoiceOver action) | System swipe, log sheet, success haptic, toast; the row moves between sections; the days number changes in place | Feedback | System; `Motion.quick` for the number | System; number not animated | Today, number change proposed |
 | Bulk log commit | Sheet closes, success haptic, toast | Feedback | System | System | Today |
-| Enter and leave select mode | Action bar from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (`.easeInOut` 0.25), token and Reduce Motion proposed |
+| Enter and leave select mode | Action bar from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (`.easeInOut` 0.25, Reduce Motion since #444), token proposed |
 | Open and close person detail | System sheet | Continuity | System | System | Today |
-| Contact settings expand | Opacity and slide | Continuity | `Motion.quick` | Opacity only | Today (`.easeInOut` 0.25), token proposed |
-| Success and error toasts | From the top with opacity | Feedback | `Motion.standard` | Opacity only | Today (`.easeInOut` 0.3), token and Reduce Motion proposed |
+| Contact settings expand | Opacity and slide | Continuity | `Motion.quick` | Opacity only | Today (`.easeInOut` 0.25, Reduce Motion since #444), token proposed |
+| Success and error toasts | From the top with opacity | Feedback | `Motion.standard` | Opacity only | Today (`.easeInOut` 0.3, Reduce Motion since #444), token proposed |
 | Onboarding step to step | Cross-fade | Continuity | `Motion.fade` | Same | Today |
 | Onboarding to Home | Cross-fade | Continuity | `Motion.standard` | Opacity | Today (`.easeInOut` 0.3), token proposed |
 | Onboarding finish | Success haptic, symbol replace | Feedback | System | `.symbolEffectsRemoved(reduceMotion)` | Today |
@@ -78,8 +78,8 @@ Proposed, Round 2: everything in this table beyond H4's sentence. The phase A pr
 | Pull to refresh | System `refreshable` | Feedback | System | System | Today |
 | Swipe actions, context menus | System | Feedback | System | System | Today |
 | Fresh start | System full-screen cover | Continuity | System | System | Today |
-| Tour steps | Cross-fade | Continuity | `Motion.standard` | Opacity | Today (`.easeInOut` 0.3), token proposed |
-| Stats reveal | Animated reveal | Continuity | `Motion.sheet` | No animation | Today (`.easeInOut` 0.35), token proposed |
+| Tour steps | Cross-fade | Continuity | `Motion.standard` | Opacity | Today (`.easeInOut` 0.3, Reduce Motion since #444), token proposed |
+| Stats reveal | Animated reveal | Continuity | `Motion.sheet` | No animation | Today (`.easeInOut` 0.35, Reduce Motion since #444), token proposed |
 | Contact picker selection | Count changes in place, selection haptic | Feedback | `Motion.quick` | No animation | Today |
 
 Not proposed: a zoom from a Home row into person detail (detail is a sheet; rule 6), any entrance animation on Home, motion on the onboarding stamps.

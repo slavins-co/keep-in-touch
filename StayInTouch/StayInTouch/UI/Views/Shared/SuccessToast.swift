@@ -31,6 +31,9 @@ final class SuccessToastManager: ObservableObject {
     /// without making the modifier generic. Cleared on dismiss.
     private var actionHandler: (() -> Void)?
 
+    /// Speaks the toast to VoiceOver. Replaced in tests.
+    var announce: @MainActor (String) -> Void = AccessibilityAnnouncer.post
+
     /// How long a toast stays up. VoiceOver users need time to find and
     /// activate the action, so a toast with an action stays longer then.
     static func displayDuration(hasAction: Bool, voiceOverRunning: Bool) -> TimeInterval {
@@ -41,6 +44,7 @@ final class SuccessToastManager: ObservableObject {
         let payload = Payload(message: message, actionTitle: actionTitle)
         current = payload
         actionHandler = onAction
+        announce(actionTitle.map { "\(message). \($0)" } ?? message)
         let duration = Self.displayDuration(
             hasAction: actionTitle != nil,
             voiceOverRunning: UIAccessibility.isVoiceOverRunning
@@ -71,6 +75,7 @@ final class SuccessToastManager: ObservableObject {
 
 struct SuccessToastModifier: ViewModifier {
     @ObservedObject var manager = SuccessToastManager.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -79,10 +84,10 @@ struct SuccessToastModifier: ViewModifier {
                     toast(payload: payload)
                         .padding(.horizontal, DS.Spacing.lg)
                         .padding(.top, DS.Spacing.sm)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(MotionPolicy.transition(edge: .top, reduceMotion: reduceMotion))
                 }
             }
-            .animation(.easeInOut(duration: 0.3), value: manager.current?.id)
+            .motion(.easeInOut(duration: 0.3), value: manager.current?.id, fadeWhenReduced: true)
     }
 
     private func toast(payload: SuccessToastManager.Payload) -> some View {

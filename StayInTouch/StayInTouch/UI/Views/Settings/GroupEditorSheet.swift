@@ -37,7 +37,7 @@ struct GroupEditorSheet: View {
                 }
 
                 Section("Color") {
-                    ColorPicker("", selection: $color, supportsOpacity: false)
+                    ColorPicker("Group color", selection: $color, supportsOpacity: false)
                         .labelsHidden()
                 }
             }

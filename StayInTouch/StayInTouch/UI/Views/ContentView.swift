@@ -29,7 +29,7 @@ struct ContentView: View {
         }
         // 200ms ease-out cross-fade from onboarding to Home; instant with Reduce Motion.
         .motion(value: viewModel.isOnboardingCompleted)
-        .animation(.easeInOut(duration: 0.3), value: tutorialCompleted)
+        .motion(.easeInOut(duration: 0.3), value: tutorialCompleted, fadeWhenReduced: true)
         .onAppear {
             viewModel.start()
             loadSettings()

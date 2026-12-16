@@ -60,7 +60,6 @@ struct TimelineEntryView: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityDescription)
-        .accessibilityHint("Opens editor with additional options")
     }
 
     private var titleText: some View {

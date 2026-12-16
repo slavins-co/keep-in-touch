@@ -36,14 +36,17 @@ struct PersonTouchHistorySection: View {
                 let events = showFullHistory ? viewModel.touchEvents : Array(viewModel.touchEvents.prefix(3))
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
-                        TimelineEntryView(
-                            event: event,
-                            isLatest: index == 0,
-                            isLast: index == events.count - 1
-                        )
-                        .onTapGesture {
+                        Button {
                             onEditTouch(event)
+                        } label: {
+                            TimelineEntryView(
+                                event: event,
+                                isLatest: index == 0,
+                                isLast: index == events.count - 1
+                            )
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens editor with additional options")
                         .contextMenu {
                             Button {
                                 onEditTouch(event)
