@@ -59,14 +59,17 @@ struct MethodBreakdownChart: View {
         VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             ForEach(rows) { row in
                 HStack(spacing: DS.Spacing.sm) {
-                    Image(systemName: DS.touchMethodIcon(row.method))
-                        .foregroundStyle(color(for: row.method))
+                    Circle()
+                        .fill(color(for: row.method))
+                        .frame(width: 10, height: 10)
                         .frame(width: 18)
+                        .accessibilityHidden(true)
                     Text(row.method.displayName)
                         .font(DS.Typography.metadata)
                     Spacer()
                     Text("\(Int((row.percent * 100).rounded()))%")
                         .font(DS.Typography.captionBold)
+                        .monospacedDigit()
                         .foregroundStyle(DS.Colors.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
@@ -75,15 +78,17 @@ struct MethodBreakdownChart: View {
         }
     }
 
+    /// Stable per-method shade of ink (#446: no status colors as chart
+    /// categories). The legend's swatch, name and percentage carry the
+    /// category; the shade only links a slice to its row.
     private func color(for method: TouchMethod) -> Color {
-        // Stable per-method palette using DS status colors and accent
         switch method {
-        case .text:     return DS.Colors.accent
-        case .call:     return DS.Colors.statusAllGood
-        case .irl:      return DS.Colors.statusDueSoon
-        case .email:    return DS.Colors.statusUnknown
-        case .facetime: return DS.Colors.statusOverdue
-        case .other:    return DS.Colors.muted
+        case .text:     return DS.Colors.ink
+        case .call:     return DS.Colors.ink.opacity(0.78)
+        case .irl:      return DS.Colors.ink.opacity(0.6)
+        case .email:    return DS.Colors.ink.opacity(0.44)
+        case .facetime: return DS.Colors.ink.opacity(0.3)
+        case .other:    return DS.Colors.ink.opacity(0.18)
         }
     }
 }

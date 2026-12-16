@@ -37,7 +37,6 @@ struct SettingsView: View {
         }
         .motion(value: showImportSuccessBanner)
         .listStyle(.insetGrouped)
-        .tint(DS.Colors.accent)
         .navigationTitle("Settings")
         .contactAccessAlerts(
             showNoNewContacts: $showNoNewContactsAlert,
@@ -417,18 +416,18 @@ struct SettingsView: View {
     private var importSuccessBanner: some View {
         HStack(spacing: DS.Spacing.sm) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(DS.Colors.onStatusFill)
+                .foregroundStyle(DS.Colors.onInk)
                 .accessibilityHidden(true)
             Text("Imported \(importSuccessCount) contact\(importSuccessCount == 1 ? "" : "s")")
                 .font(DS.Typography.metadata)
-                .foregroundStyle(DS.Colors.onStatusFill)
+                .foregroundStyle(DS.Colors.onInk)
             Spacer()
             Button("Dismiss", systemImage: "xmark", action: dismissImportBanner)
                 .labelStyle(.iconOnly)
-                .foregroundStyle(DS.Colors.onStatusFill.opacity(0.7))
+                .foregroundStyle(DS.Colors.onInk)
         }
         .padding(DS.Spacing.md)
-        .background(DS.Colors.statusAllGood)
+        .background(DS.Colors.ink)
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
         .padding(.horizontal, DS.Spacing.lg)
         .padding(.top, DS.Spacing.sm)

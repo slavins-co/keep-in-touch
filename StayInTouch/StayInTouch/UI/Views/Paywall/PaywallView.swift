@@ -175,6 +175,7 @@ struct PaywallView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .onInkProminentLabel()
             .controlSize(.large)
             .disabled(true)
             .accessibilityLabel("Loading price")
@@ -196,6 +197,7 @@ struct PaywallView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
+            .onInkProminentLabel()
             .controlSize(.large)
             .disabled(purchaseManager.isProcessing || purchaseManager.isPurchasePending)
             .accessibilityLabel(buyAccessibilityLabel(for: product))
@@ -224,7 +226,6 @@ struct PaywallView: View {
             .frame(minHeight: 44)
         }
         .buttonStyle(.borderless)
-        .tint(DS.Colors.accent)
         .disabled(purchaseManager.isProcessing)
         .accessibilityLabel(
             purchaseManager.purchaseState == .restoring ? "Restoring purchases" : "Restore Purchases"

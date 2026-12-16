@@ -41,14 +41,14 @@ struct PersonHeroSection: View {
             .shadow(color: .black.opacity(0.10), radius: 8, y: 6)
 
             Text(viewModel.person.displayName)
-                .font(DS.Typography.sheetHeroName)
+                .font(DS.Typography.personName)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let nickname = viewModel.person.displayNickname {
                 Text("\u{2018}\(nickname)\u{2019}")
                     .font(DS.Typography.contactCardMeta)
-                    .foregroundStyle(Color(.secondaryLabel))
+                    .foregroundStyle(DS.Colors.secondaryText)
                     .multilineTextAlignment(.center)
                     .accessibilityLabel("Nickname \(nickname)")
             }
@@ -82,6 +82,7 @@ struct PersonHeroSection: View {
                     if personGroups.count > 3 {
                         Text("+\(personGroups.count - 3)")
                             .font(DS.Typography.caption)
+                            .monospacedDigit()
                             .foregroundStyle(DS.Colors.secondaryText)
                     }
                 }
@@ -97,15 +98,15 @@ struct PersonHeroSection: View {
             // Info row
             HStack(spacing: DS.Spacing.sm) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(DS.Colors.onStatusFill)
+                    .foregroundStyle(DS.Colors.secondaryText)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text("Contact unavailable")
                         .font(DS.Typography.metadata.weight(.semibold))
-                        .foregroundStyle(DS.Colors.onStatusFill)
+                        .foregroundStyle(DS.Colors.primaryText)
                     Text("This contact may have been deleted or merged.")
                         .font(DS.Typography.caption)
-                        .foregroundStyle(DS.Colors.onStatusFill)
+                        .foregroundStyle(DS.Colors.secondaryText)
                 }
             }
 
@@ -116,10 +117,10 @@ struct PersonHeroSection: View {
                 } label: {
                     Text("Link to Contact")
                         .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Colors.onStatusFill)
+                        .foregroundStyle(DS.Colors.ink)
                         .padding(.horizontal, DS.Spacing.md)
                         .frame(minHeight: DS.Spacing.tapTarget)
-                        .background(.white.opacity(0.4))
+                        .background(DS.Colors.paper)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -131,7 +132,7 @@ struct PersonHeroSection: View {
                 } label: {
                     Text("Remove")
                         .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Colors.onStatusFill)
+                        .foregroundStyle(DS.Colors.ink)
                         .frame(minHeight: DS.Spacing.tapTarget)
                         .contentShape(Rectangle())
                 }
@@ -141,7 +142,7 @@ struct PersonHeroSection: View {
             }
         }
         .padding(DS.Spacing.md)
-        .background(DS.Colors.statusDueSoon)
+        .background(Color(.tertiarySystemFill))
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
         .padding(.bottom, DS.Spacing.md)
     }
@@ -153,9 +154,10 @@ struct PersonHeroSection: View {
             Spacer()
             Button("Resume") { onResumePrompt() }
                 .buttonStyle(.borderedProminent)
+                .onInkProminentLabel()
         }
         .padding(DS.Spacing.md)
-        .background(DS.Colors.statusUnknown.opacity(0.1))
+        .background(Color(.tertiarySystemFill))
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
         .padding(.bottom, DS.Spacing.md)
     }

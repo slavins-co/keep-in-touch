@@ -15,8 +15,8 @@ struct PersonTouchHistorySection: View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             HStack {
                 Text("History")
-                    .font(DS.Typography.settingsHeaderTitle)
-                    .foregroundStyle(DS.Colors.settingsTitle)
+                    .font(DS.Typography.sectionLabel)
+                    .foregroundStyle(DS.Colors.secondaryText)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if viewModel.touchEvents.count > 3 {
@@ -31,7 +31,7 @@ struct PersonTouchHistorySection: View {
             if viewModel.touchEvents.isEmpty {
                 Text("No connections yet")
                     .font(DS.Typography.metadata)
-                    .foregroundStyle(DS.Colors.tertiaryText)
+                    .foregroundStyle(DS.Colors.secondaryText)
             } else {
                 let events = showFullHistory ? viewModel.touchEvents : Array(viewModel.touchEvents.prefix(3))
                 VStack(alignment: .leading, spacing: 0) {

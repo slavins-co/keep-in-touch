@@ -22,6 +22,8 @@ struct ContactsListView: View {
     var body: some View {
         NavigationStack {
             content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(DS.Colors.paper)
                 .navigationTitle("Contacts")
                 .navigationBarTitleDisplayMode(.large)
                 .searchable(text: searchText, prompt: "Search")
@@ -156,7 +158,7 @@ struct ContactsListView: View {
                 // come from a stale cached row.
                 .id(selectionCoordinator.isSelectMode)
             }
-            .background(DS.Colors.pageBg)
+            .background(DS.Colors.paper)
             .overlay(alignment: .trailing) {
                 if !selectionCoordinator.isSelectMode {
                     SectionIndexView(sections: listViewModel.sectionLetters) { letter in
@@ -174,15 +176,15 @@ struct ContactsListView: View {
     private func sectionHeader(letter: String) -> some View {
         HStack {
             Text(letter)
-                .font(DS.Typography.sectionHeaderMono)
-                .foregroundStyle(Color(.secondaryLabel))
+                .font(DS.Typography.sectionLabel)
+                .foregroundStyle(DS.Colors.secondaryText)
             Spacer()
         }
         .padding(.vertical, DS.Spacing.xs)
         .padding(.horizontal, DS.Spacing.xs)
         .padding(.leading)
         .padding(.trailing, 36)
-        .background(DS.Colors.pageBg)
+        .background(DS.Colors.paper)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(DS.Colors.rowSeparator)

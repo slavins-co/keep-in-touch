@@ -79,7 +79,7 @@ struct PersonSettingsSection: View {
             .tutorialAnchor(TutorialAnchor.personCadenceRow)
             .tutorialScrollID(TutorialAnchor.personCadenceRow, isPreview: viewModel.isPreview)
 
-            settingsSectionHeader("DETAILS")
+            settingsSectionHeader("Details")
             settingsCard {
                 settingsRowBirthday
                 if viewModel.displayBirthday != nil {
@@ -90,7 +90,7 @@ struct PersonSettingsSection: View {
                 settingsRowCadencesGroups
             }
 
-            settingsSectionHeader("TRACKING & NOTIFICATIONS")
+            settingsSectionHeader("Tracking & notifications")
             settingsCard {
                 settingsRowNotificationTime
                 settingsDivider
@@ -214,7 +214,7 @@ struct PersonSettingsSection: View {
                 if viewModel.person.isSnoozed(), let snoozedUntil = viewModel.person.snoozedUntil {
                     Text("Until \(snoozedUntil.formatted(date: .abbreviated, time: .omitted))")
                         .font(DS.Typography.settingsRowLabel)
-                        .foregroundStyle(DS.Colors.settingsSnoozeActive)
+                        .foregroundStyle(DS.Colors.secondaryText)
                     Button("Remove") { viewModel.clearSnooze() }
                         .font(DS.Typography.caption)
                 } else {
@@ -444,8 +444,7 @@ struct PersonSettingsSection: View {
     }
 
     private func settingsSectionHeader(_ title: String) -> some View {
-        Text(title).font(DS.Typography.settingsSectionLabel).foregroundStyle(DS.Colors.settingsItemLabel)
-            .textCase(.uppercase).tracking(0.5)
+        Text(title).font(DS.Typography.sectionLabel).foregroundStyle(DS.Colors.secondaryText)
     }
 
     private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {

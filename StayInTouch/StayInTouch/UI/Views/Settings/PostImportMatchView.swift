@@ -35,8 +35,7 @@ struct PostImportMatchView: View {
                 if !linkedNames.isEmpty {
                     Section("Linked to Address Book (\(linkedNames.count))") {
                         ForEach(linkedNames, id: \.self) { name in
-                            Label(name, systemImage: "checkmark.circle.fill")
-                                .foregroundStyle(DS.Colors.statusAllGood)
+                            InfoLabel(verbatim: name, systemImage: "checkmark.circle.fill")
                         }
                     }
                 }
@@ -83,12 +82,10 @@ struct PostImportMatchView: View {
     private var summarySection: some View {
         Section {
             if linkedNames.isEmpty && unmatchedPeople.isEmpty {
-                Label("No contacts to link to your address book", systemImage: "info.circle")
-                    .foregroundStyle(DS.Colors.secondaryText)
+                InfoLabel("No contacts to link to your address book", systemImage: "info.circle")
             } else {
                 let total = linkedNames.count + unmatchedPeople.count
-                Label("\(linkedNames.count) of \(total) contact\(total == 1 ? "" : "s") linked to your address book", systemImage: "person.crop.circle.badge.checkmark")
-                    .foregroundStyle(linkedNames.isEmpty ? DS.Colors.secondaryText : DS.Colors.statusAllGood)
+                InfoLabel("\(linkedNames.count) of \(total) contact\(total == 1 ? "" : "s") linked to your address book", systemImage: "person.crop.circle.badge.checkmark")
             }
         }
     }

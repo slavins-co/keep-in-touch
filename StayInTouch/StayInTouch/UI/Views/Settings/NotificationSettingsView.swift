@@ -27,7 +27,6 @@ struct NotificationSettingsView: View {
             privacySection
         }
         .listStyle(.insetGrouped)
-        .tint(DS.Colors.accent)
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.refreshAuthorization() }
@@ -100,8 +99,7 @@ struct NotificationSettingsView: View {
                     Task { await viewModel.setNotificationsEnabled(newValue) }
                 }
             )) {
-                Label("Daily Reminders", systemImage: "bell.fill")
-                    .foregroundStyle(DS.Colors.statusDueSoon)
+                InfoLabel("Daily Reminders", systemImage: "bell.fill")
             }
 
             if viewModel.effectiveNotificationsEnabled {
@@ -147,8 +145,7 @@ struct NotificationSettingsView: View {
                     Task { await viewModel.setDigestEnabled(newValue) }
                 }
             )) {
-                Label("Weekly Digest", systemImage: "bell.badge.fill")
-                    .foregroundStyle(viewModel.effectiveNotificationsEnabled ? DS.Colors.statusDueSoon : DS.Colors.secondaryText)
+                InfoLabel("Weekly Digest", systemImage: "bell.badge.fill")
             }
             .disabled(!viewModel.effectiveNotificationsEnabled)
 
@@ -202,8 +199,7 @@ struct NotificationSettingsView: View {
                     Task { await viewModel.setBirthdayNotificationsEnabled(newValue) }
                 }
             )) {
-                Label("Birthday Reminders", systemImage: "birthday.cake")
-                    .foregroundStyle(DS.Colors.statusDueSoon)
+                InfoLabel("Birthday Reminders", systemImage: "birthday.cake")
             }
 
             if viewModel.effectiveBirthdayNotificationsEnabled {

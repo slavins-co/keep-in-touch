@@ -19,7 +19,7 @@ struct TimelineEntryView: View {
                         .fill(DS.Colors.timelineCircleFill)
                     Circle()
                         .strokeBorder(
-                            isLatest ? DS.Colors.timelineCircleLatest : DS.Colors.timelineCircleOther,
+                            isLatest ? DS.Colors.primaryText : DS.Colors.timelineCircleOther,
                             lineWidth: isLatest ? 3 : 2
                         )
                 }
@@ -64,12 +64,12 @@ struct TimelineEntryView: View {
 
     private var titleText: some View {
         Text("\(event.method.displayName)\(event.timeOfDay.map { " \u{00B7} \($0.rawValue)" } ?? "")")
-            .font(.body.weight(.semibold))
+            .font(DS.Typography.ledgerMethod)
     }
 
     private var dateText: some View {
         Text(event.at.formatted(date: .abbreviated, time: .omitted))
-            .font(.body)
+            .font(DS.Typography.ledgerDate)
             .foregroundStyle(DS.Colors.secondaryText)
     }
 

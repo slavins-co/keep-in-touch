@@ -5,8 +5,8 @@
 //  Created by Codex on 2/2/26.
 //
 //  One contact row for Home and the Contacts tab (#405): avatar, name,
-//  when they were last logged, and when they are due. Color appears only
-//  on the due text for overdue and due soon. From xxLarge text the row
+//  when they were last logged, and when they are due. Brick appears only
+//  on the due text for past due, due today included (#446). From xxLarge text the row
 //  stacks so the name and due text wrap instead of truncating. Below that,
 //  the due text keeps its full width beside or under the name.
 //
@@ -37,7 +37,7 @@ struct ContactCard: View {
             if let isSelected {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isSelected ? DS.Colors.heroAccentGreen : DS.Colors.muted)
+                    .foregroundStyle(isSelected ? DS.Colors.ink : DS.Colors.secondaryText)
                     .accessibilityHidden(true)
                     .transition(.opacity)
             }
@@ -100,26 +100,26 @@ struct ContactCard: View {
     private var nameLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
             nameText
-                .font(.body.weight(.semibold))
+                .font(DS.Typography.rowName)
                 .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 1)
             if isBirthdayToday {
                 Image(systemName: Symbols.gift)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(DS.Colors.secondaryText)
                     .accessibilityLabel("Birthday today")
             }
         }
     }
 
     private var nameText: Text {
-        let name = Text(person.displayName).foregroundStyle(.primary)
+        let name = Text(person.displayName).foregroundStyle(DS.Colors.primaryText)
         guard let nickname = person.displayNickname else { return name }
-        return Text("\(name) \(Text("(\(nickname))").foregroundStyle(.secondary))")
+        return Text("\(name) \(Text("(\(nickname))").foregroundStyle(DS.Colors.secondaryText))")
     }
 
     private var lastLoggedLine: some View {
         Text(secondaryText)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(DS.Typography.meta)
+            .foregroundStyle(DS.Colors.secondaryText)
             .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 2)
     }
 
@@ -133,16 +133,18 @@ struct ContactCard: View {
     private var dueLine: some View {
         if let dueText = rowStatus.dueText {
             Text(dueText)
-                .font(.subheadline)
+                .font(DS.Typography.meta)
                 .foregroundStyle(dueColor)
         }
     }
 
+    /// Brick only on past-due lines (due today included, Q5). Due soon
+    /// keeps its emphasis flag but reads in `secondaryText` (I27 allows
+    /// dropping it from due soon; DESIGN.md: no orange).
     private var dueColor: Color {
         switch rowStatus.emphasis {
-        case .overdue: return DS.Colors.statusOverdueText
-        case .dueSoon: return DS.Colors.statusDueSoonText
-        case .none: return DS.Colors.secondaryText
+        case .overdue: return DS.Colors.pastDue
+        case .dueSoon, .none: return DS.Colors.secondaryText
         }
     }
 

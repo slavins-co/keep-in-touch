@@ -11,8 +11,8 @@ import SwiftUI
 struct AllCaughtUpView: View {
     var body: some View {
         Text("\(WidgetDataProvider.caughtUpTitle) \(WidgetDataProvider.caughtUpDetail)")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(DS.Typography.meta)
+            .foregroundStyle(DS.Colors.secondaryText)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

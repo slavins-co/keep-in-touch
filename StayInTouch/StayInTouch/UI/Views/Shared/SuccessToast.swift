@@ -93,10 +93,10 @@ struct SuccessToastModifier: ViewModifier {
     private func toast(payload: SuccessToastManager.Payload) -> some View {
         HStack(spacing: DS.Spacing.sm) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.white)
+                .foregroundStyle(DS.Colors.onInk)
             Text(payload.message)
                 .font(DS.Typography.metadata)
-                .foregroundStyle(.white)
+                .foregroundStyle(DS.Colors.onInk)
             Spacer()
             if let actionTitle = payload.actionTitle {
                 Button {
@@ -104,14 +104,14 @@ struct SuccessToastModifier: ViewModifier {
                 } label: {
                     Text(actionTitle)
                         .font(DS.Typography.metadata.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(DS.Colors.onInk)
                         .lineLimit(1)
                         // fixedSize forces the chip to size to its content
                         // so "Forgot someone?" can't wrap to two lines.
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, DS.Spacing.sm)
                         .padding(.vertical, DS.Spacing.xs)
-                        .background(Color.white.opacity(0.2))
+                        .background(DS.Colors.onInk.opacity(0.2))
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -121,12 +121,12 @@ struct SuccessToastModifier: ViewModifier {
                 manager.dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(DS.Colors.onInk)
             }
             .accessibilityLabel("Dismiss")
         }
         .padding(DS.Spacing.md)
-        .background(DS.Colors.heroAccentGreen)
+        .background(DS.Colors.ink)
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
     }
 }

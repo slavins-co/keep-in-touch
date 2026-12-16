@@ -96,18 +96,18 @@ struct AccessoryCircularView: View {
             EmptyView()
         case .gauge(let overdueFraction, let dueSoonFraction):
             if renderingMode == .fullColor {
-                // Red arc covers overdue portion; orange arc continues
-                // for due-soon portion; remainder of the circumference
-                // is the on-track portion (unfilled). Combined, the ring
-                // shows both severity (color) and scale (fill).
+                // Ink arc covers the overdue portion; a lighter ink arc
+                // continues for due soon; the remainder of the circumference
+                // is on track (unfilled). Fill carries scale and the two
+                // weights carry severity, with no status hue (#446).
                 if overdueFraction > 0 {
-                    ringStroke(from: 0, to: overdueFraction, color: .red)
+                    ringStroke(from: 0, to: overdueFraction, color: Palette.ink)
                 }
                 if dueSoonFraction > 0 {
                     ringStroke(
                         from: overdueFraction,
                         to: overdueFraction + dueSoonFraction,
-                        color: .orange
+                        color: Palette.ink.opacity(0.45)
                     )
                 }
             } else {

@@ -48,10 +48,12 @@ struct SelectionActionBar: View {
                 Button(action: onCommit) {
                     Text(count == 0 ? commitLabel : "\(commitLabel) (\(count))")
                         .font(DS.Typography.ctaButton)
-                        .foregroundStyle(.white)
+                        .monospacedDigit()
+                        .foregroundStyle(DS.Colors.onInk)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(count == 0 ? DS.Colors.muted : DS.Colors.heroAccentGreen)
+                        .background(DS.Colors.ink)
                         .clipShape(Capsule())
+                        .opacity(count == 0 ? DS.Colors.disabledOpacity : 1)
                 }
                 .buttonStyle(.plain)
                 .disabled(count == 0)

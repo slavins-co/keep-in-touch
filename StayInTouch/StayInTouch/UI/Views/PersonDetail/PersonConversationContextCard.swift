@@ -46,8 +46,8 @@ struct PersonConversationContextCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text("Notes for next time")
-                .font(DS.Typography.settingsHeaderTitle)
-                .foregroundStyle(DS.Colors.settingsTitle)
+                .font(DS.Typography.sectionLabel)
+                .foregroundStyle(DS.Colors.secondaryText)
                 .accessibilityAddTraits(.isHeader)
 
             TextField(

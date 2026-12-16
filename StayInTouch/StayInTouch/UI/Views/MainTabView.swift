@@ -48,7 +48,9 @@ struct MainTabView: View {
             }
         }
         .toolbarBackground(.visible, for: .tabBar)
-        .tint(DS.Colors.accent)
+        // The one tint (#446): ink, which `AccentColor` mirrors, so sheets
+        // and alerts that don't inherit this environment match it too.
+        .tint(DS.Colors.ink)
         .safeAreaInset(edge: .bottom) {
             if selectionCoordinator.isSelectMode {
                 SelectionActionBar(
