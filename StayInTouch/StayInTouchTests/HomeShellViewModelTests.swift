@@ -60,6 +60,11 @@ final class HomeShellViewModelTests: XCTestCase {
         XCTAssertEqual(summary?.headline, "Say hello to Kate.")
     }
 
+    func testSummary_singleOverdue_nameEndingInPeriod_hasNoDoublePeriod() {
+        let summary = HomeViewModel.summary(overdueCount: 1, dueSoonCount: 0, nextUp: nil, soleOverdueName: "Dr.")
+        XCTAssertEqual(summary?.headline, "Say hello to Dr.")
+    }
+
     func testShortName_prefersNickname_thenFirstName() {
         var person = TestFactory.makePerson(name: "Katherine Bell")
         XCTAssertEqual(HomeViewModel.shortName(for: person), "Katherine")

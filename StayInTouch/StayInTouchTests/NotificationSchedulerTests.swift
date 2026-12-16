@@ -436,6 +436,21 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertFalse(NotificationScheduler.privateLeapDayBirthdayTemplates.isEmpty)
     }
 
+    func testBirthday_groupedHiddenNames_bodyCountsWithoutNames() async throws {
+        mockSettingsRepo.settings = makeSettingsWithNotifications(hideNames: true, birthdayNotificationsEnabled: true)
+        seedWeeklyGroup()
+        mockPersonRepo.people = ["Alice", "Bob", "Carol"].map {
+            makePersonWithBirthday(name: $0, birthday: Birthday(month: 6, day: 10, year: nil))
+        }
+
+        await sut.scheduleAll()
+
+        let request = try XCTUnwrap(mockNotificationCenter.addedRequests.first {
+            $0.identifier.hasPrefix(NotificationIdentifier.birthdayGroupedPrefix)
+        })
+        XCTAssertEqual(request.content.body, "3 people have birthdays today.")
+    }
+
     func testBirthday_twoPeopleSameBirthday_bodyReadsAsASentence() async throws {
         mockSettingsRepo.settings = makeSettingsWithNotifications(birthdayNotificationsEnabled: true)
         seedWeeklyGroup()

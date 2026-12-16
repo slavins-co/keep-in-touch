@@ -263,7 +263,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
         if overdueCount > 0 {
             let who = overdueCount == 1 ? (soleOverdueName ?? people(1)) : people(overdueCount)
             return HomeSummary(
-                headline: "Say hello to \(who).",
+                headline: who.hasSuffix(".") ? "Say hello to \(who)" : "Say hello to \(who).",
                 detail: dueSoonCount > 0 ? "\(dueSoonCount) more coming up soon" : nil
             )
         }
