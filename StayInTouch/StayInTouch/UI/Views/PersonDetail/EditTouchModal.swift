@@ -17,15 +17,22 @@ struct EditTouchModal: View {
     @State private var selectedMethod: TouchMethod
     @State private var notes: String
     @State private var selectedTimeOfDay: TimeOfDay?
-    @State private var showDeleteConfirm = false
+    @State private var showDeleteConfirm: Bool
 
-    init(touch: TouchEvent, onSave: @escaping (TouchMethod, String?, TimeOfDay?) -> Void, onDelete: (() -> Void)? = nil) {
+    /// `confirmingDelete` opens with the delete dialog up (previews).
+    init(
+        touch: TouchEvent,
+        onSave: @escaping (TouchMethod, String?, TimeOfDay?) -> Void,
+        onDelete: (() -> Void)? = nil,
+        confirmingDelete: Bool = false
+    ) {
         self.touch = touch
         self.onSave = onSave
         self.onDelete = onDelete
         _selectedMethod = State(initialValue: touch.method)
         _notes = State(initialValue: touch.notes ?? "")
         _selectedTimeOfDay = State(initialValue: touch.timeOfDay)
+        _showDeleteConfirm = State(initialValue: confirmingDelete && onDelete != nil)
     }
 
     var body: some View {
@@ -55,6 +62,17 @@ struct EditTouchModal: View {
                         }
                         .accessibilityLabel("Delete this connection")
                         .accessibilityHint("Permanently removes this connection entry")
+                        // On the button, so the dialog rises from it (P8).
+                        .confirmationDialog("Delete this connection?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                            Button("Delete connection", role: .destructive) {
+                                Haptics.medium()
+                                onDelete?()
+                                dismiss()
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("This can't be undone.")
+                        }
                     }
                 }
             }
@@ -69,16 +87,6 @@ struct EditTouchModal: View {
                         dismiss()
                     }
                 }
-            }
-            .alert("Delete connection?", isPresented: $showDeleteConfirm) {
-                Button("Delete", role: .destructive) {
-                    Haptics.medium()
-                    onDelete?()
-                    dismiss()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This can't be undone.")
             }
         }
     }

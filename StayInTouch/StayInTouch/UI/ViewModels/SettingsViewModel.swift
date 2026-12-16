@@ -283,9 +283,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         // launch reads from a fresh datastore path and TipKit sees no prior
         // display history, so the rule-eligible tips fire again.
         TipsDatastore.bumpEpoch()
-        ErrorToastManager.shared.show(
-            AppError(message: "Feature tips will reset the next time you open Keep In Touch.")
-        )
+        ToastCenter.shared.show("Feature tips will reset the next time you open Keep In Touch.")
     }
 
     // MARK: - Demo Data

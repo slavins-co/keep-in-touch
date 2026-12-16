@@ -51,6 +51,7 @@ private struct HomeStateScreen: View {
     var body: some View {
         TabView {
             HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: recentGroups, selectPerson: { _ in })
+                .toastHost()
                 .tabItem { Label("Home", systemImage: "house") }
             Text("Contacts").tabItem { Label("Contacts", systemImage: "person.2") }
             Text("Settings").tabItem { Label("Settings", systemImage: "gearshape") }
@@ -62,8 +63,6 @@ private struct HomeStateScreen: View {
                     .padding(.bottom, 49)
             }
         }
-        .successToast()
-        .errorToast()
     }
 }
 
@@ -277,7 +276,7 @@ private struct MethodPickerDemo: View {
     PreviewHost { context in
         HomeStateScreen(context: context)
             .onAppear {
-                SuccessToastManager.shared.show("Logged a connection with 3 people (1 skipped)", actionTitle: "Forgot someone?")
+                ToastCenter.shared.show("Logged a connection with 3 people (1 skipped)", actionTitle: "Forgot someone?")
             }
     }
 }
@@ -286,7 +285,7 @@ private struct MethodPickerDemo: View {
     PreviewHost { context in
         HomeStateScreen(context: context)
             .onAppear {
-                ErrorToastManager.shared.show(AppError.saveFailed("preview"))
+                ToastCenter.shared.showError(AppError.saveFailed("preview"))
             }
     }
 }
@@ -307,7 +306,6 @@ private struct MethodPickerDemo: View {
     PreviewHost { context in
         HomeStateScreen(context: context)
             .contactAccessAlerts(
-                showNoNewContacts: .constant(false),
                 showLimitedAccess: .constant(true),
                 showContactsSettings: .constant(false)
             )
@@ -360,4 +358,34 @@ private struct MethodPickerDemo: View {
 // H26 swipe and context menu, H28 and H33 save-failed alerts (private @State, repo injection),
 // H35 VoiceOver toast duration, H38 Start Fresh confirmation dialog (private @State),
 // H40 privacy overlay (UIWindow subview).
+
+// MARK: - Toasts (#452, #453)
+
+#Preview("Home, P7 success toast with Forgot someone, AX5") {
+    PreviewHost { context in
+        HomeStateScreen(context: context)
+            .onAppear {
+                ToastCenter.shared.show("Logged a connection with 3 people (1 skipped)", actionTitle: "Forgot someone?")
+            }
+    }
+    .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Home, P21 Remove Undo toast") {
+    PreviewHost { context in
+        HomeStateScreen(context: context)
+            .onAppear {
+                ToastCenter.shared.show("Removed Kate Bell", actionTitle: "Undo")
+            }
+    }
+}
+
+#Preview("Home, P8 already here toast") {
+    PreviewHost { context in
+        HomeStateScreen(context: context)
+            .onAppear {
+                ToastCenter.shared.show(ContactAccessAlerts.noNewContactsMessage)
+            }
+    }
+}
 #endif

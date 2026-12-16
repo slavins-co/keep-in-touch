@@ -413,7 +413,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
                 // the user can retry (the import service de-dups by cnIdentifier and
                 // cleans up partial saves, so a retry is safe).
                 hasImported = false
-                ErrorToastManager.shared.show(.saveFailed("Onboarding"))
+                ToastCenter.shared.showError(.saveFailed("Onboarding"))
             }
         }
     }

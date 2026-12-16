@@ -44,7 +44,6 @@ struct ContentView: View {
         }
         .onChange(of: viewModel.isOnboardingCompleted) { _, _ in loadSettings() }
         .preferredColorScheme(preferredScheme)
-        .errorToast()
     }
 
     @ViewBuilder

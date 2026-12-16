@@ -16,7 +16,6 @@ struct DataSettingsView: View {
     @State private var shareItem: ShareItem?
     @State private var showFilePicker = false
     @State private var importPreview: ImportPreview?
-    @State private var showImportSuccessAlert = false
     @State private var showImportErrorAlert = false
     @State private var importResultMessage = ""
     @State private var showExportFormatPicker = false
@@ -82,7 +81,8 @@ struct DataSettingsView: View {
                             importResultMessage = parts.isEmpty
                                 ? "Nothing was imported."
                                 : "Imported \(parts.joined(separator: ", ")) successfully."
-                            showImportSuccessAlert = true
+                            // A success with nothing to choose: a toast, not an alert (P8).
+                            ToastCenter.shared.show(importResultMessage)
                         }
                     }
                 },
@@ -100,11 +100,6 @@ struct DataSettingsView: View {
                     onDismiss: { showPostImportMatch = false }
                 )
             }
-        }
-        .alert("Import complete", isPresented: $showImportSuccessAlert) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(importResultMessage)
         }
         .alert("Import failed", isPresented: $showImportErrorAlert) {
             Button("OK", role: .cancel) {}

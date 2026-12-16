@@ -36,6 +36,8 @@ struct OnboardingFlowView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(!viewModel.showsProgress)
         }
+        // Below the back button and progress row, clear of the step's button.
+        .toastHost(.top(OnboardingProgressView.barRowHeight + DS.Spacing.sm))
     }
 
     private var pathBinding: Binding<[OnboardingViewModel.Step]> {

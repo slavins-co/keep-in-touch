@@ -439,4 +439,11 @@ private func sampleImportPreview(empty: Bool = false) -> ImportPreview {
 // S12 About: part of the S1 root. S41 SettingsLayout: enums, no view; covered
 //    by the S1 render.
 // S37 loading: StatsViewModel.loadState is private(set); first frame equals S38.
+
+// MARK: - Dialogs (#453)
+
+// The dialog itself is a system presentation; a live preview shows it.
+#Preview("Settings, P8 resume dialog host on Paused") {
+    sharedHost(pro: true, key: "s35-resume") { _ in NavigationStack { PausedContactsView(confirmingResume: true) } }
+}
 #endif

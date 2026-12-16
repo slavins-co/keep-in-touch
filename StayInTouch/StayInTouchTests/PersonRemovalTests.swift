@@ -237,8 +237,8 @@ final class PersonRemovalTests: XCTestCase {
     // MARK: - Toast timing
 
     func test_toastDuration_extendsOnlyForActionUnderVoiceOver() {
-        XCTAssertEqual(SuccessToastManager.displayDuration(hasAction: true, voiceOverRunning: false), 5)
-        XCTAssertEqual(SuccessToastManager.displayDuration(hasAction: false, voiceOverRunning: true), 5)
-        XCTAssertEqual(SuccessToastManager.displayDuration(hasAction: true, voiceOverRunning: true), 10)
+        XCTAssertEqual(ToastCenter.displayDuration(hasAction: true, voiceOverRunning: false), 5)
+        XCTAssertEqual(ToastCenter.displayDuration(hasAction: false, voiceOverRunning: true), 5)
+        XCTAssertEqual(ToastCenter.displayDuration(hasAction: true, voiceOverRunning: true), 10)
     }
 }

@@ -18,7 +18,7 @@ import SwiftUI
 
 // MARK: - Helpers
 
-/// The real PersonDetailView in preview mode, with the app's toast overlays.
+/// The real PersonDetailView in preview mode; it hosts its own toast.
 private struct DetailScreen: View {
     let person: Person
     let data: PersonDetailViewModel.PreviewData
@@ -26,8 +26,6 @@ private struct DetailScreen: View {
         NavigationStack {
             PersonDetailView(person: person, mode: .preview(data))
         }
-        .successToast()
-        .errorToast()
     }
 }
 
@@ -363,7 +361,7 @@ private let manyEvents: [PreviewTouch] = [
     PreviewHost(specs: []) { _ in
         DetailScreen(person: detailData().0, data: detailData().1)
             .onAppear {
-                SuccessToastManager.shared.show("Removed Kate Bell", actionTitle: "Undo")
+                ToastCenter.shared.show("Removed Kate Bell", actionTitle: "Undo")
             }
     }
 }
@@ -372,7 +370,7 @@ private let manyEvents: [PreviewTouch] = [
     PreviewHost(specs: []) { _ in
         DetailScreen(person: detailData().0, data: detailData().1)
             .onAppear {
-                ErrorToastManager.shared.show(AppError(message: "Couldn't restore this contact."))
+                ToastCenter.shared.showError(AppError(message: "Couldn't restore this contact."))
             }
     }
 }
@@ -399,4 +397,23 @@ private let manyEvents: [PreviewTouch] = [
 // P24 detail alerts (private activeAlert), P25 toolbar Edit and More menu (hidden in preview mode;
 //   normal mode reads AppDependencies.shared, not the in-memory store),
 // P36 datePickerSheet (private function on PersonDetailView), P40 system contact picker (UIKit).
+
+// MARK: - Toasts and dialogs (#452, #453)
+
+#Preview("Detail, P7 quick-action Undo toast") {
+    PreviewHost(specs: []) { _ in
+        DetailScreen(person: detailData().0, data: detailData().1)
+            .onAppear {
+                ToastCenter.shared.show(PersonDetailView.quickActionUndoMessage(for: .text), actionTitle: "Undo")
+            }
+    }
+}
+
+// The dialog itself is a system presentation; a live preview shows it.
+#Preview("Detail, P8 delete connection dialog host") {
+    let touch = detailData(events: manyEvents).1.touchEvents[0]
+    return PreviewHost(specs: []) { _ in
+        EditTouchModal(touch: touch, onSave: { _, _, _ in }, onDelete: {}, confirmingDelete: true)
+    }
+}
 #endif

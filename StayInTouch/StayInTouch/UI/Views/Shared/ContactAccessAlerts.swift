@@ -2,11 +2,11 @@
 //  ContactAccessAlerts.swift
 //  KeepInTouch
 //
-//  Shared view modifier for the three contacts-access alerts that were
+//  Shared view modifier for the contacts-access alerts that were
 //  duplicated verbatim across `HomeView` and `SettingsView` (audit
-//  finding Q8, issue #313):
+//  finding Q8, issue #313). "No new contacts" became a toast in #453
+//  (`noNewContactsMessage`); the two that offer a choice stay alerts:
 //
-//    - "No new contacts"          — info, dismiss only
 //    - "Limited contact access"   — info + "Open Settings" deep link
 //    - "Contacts access required" — gate + "Open Settings" deep link
 //
@@ -18,7 +18,9 @@ import SwiftUI
 import UIKit
 
 struct ContactAccessAlerts: ViewModifier {
-    @Binding var showNoNewContacts: Bool
+    /// The toast when Add from Contacts finds nobody new (P8).
+    static let noNewContactsMessage = "Everyone in Contacts is already here."
+
     @Binding var showLimitedAccess: Bool
     @Binding var showContactsSettings: Bool
 
@@ -26,11 +28,6 @@ struct ContactAccessAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("No new contacts", isPresented: $showNoNewContacts) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("You're already up to date.")
-            }
             .alert("Limited contact access", isPresented: $showLimitedAccess) {
                 Button("Open Settings") { openSettings() }
                 Button("OK", role: .cancel) {}
@@ -53,17 +50,14 @@ struct ContactAccessAlerts: ViewModifier {
 }
 
 extension View {
-    /// Attaches the three contacts-access alerts (No New / Limited /
-    /// Required) used by Home and Settings. Each is driven by a separate
-    /// `Bool` binding so callers can flip whichever is appropriate after
-    /// a contacts-sync call.
+    /// Attaches the contacts-access alerts (Limited / Required) used by
+    /// Home and Settings. Each is driven by a separate `Bool` binding so
+    /// callers can flip whichever is appropriate after a contacts-sync call.
     func contactAccessAlerts(
-        showNoNewContacts: Binding<Bool>,
         showLimitedAccess: Binding<Bool>,
         showContactsSettings: Binding<Bool>
     ) -> some View {
         modifier(ContactAccessAlerts(
-            showNoNewContacts: showNoNewContacts,
             showLimitedAccess: showLimitedAccess,
             showContactsSettings: showContactsSettings
         ))

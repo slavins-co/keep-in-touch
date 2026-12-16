@@ -10,17 +10,13 @@ import SwiftUI
 struct SettingsView: View {
     @StateObject private var viewModel = SettingsViewModel()
     @EnvironmentObject private var purchaseManager: PurchaseManager
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var paywallTrigger: PaywallTrigger?
-    @State private var showNoNewContactsAlert = false
     @State private var showLimitedAccessAlert = false
     @State private var showContactsSettingsAlert = false
     @State private var contactImportStep: ContactImportStep?
     @State private var pendingImportStep: ContactImportStep?
-    @State private var showImportSuccessBanner = false
     @State private var importSuccessCount = 0
-    @State private var importBannerTask: Task<Void, Never>?
     @State private var showResetFrequenciesConfirmation = false
     @State private var showResetTipsConfirm = false
 
@@ -30,17 +26,9 @@ struct SettingsView: View {
                 sectionView(section)
             }
         }
-        .overlay(alignment: .top) {
-            if showImportSuccessBanner {
-                importSuccessBanner
-                    .transition(MotionPolicy.transition(edge: .top, reduceMotion: reduceMotion))
-            }
-        }
-        .motion(Motion.standard, value: showImportSuccessBanner, fadeWhenReduced: true)
         .listStyle(.insetGrouped)
         .navigationTitle("Settings")
         .contactAccessAlerts(
-            showNoNewContacts: $showNoNewContactsAlert,
             showLimitedAccess: $showLimitedAccessAlert,
             showContactsSettings: $showContactsSettingsAlert
         )
@@ -55,14 +43,8 @@ struct SettingsView: View {
                 pendingImportStep = nil
                 contactImportStep = next
             } else if importSuccessCount > 0 {
-                showImportSuccessBanner = true
-                importBannerTask?.cancel()
-                importBannerTask = Task {
-                    try? await Task.sleep(for: .seconds(DS.Timing.undoBannerSeconds))
-                    guard !Task.isCancelled else { return }
-                    showImportSuccessBanner = false
-                    importSuccessCount = 0
-                }
+                ToastCenter.shared.show(Self.importSuccessMessage(count: importSuccessCount))
+                importSuccessCount = 0
             }
         }) { step in
             switch step {
@@ -256,7 +238,7 @@ struct SettingsView: View {
             } else if viewModel.contactAccessLimited {
                 showLimitedAccessAlert = true
             } else {
-                showNoNewContactsAlert = true
+                ToastCenter.shared.show(ContactAccessAlerts.noNewContactsMessage)
             }
         }
     }
@@ -411,32 +393,10 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Import Success Banner
+    // MARK: - Import Success
 
-    private var importSuccessBanner: some View {
-        HStack(spacing: DS.Spacing.sm) {
-            Image(systemName: Symbols.done)
-                .foregroundStyle(DS.Colors.onInk)
-                .accessibilityHidden(true)
-            Text("Imported \(importSuccessCount) contact\(importSuccessCount == 1 ? "" : "s")")
-                .font(DS.Typography.metadata)
-                .foregroundStyle(DS.Colors.onInk)
-            Spacer()
-            Button("Dismiss", systemImage: "xmark", action: dismissImportBanner)
-                .labelStyle(.iconOnly)
-                .foregroundStyle(DS.Colors.onInk)
-        }
-        .padding(DS.Spacing.md)
-        .background(DS.Colors.ink)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-        .padding(.horizontal, DS.Spacing.lg)
-        .padding(.top, DS.Spacing.sm)
-    }
-
-    private func dismissImportBanner() {
-        importBannerTask?.cancel()
-        showImportSuccessBanner = false
-        importSuccessCount = 0
+    static func importSuccessMessage(count: Int) -> String {
+        "Imported \(count) contact\(count == 1 ? "" : "s")"
     }
 }
 

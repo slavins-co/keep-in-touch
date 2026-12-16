@@ -12,7 +12,7 @@ import XCTest
 @MainActor
 final class ToastAccessibilityTests: XCTestCase {
     func test_successToast_announcesMessage() {
-        let manager = SuccessToastManager()
+        let manager = ToastCenter()
         var announced: [String] = []
         manager.announce = { announced.append($0) }
 
@@ -22,7 +22,7 @@ final class ToastAccessibilityTests: XCTestCase {
     }
 
     func test_successToast_announcesActionTitleWithMessage() {
-        let manager = SuccessToastManager()
+        let manager = ToastCenter()
         var announced: [String] = []
         manager.announce = { announced.append($0) }
 
@@ -32,17 +32,17 @@ final class ToastAccessibilityTests: XCTestCase {
     }
 
     func test_errorToast_announcesMessage() {
-        let manager = ErrorToastManager()
+        let manager = ToastCenter()
         var announced: [String] = []
         manager.announce = { announced.append($0) }
 
-        manager.show(.saveFailed("test"))
+        manager.showError(.saveFailed("test"))
 
         XCTAssertEqual(announced, ["Couldn't save changes. Please try again."])
     }
 
     func test_errorToastDuration_extendsUnderVoiceOver() {
-        XCTAssertEqual(ErrorToastManager.displayDuration(voiceOverRunning: false), DS.Timing.errorToastSeconds)
-        XCTAssertEqual(ErrorToastManager.displayDuration(voiceOverRunning: true), 10)
+        XCTAssertEqual(ToastCenter.errorDisplayDuration(voiceOverRunning: false), DS.Timing.errorToastSeconds)
+        XCTAssertEqual(ToastCenter.errorDisplayDuration(voiceOverRunning: true), 10)
     }
 }

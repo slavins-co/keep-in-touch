@@ -13,7 +13,6 @@ struct ManageGroupsView: View {
     @State private var showNewGroup = false
     @State private var editingGroup: Group?
     @State private var deleteTarget: Group?
-    @State private var showDeleteConfirm = false
 
     var body: some View {
         List {
@@ -33,7 +32,6 @@ struct ManageGroupsView: View {
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) {
                         deleteTarget = group
-                        showDeleteConfirm = true
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -45,6 +43,21 @@ struct ManageGroupsView: View {
                         Label("Edit", systemImage: "pencil")
                     }
                     .tint(DS.Colors.accent)
+                }
+                // On the row, so the dialog rises from the group being deleted (P8).
+                .confirmationDialog(
+                    "Delete this group?",
+                    isPresented: deleteBinding(for: group),
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete group", role: .destructive) {
+                        Haptics.medium()
+                        viewModel.delete(group: group)
+                        deleteTarget = nil
+                    }
+                    Button("Cancel", role: .cancel) { deleteTarget = nil }
+                } message: {
+                    Text(deleteMessage(for: group))
                 }
             }
         }
@@ -81,22 +94,20 @@ struct ManageGroupsView: View {
                 onCancel: { showNewGroup = false }
             )
         }
-        .alert("Delete group?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) {
-                if let target = deleteTarget {
-                    Haptics.medium()
-                    viewModel.delete(group: target)
-                }
-                deleteTarget = nil
-            }
-            Button("Cancel", role: .cancel) { deleteTarget = nil }
-        } message: {
-            if let target = deleteTarget, viewModel.countsByGroup[target.id, default: 0] > 0 {
-                Text("\(viewModel.countsByGroup[target.id, default: 0]) contacts will lose this group.")
-            } else {
-                Text("This action cannot be undone.")
-            }
-        }
         .onAppear { viewModel.load() }
+    }
+
+    private func deleteBinding(for group: Group) -> Binding<Bool> {
+        Binding(
+            get: { deleteTarget?.id == group.id },
+            set: { if !$0, deleteTarget?.id == group.id { deleteTarget = nil } }
+        )
+    }
+
+    private func deleteMessage(for group: Group) -> String {
+        let count = viewModel.countsByGroup[group.id, default: 0]
+        return count > 0
+            ? "\(count) contacts will lose this group. This can't be undone."
+            : "This can't be undone."
     }
 }
