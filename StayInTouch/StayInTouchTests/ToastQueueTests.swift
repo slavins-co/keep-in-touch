@@ -157,6 +157,29 @@ final class ToastCenterQueueTests: XCTestCase {
         XCTAssertEqual(center.current?.message, "Logged a connection with Kate")
     }
 
+    func test_withdraw_removesTheToastOnScreen_andShowsTheNextOne() {
+        let center = ToastCenter()
+        center.announce = { _ in }
+
+        let first = center.show("Logged text. Didn't connect?", actionTitle: "Undo") {}
+        center.show("Logged a connection with Kate")
+        center.withdraw(first)
+
+        XCTAssertEqual(center.current?.message, "Logged a connection with Kate")
+    }
+
+    func test_withdraw_removesAWaitingToast() {
+        let center = ToastCenter()
+        center.announce = { _ in }
+
+        center.show("Removed Kate Bell", actionTitle: "Undo") {}
+        let waiting = center.show("Logged call. Didn't connect?", actionTitle: "Undo") {}
+        center.withdraw(waiting)
+        center.dismiss()
+
+        XCTAssertNil(center.current)
+    }
+
     func test_plainToast_isReplaced() {
         let center = ToastCenter()
         center.announce = { _ in }

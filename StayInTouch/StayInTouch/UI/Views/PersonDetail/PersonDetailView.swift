@@ -42,6 +42,9 @@ struct PersonDetailView: View {
 
     // The touch a quick action just logged; its Undo toast shows on return.
     @State private var pendingQuickActionTouch: TouchEvent?
+    /// The quick-action Undo toast on screen or waiting, so a newer quick
+    /// action can take it back (#369).
+    @State private var quickActionToastID: UUID?
 
     init(person: Person, mode: PersonDetailViewModel.Mode = .normal) {
         _viewModel = StateObject(wrappedValue: PersonDetailViewModel(
@@ -554,6 +557,10 @@ struct PersonDetailView: View {
         // Arm Undo only for the touch this tap saved. Drop any earlier pending
         // Undo first: if this save fails, the toast must not point at it (#369).
         pendingQuickActionTouch = nil
+        if let id = quickActionToastID {
+            ToastCenter.shared.withdraw(id)
+            quickActionToastID = nil
+        }
         guard let touch = viewModel.saveNewTouch(method: method, notes: nil, date: Date()) else {
             if !viewModel.isPreview { viewModel.quickActionMessage = "Couldn't log that connection." }
             return
@@ -566,7 +573,7 @@ struct PersonDetailView: View {
     /// The quick action's Undo, shown on return from the other app. It
     /// deletes exactly the touch that action logged (I4).
     private func showQuickActionUndo(for touch: TouchEvent) {
-        ToastCenter.shared.show(
+        quickActionToastID = ToastCenter.shared.show(
             Self.quickActionUndoMessage(for: touch.method),
             actionTitle: "Undo"
         ) { [viewModel] in

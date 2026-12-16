@@ -90,6 +90,14 @@ struct ToastQueue {
         return current
     }
 
+    /// Takes a waiting toast out of line. Returns whether it was waiting.
+    @discardableResult
+    mutating func removeWaiting(_ id: UUID) -> Bool {
+        let before = waiting.count
+        waiting.removeAll { $0.id == id }
+        return waiting.count != before
+    }
+
     mutating func removeAll() {
         current = nil
         waiting = []
@@ -138,10 +146,23 @@ final class ToastCenter: ObservableObject {
 
     /// A success toast, optionally with one action that fires before it closes.
     /// Call only after the write it reports has succeeded (I2).
-    func show(_ message: String, actionTitle: String? = nil, onAction: (() -> Void)? = nil) {
+    /// Returns the toast's id, for `withdraw(_:)`.
+    @discardableResult
+    func show(_ message: String, actionTitle: String? = nil, onAction: (() -> Void)? = nil) -> UUID {
         let toast = Toast(kind: .success, message: message, actionTitle: actionTitle)
         if let onAction, actionTitle != nil { actions[toast.id] = onAction }
         enqueue(toast)
+        return toast.id
+    }
+
+    /// Takes back a toast that no longer applies, on screen or waiting.
+    /// An id that already ended changes nothing.
+    func withdraw(_ id: UUID) {
+        if current?.id == id {
+            finish(id)
+        } else if queue.removeWaiting(id) {
+            actions[id] = nil
+        }
     }
 
     func showError(_ error: AppError) {
