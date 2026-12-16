@@ -462,7 +462,8 @@ struct PersonDetailView: View {
             return
         }
         if let route = sheet.contactSettingsRoute {
-            settingsPath.append(route)
+            // A quick double tap must not push the same editor twice.
+            if settingsPath.last != route { settingsPath.append(route) }
         } else {
             settingsSheet = sheet
         }
