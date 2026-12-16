@@ -105,7 +105,7 @@ struct BirthdaySmallView: View {
                 Spacer(minLength: 0)
                 // Bottom: who. Avatars on their own line, name full-width below
                 // so "Daniel +2" isn't squeezed by the avatar stack.
-                BirthdayCohortAvatars(cohort: cohort, diameter: 38)
+                BirthdayCohortStamps(cohort: cohort)
                     .padding(.bottom, 6)
                 Text(cohort.smallWidgetName)
                     .font(.subheadline)
@@ -177,11 +177,7 @@ struct BirthdayMediumView: View {
 
     private func row(_ birthday: BirthdaySummary) -> some View {
         HStack(spacing: 10) {
-            WidgetAvatarView(
-                initials: birthday.initials,
-                colorHex: birthday.avatarColorHex,
-                diameter: 30
-            )
+            StampView(initials: birthday.initials, colorHex: birthday.avatarColorHex, width: StampSize.widget.base)
             Text(birthday.displayName)
                 .font(.subheadline)
                 .fontWeight(.medium)

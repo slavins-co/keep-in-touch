@@ -204,11 +204,7 @@ struct SmallWidgetView: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                WidgetAvatarView(
-                    initials: first.initials,
-                    colorHex: first.avatarColorHex,
-                    diameter: 32
-                )
+                StampView(initials: first.initials, colorHex: first.avatarColorHex, width: StampSize.widget.base)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(first.displayName)
                         .font(.caption)
@@ -254,7 +250,7 @@ struct SmallWidgetView: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                BirthdayCohortAvatars(cohort: cohort, diameter: 32)
+                BirthdayCohortStamps(cohort: cohort)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(cohort.smallWidgetName)
                         .font(.caption)
@@ -339,7 +335,7 @@ struct MediumWidgetView: View {
 
     private func birthdayCohortRow(_ cohort: BirthdayCohort) -> some View {
         HStack(spacing: 10) {
-            BirthdayCohortAvatars(cohort: cohort, diameter: 32)
+            BirthdayCohortStamps(cohort: cohort)
             VStack(alignment: .leading, spacing: 1) {
                 Text(cohort.smallWidgetName)
                     .font(.subheadline)
@@ -360,11 +356,7 @@ struct MediumWidgetView: View {
 
     private func personRow(_ person: OverduePerson) -> some View {
         HStack(spacing: 10) {
-            WidgetAvatarView(
-                initials: person.initials,
-                colorHex: person.avatarColorHex,
-                diameter: 32
-            )
+            StampView(initials: person.initials, colorHex: person.avatarColorHex, width: StampSize.widget.base)
             VStack(alignment: .leading, spacing: 1) {
                 Text(person.displayName)
                     .font(.subheadline)

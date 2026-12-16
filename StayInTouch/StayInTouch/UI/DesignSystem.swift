@@ -36,6 +36,8 @@ enum DS {
         static let background = Color(.systemBackground)
         static let secondaryBackground = Color(.secondarySystemBackground)
         static let groupedBackground = Color(.systemGroupedBackground)
+        /// Rows inside grouped sheets; the stamp remove badge's ring.
+        static let secondaryGroupedBackground = Color(.secondarySystemGroupedBackground)
 
         // Text
         static let primaryText = Color(.label)
@@ -199,11 +201,6 @@ enum DS {
 
         // MARK: Detail Hero
 
-        // DESIGN: Light/dark structural difference — hero avatar ring: solid white 4px light / white/5% dark
-        static let heroAvatarRing = adaptiveColor(
-            light: UIColor.white,
-            dark: UIColor.white.withAlphaComponent(0.05)
-        )
         static let ctaContainerBg = adaptiveColor(
             light: UIColor.systemBackground,
             dark: UIColor(Color(hex: "1C1C1E"))
@@ -262,26 +259,6 @@ enum DS {
             Color(UIColor { trait in
                 trait.userInterfaceStyle == .dark ? dark : light
             })
-        }
-
-        // MARK: Theme-Aware Avatar Colors
-
-        /// Returns muted background and text colors for avatars based on color scheme.
-        /// Light mode: stored hex as background, a dark same-hue ink that
-        /// passes WCAG AA (`AvatarColors.lightModeTextHex`, #405).
-        /// Dark mode: muted variants per dark mode addendum spec, sourced
-        /// from `AvatarColors.entries` so a new palette color resolves in
-        /// both modes without a parallel edit here. Unknown hexes fall
-        /// back to `AvatarColors.fallbackEntry`.
-        static func avatarColors(for hex: String, scheme: ColorScheme) -> (background: Color, text: Color) {
-            // Empty or malformed hexes resolve to the palette fallback so the
-            // initials always use a contrast-tested pair (#405 review).
-            let resolved = AvatarColors.resolvedHex(hex)
-            guard scheme == .dark else {
-                return (Color(hex: resolved), Color(hex: AvatarColors.lightModeTextHex(forBackground: resolved)))
-            }
-            let entry = AvatarColors.entry(forLightHex: resolved) ?? AvatarColors.fallbackEntry
-            return (Color(hex: entry.darkBackgroundHex), Color(hex: entry.darkTextHex))
         }
     }
 
