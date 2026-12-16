@@ -151,8 +151,8 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 ### Stage C: foundation
 | # | Issue | Covers | Size | PR | Depends on |
 |---|---|---|---|---|---|
-| C-1 #446 | Color tokens and contrast | P1 | M | PR-5 | none (Q5: due today in brick) |
-| C-2 #447 | Type roles | P2 | M | PR-5 | none; device check after merge: Bold Text |
+| C-1 #446 | Color tokens and contrast | P1 | M | PR-5 ✅ merged #482 `c46f848` | none (Q5: due today in brick) |
+| C-2 #447 | Type roles | P2 | M | PR-5 ✅ merged #482 `c46f848` | none; device check after merge: Bold Text |
 | C-3 #448 | Motion tokens | P36 | M | PR-6 | B-5; device check after merge: a tap mid-transition |
 | C-4 #449 | Voice pass: app strings and notifications | P3, P33 | M | PR-7 | B-3 (plurals); Decision 1 wording; the launch UI test changes here |
 
