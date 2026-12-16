@@ -2,7 +2,7 @@
 
 Rules for anything that moves. Linked from `design/DESIGN.md`. The tokens live in `Motion` in `StayInTouch/StayInTouch/UI/Motion.swift`, next to today's `MotionPolicy` and `.motion(value:)` helper, which become wrappers over the tokens. `DS.Motion` (bare durations used with `.easeInOut`) retires as its call sites move to the tokens. The widget doesn't animate, so it has no `Motion`.
 
-Deployment target: iOS 17.0 today; iOS 26 is decided (R1.1) and lands as a foundation issue after Round 2. Nothing below needs a fallback once it lands, glass included. Until then, iOS 26-only APIs wait for that issue rather than gaining `#available` fallbacks.
+Deployment target: iOS 26 (R1.1, since #445). Nothing below needs a fallback, glass included.
 
 Worked example: `~/Developer/slavins-co/package-tracker/design/motion.md` (Inbound).
 
