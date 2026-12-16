@@ -477,17 +477,24 @@ struct SubtleDivider: View {
 /// `secondaryText`, the title in the text color (#446). Replaces labels that
 /// tinted both glyph and title green, orange or red.
 struct InfoLabel: View {
-    let title: LocalizedStringKey
+    let title: Text
     let systemImage: String
 
     init(_ title: LocalizedStringKey, systemImage: String) {
-        self.title = title
+        self.title = Text(title)
+        self.systemImage = systemImage
+    }
+
+    /// For user data such as a contact's name: shown as is, never looked up
+    /// as a localization key.
+    init(verbatim title: String, systemImage: String) {
+        self.title = Text(verbatim: title)
         self.systemImage = systemImage
     }
 
     var body: some View {
         Label {
-            Text(title)
+            title
         } icon: {
             Image(systemName: systemImage)
                 .foregroundStyle(DS.Colors.secondaryText)

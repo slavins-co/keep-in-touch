@@ -35,7 +35,7 @@ struct PostImportMatchView: View {
                 if !linkedNames.isEmpty {
                     Section("Linked to Address Book (\(linkedNames.count))") {
                         ForEach(linkedNames, id: \.self) { name in
-                            InfoLabel("\(name)", systemImage: "checkmark.circle.fill")
+                            InfoLabel(verbatim: name, systemImage: "checkmark.circle.fill")
                         }
                     }
                 }
