@@ -142,8 +142,7 @@ struct SettingsView: View {
     /// Every row label: monochrome symbol and text in the primary text color,
     /// so Buttons and Links don't pick up the green tint.
     private func rowLabel(_ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .foregroundStyle(DS.Colors.primaryText)
+        SettingsRowLabel(title: title, systemImage: systemImage)
     }
 
     /// A row with a trailing secondary value (a count, "Pro", a price).
@@ -416,7 +415,7 @@ struct SettingsView: View {
 
     private var importSuccessBanner: some View {
         HStack(spacing: DS.Spacing.sm) {
-            Image(systemName: "checkmark.circle.fill")
+            Image(systemName: Symbols.done)
                 .foregroundStyle(DS.Colors.onInk)
                 .accessibilityHidden(true)
             Text("Imported \(importSuccessCount) contact\(importSuccessCount == 1 ? "" : "s")")

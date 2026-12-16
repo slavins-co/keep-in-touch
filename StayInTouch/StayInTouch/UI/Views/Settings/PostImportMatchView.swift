@@ -35,7 +35,7 @@ struct PostImportMatchView: View {
                 if !linkedNames.isEmpty {
                     Section("Linked to Contacts (\(linkedNames.count))") {
                         ForEach(linkedNames, id: \.self) { name in
-                            InfoLabel(verbatim: name, systemImage: "checkmark.circle.fill")
+                            InfoLabel(verbatim: name, systemImage: Symbols.done)
                         }
                     }
                 }
@@ -93,13 +93,13 @@ struct PostImportMatchView: View {
     private var importSummarySection: some View {
         Section("Imported") {
             if importResult.totalPeople > 0 {
-                Label("\(importResult.totalPeople) contact\(importResult.totalPeople == 1 ? "" : "s")", systemImage: "person.fill")
+                Label("\(importResult.totalPeople) contact\(importResult.totalPeople == 1 ? "" : "s")", systemImage: "person")
             }
             if importResult.cadencesCreated > 0 {
-                Label("\(importResult.cadencesCreated) frequenc\(importResult.cadencesCreated == 1 ? "y" : "ies")", systemImage: "clock.badge.checkmark.fill")
+                Label("\(importResult.cadencesCreated) frequenc\(importResult.cadencesCreated == 1 ? "y" : "ies")", systemImage: "clock.badge.checkmark")
             }
             if importResult.groupsCreated > 0 {
-                Label("\(importResult.groupsCreated) group\(importResult.groupsCreated == 1 ? "" : "s")", systemImage: "person.3.fill")
+                Label("\(importResult.groupsCreated) group\(importResult.groupsCreated == 1 ? "" : "s")", systemImage: "person.3")
             }
         }
     }

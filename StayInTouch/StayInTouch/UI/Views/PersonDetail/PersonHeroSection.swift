@@ -97,7 +97,7 @@ struct PersonHeroSection: View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             // Info row
             HStack(spacing: DS.Spacing.sm) {
-                Image(systemName: "exclamationmark.triangle.fill")
+                Image(systemName: Symbols.warning)
                     .foregroundStyle(DS.Colors.secondaryText)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: DS.Spacing.xs) {

@@ -69,7 +69,7 @@ struct TouchMethodPicker: View {
                 )
             } else {
                 tileLabel(
-                    icon: "ellipsis.circle.fill",
+                    icon: "ellipsis.circle",
                     text: "More",
                     isSelected: false
                 )

@@ -38,7 +38,7 @@ struct PersonSettingsSection: View {
                 }
             } label: {
                 HStack(spacing: DS.Spacing.sm) {
-                    Image(systemName: "gearshape.fill")
+                    Image(systemName: "gearshape")
                         .foregroundStyle(DS.Colors.settingsGearIcon)
                     Text("Contact settings")
                         .font(DS.Typography.settingsHeaderTitle)
@@ -242,7 +242,7 @@ struct PersonSettingsSection: View {
     private var settingsRowBirthday: some View {
         Button { onAction(.birthdayEditor) } label: {
             HStack(spacing: DS.Spacing.md) {
-                settingsIcon("birthday.cake")
+                settingsIcon(Symbols.birthday)
                 Text("Birthday")
                     .font(DS.Typography.settingsRowLabel)
                     .foregroundStyle(DS.Colors.settingsItemLabel)
@@ -418,7 +418,7 @@ struct PersonSettingsSection: View {
                     .font(DS.Typography.settingsRowLabel)
                     .foregroundStyle(DS.Colors.settingsItemLabel)
                 Spacer()
-                Image(systemName: "lock.fill")
+                Image(systemName: "lock")
                     .font(.caption)
                     .foregroundStyle(DS.Colors.settingsChevron)
             }

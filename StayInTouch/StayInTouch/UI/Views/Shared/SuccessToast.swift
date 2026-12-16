@@ -92,7 +92,7 @@ struct SuccessToastModifier: ViewModifier {
 
     private func toast(payload: SuccessToastManager.Payload) -> some View {
         HStack(spacing: DS.Spacing.sm) {
-            Image(systemName: "checkmark.circle.fill")
+            Image(systemName: Symbols.done)
                 .foregroundStyle(DS.Colors.onInk)
             Text(payload.message)
                 .font(DS.Typography.metadata)

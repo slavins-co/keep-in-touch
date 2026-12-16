@@ -99,7 +99,7 @@ struct NotificationSettingsView: View {
                     Task { await viewModel.setNotificationsEnabled(newValue) }
                 }
             )) {
-                InfoLabel("Daily reminders", systemImage: "bell.fill")
+                InfoLabel("Daily reminders", systemImage: "bell")
             }
 
             if viewModel.effectiveNotificationsEnabled {
@@ -145,7 +145,7 @@ struct NotificationSettingsView: View {
                     Task { await viewModel.setDigestEnabled(newValue) }
                 }
             )) {
-                InfoLabel("Weekly digest", systemImage: "bell.badge.fill")
+                InfoLabel("Weekly digest", systemImage: "bell.badge")
             }
             .disabled(!viewModel.effectiveNotificationsEnabled)
 
@@ -199,7 +199,7 @@ struct NotificationSettingsView: View {
                     Task { await viewModel.setBirthdayNotificationsEnabled(newValue) }
                 }
             )) {
-                InfoLabel("Birthday reminders", systemImage: "birthday.cake")
+                InfoLabel("Birthday reminders", systemImage: Symbols.birthday)
             }
 
             if viewModel.effectiveBirthdayNotificationsEnabled {

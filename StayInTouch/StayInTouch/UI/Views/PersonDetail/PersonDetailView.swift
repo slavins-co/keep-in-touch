@@ -561,7 +561,7 @@ struct PersonDetailView: View {
 
     private func quickActionUndoBanner(method: TouchMethod) -> some View {
         undoBanner(
-            icon: "checkmark.circle.fill",
+            icon: Symbols.done,
             text: "Logged \(method.displayName.lowercased()). Didn't connect?",
             color: DS.Colors.ink
         ) {

@@ -24,9 +24,9 @@ enum PreferredMessenger: String, CaseIterable, Codable, Sendable {
     /// SF Symbol used in pickers and indicators.
     var iconName: String {
         switch self {
-        case .iMessage: return "message.fill"
-        case .whatsapp: return "bubble.left.and.bubble.right.fill"
-        case .signal: return "lock.message.fill"
+        case .iMessage: return "message"
+        case .whatsapp: return "bubble.left.and.bubble.right"
+        case .signal: return "lock.shield"
         }
     }
 

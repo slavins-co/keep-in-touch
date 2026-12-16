@@ -54,7 +54,7 @@ struct ManageGroupsView: View {
                 Button {
                     showNewGroup = true
                 } label: {
-                    Label("Add group", systemImage: "plus.circle.fill")
+                    Label("Add group", systemImage: "plus.circle")
                 }
             }
         }

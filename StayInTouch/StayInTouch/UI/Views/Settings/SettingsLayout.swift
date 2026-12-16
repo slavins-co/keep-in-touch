@@ -76,7 +76,7 @@ enum SettingsProRow {
 /// SF Symbols used by Settings rows (outline, rendered monochrome).
 enum SettingsSymbol {
     static let frequencies = "repeat"
-    static let groups = Symbols.groups
+    static let groups = Symbols.people
     static let paused = Symbols.paused
     static let snoozed = Symbols.snoozed
     static let addFromContacts = "person.crop.circle.badge.plus"
