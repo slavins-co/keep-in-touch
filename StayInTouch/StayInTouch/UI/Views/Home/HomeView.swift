@@ -158,7 +158,7 @@ struct HomeView: View {
                 }
             }
 
-            personSection("Say hello", people: viewModel.overduePeople, anchor: TutorialAnchor.sectionOverdue,
+            personSection("Reach out", people: viewModel.overduePeople, anchor: TutorialAnchor.sectionOverdue,
                           calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
             personSection("Coming up", people: viewModel.dueSoonPeople, anchor: TutorialAnchor.sectionDueSoon,
                           calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)

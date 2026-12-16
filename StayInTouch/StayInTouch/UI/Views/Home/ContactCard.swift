@@ -152,7 +152,7 @@ struct ContactCard: View {
 
     /// One combined VoiceOver label: "Sample Person, last in touch 3 weeks
     /// ago, due in 2 days". A past-due row keeps the section's words
-    /// ("say hello, 3 days past due"), which the visible row drops. The tap hint lives on the call site's Button.
+    /// ("reach out, 3 days past due"), which the visible row drops. The tap hint lives on the call site's Button.
     nonisolated static func accessibilityLabel(
         name: String,
         nickname: String?,
@@ -175,7 +175,7 @@ struct ContactCard: View {
         parts.append(rowStatus.lastLoggedText.lowercasedFirstLetter)
         if let dueText = rowStatus.dueText {
             if rowStatus.emphasis == .overdue {
-                parts.append("say hello")
+                parts.append("reach out")
             }
             parts.append(dueText.lowercasedFirstLetter)
         }
