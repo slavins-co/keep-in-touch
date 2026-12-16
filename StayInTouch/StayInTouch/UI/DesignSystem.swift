@@ -585,6 +585,29 @@ extension View {
     }
 }
 
+/// Labels a `.borderedProminent` (ink) button in `onInk` while it's enabled.
+/// Disabled, it leaves the system's dimmed label alone, so a disabled
+/// button never shows white or near-black text on the gray disabled fill.
+private struct OnInkProminentLabel: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.foregroundStyle(DS.Colors.onInk)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Use on every `.borderedProminent` button: white on light ink would be
+    /// fine, but on the light dark-mode ink a white label fails (#446).
+    func onInkProminentLabel() -> some View {
+        modifier(OnInkProminentLabel())
+    }
+}
+
 // MARK: - Button Styles
 
 /// Primary CTA button for onboarding and full-width actions.

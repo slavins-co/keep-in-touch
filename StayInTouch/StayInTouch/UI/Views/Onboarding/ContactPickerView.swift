@@ -43,7 +43,7 @@ struct ContactPickerView: View {
                             viewModel.continueFromContactPicker()
                         }
                         .buttonStyle(.borderedProminent)
-                        .foregroundStyle(DS.Colors.onInk)
+                        .onInkProminentLabel()
                     }
                 }
             }
@@ -73,7 +73,7 @@ struct ContactPickerView: View {
                     isContactAccessPickerPresented = true
                 }
                 .buttonStyle(.borderedProminent)
-                .foregroundStyle(DS.Colors.onInk)
+                .onInkProminentLabel()
                 skipButton
             }
         } else if viewModel.contacts.isEmpty {

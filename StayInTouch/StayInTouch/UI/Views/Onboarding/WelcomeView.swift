@@ -30,7 +30,7 @@ struct WelcomeView: View {
                 OnboardingPrimaryLabel(title: "Get Started")
             }
             .buttonStyle(.borderedProminent)
-            .foregroundStyle(DS.Colors.onInk)
+            .onInkProminentLabel()
         }
     }
 }

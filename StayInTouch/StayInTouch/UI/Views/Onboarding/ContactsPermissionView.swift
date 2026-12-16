@@ -23,7 +23,7 @@ struct ContactsPermissionView: View {
                 OnboardingPrimaryLabel(title: "Continue")
             }
             .buttonStyle(.borderedProminent)
-            .foregroundStyle(DS.Colors.onInk)
+            .onInkProminentLabel()
             // No "Not Now": App Review (5.1.1(iv)) expects a pre-permission
             // screen to always lead to the system prompt. Declining there
             // still reaches Contacts Required (sample data or continue without).

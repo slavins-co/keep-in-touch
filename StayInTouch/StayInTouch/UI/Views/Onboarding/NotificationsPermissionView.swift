@@ -25,7 +25,7 @@ struct NotificationsPermissionView: View {
                 FinishButtonLabel(title: "Continue", isFinished: viewModel.celebratesFinish)
             }
             .buttonStyle(.borderedProminent)
-            .foregroundStyle(DS.Colors.onInk)
+            .onInkProminentLabel()
             // No "Not Now" and a neutral "Continue": App Review (5.1.1(iv))
             // expects a pre-permission screen to always lead to the system
             // prompt. Declining there still finishes onboarding.

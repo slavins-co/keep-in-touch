@@ -154,7 +154,7 @@ struct PersonHeroSection: View {
             Spacer()
             Button("Resume") { onResumePrompt() }
                 .buttonStyle(.borderedProminent)
-                .foregroundStyle(DS.Colors.onInk)
+                .onInkProminentLabel()
         }
         .padding(DS.Spacing.md)
         .background(Color(.tertiarySystemFill))

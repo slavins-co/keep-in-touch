@@ -59,7 +59,7 @@ struct OnboardingChoiceList<Value: Hashable>: View {
                 Spacer()
                 Button("Continue", action: onContinue)
                     .buttonStyle(.borderedProminent)
-                    .foregroundStyle(DS.Colors.onInk)
+                    .onInkProminentLabel()
                     .disabled(isContinueDisabled)
             }
         }

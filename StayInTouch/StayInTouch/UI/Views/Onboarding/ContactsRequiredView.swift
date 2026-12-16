@@ -34,7 +34,7 @@ struct ContactsRequiredView: View {
                 OnboardingPrimaryLabel(title: needsSettings ? "Open Settings" : "Allow Access")
             }
             .buttonStyle(.borderedProminent)
-            .foregroundStyle(DS.Colors.onInk)
+            .onInkProminentLabel()
 
             Button(action: continueWithSampleData) {
                 OnboardingSecondaryLabel(title: "Try with sample data")

@@ -108,7 +108,7 @@ System faces only (P4): New York, Apple's serif, through `Font.Design.serif`, an
 
 ## Color
 
-Neutrals carry the page, ink is the one accent, brick is the only status color. Values are named once in `UI/DesignSystem.swift` (`DS.Colors`, through its `adaptive(light:dark:)` helper), and `AccentColor` in both asset catalogs becomes ink. Views never use `colorScheme` conditionals. The widget target can't see `UI/`, so the tokens it needs (paper, ink, pastDue, secondaryText and the two stamp colors) go in a file under `Shared/` that both targets compile.
+Neutrals carry the page, ink is the one accent, brick is the only status color. Values are named once in `Shared/Palette.swift` (`HexPair`: light, dark and an optional Increased Contrast step), which both the app and the widget compile; `DS.Colors` reads them, and `AccentColor` in both asset catalogs is ink (`PaletteTests` pins the assets to the values). Views never use `colorScheme` conditionals. Every `.borderedProminent` button takes `.onInkProminentLabel()`, which labels it in `onInk` only while it's enabled.
 
 | Token | Light | Dark | Job | Contrast (light / dark) |
 |---|---|---|---|---|

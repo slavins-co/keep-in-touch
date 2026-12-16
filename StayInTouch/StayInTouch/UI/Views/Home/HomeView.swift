@@ -328,7 +328,7 @@ struct HomeView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .foregroundStyle(DS.Colors.onInk)
+                    .onInkProminentLabel()
                     .disabled(isFindingContacts)
                 }
             }

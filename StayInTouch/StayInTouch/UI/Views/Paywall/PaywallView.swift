@@ -175,7 +175,7 @@ struct PaywallView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .foregroundStyle(DS.Colors.onInk)
+            .onInkProminentLabel()
             .controlSize(.large)
             .disabled(true)
             .accessibilityLabel("Loading price")
@@ -197,7 +197,7 @@ struct PaywallView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .foregroundStyle(DS.Colors.onInk)
+            .onInkProminentLabel()
             .controlSize(.large)
             .disabled(purchaseManager.isProcessing || purchaseManager.isPurchasePending)
             .accessibilityLabel(buyAccessibilityLabel(for: product))
