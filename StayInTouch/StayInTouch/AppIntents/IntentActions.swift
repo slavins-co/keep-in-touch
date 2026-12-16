@@ -96,6 +96,31 @@ struct IntentActions {
         NotificationCenter.default.post(name: .personDidChange, object: updated.id)
         return updated
     }
+
+    // MARK: - Queries
+
+    /// The people Home lists as overdue, in Home's order. Classified by
+    /// `PersonStatusService` like Home, so custom due dates, snoozes and
+    /// calendar-day math agree (#438).
+    func overdueContacts(referenceDate: Date = Date()) async -> [Person] {
+        let (people, cadences) = await trackedPeopleAndCadences()
+        return PersonStatusService(referenceDate: referenceDate).overduePeople(people, cadences: cadences)
+    }
+
+    /// The people Home lists as due soon, in Home's order.
+    func dueSoonContacts(referenceDate: Date = Date()) async -> [Person] {
+        let (people, cadences) = await trackedPeopleAndCadences()
+        return PersonStatusService(referenceDate: referenceDate).dueSoonPeople(people, cadences: cadences)
+    }
+
+    /// Both fetches hit Core Data independently. Overlap them so cold Siri
+    /// launches don't pay the latency twice.
+    private func trackedPeopleAndCadences() async -> (people: [Person], cadences: [Cadence]) {
+        let deps = dependencies
+        async let people = Task { deps.personRepository.fetchTracked(includePaused: false) }.value
+        async let cadences = Task { deps.cadenceRepository.fetchAll() }.value
+        return await (people, cadences)
+    }
 }
 
 private extension String {

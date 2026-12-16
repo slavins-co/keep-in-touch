@@ -33,7 +33,6 @@ final class MockPersonRepository: PersonRepository, @unchecked Sendable {
             $0.displayName.localizedCaseInsensitiveContains(query)
         }
     }
-    func fetchOverdue(referenceDate: Date) -> [Person] { [] }
 
     func save(_ person: Person) throws {
         savedPersons.append(person)

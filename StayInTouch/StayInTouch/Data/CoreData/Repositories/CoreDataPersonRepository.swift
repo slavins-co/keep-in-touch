@@ -74,46 +74,6 @@ final class CoreDataPersonRepository: PersonRepository, @unchecked Sendable {
         }
     }
 
-    func fetchOverdue(referenceDate: Date) -> [Person] {
-        context.performAndWait {
-            // Fetch all groups to build per-group cutoff predicates
-            let groupRequest: NSFetchRequest<GroupEntity> = GroupEntity.fetchRequest()
-            let groups = (try? context.fetch(groupRequest))?.map { $0.toDomain() } ?? []
-            guard !groups.isEmpty else { return [] }
-
-            // Build a predicate per group: person's effective last-touch is before the cutoff
-            let calendar = Calendar.current
-            var perGroupPredicates: [NSPredicate] = []
-            for group in groups {
-                guard let cutoff = calendar.date(byAdding: .day, value: -group.frequencyDays, to: referenceDate) else { continue }
-
-                // effectiveLastTouchDate = lastTouchAt ?? cadenceAddedAt
-                // Overdue when effective date < cutoff
-                let touchBeforeCutoff = NSPredicate(format: "groupId == %@ AND lastTouchAt != nil AND lastTouchAt < %@",
-                                                     group.id as CVarArg, cutoff as NSDate)
-                let fallbackBeforeCutoff = NSPredicate(format: "groupId == %@ AND lastTouchAt == nil AND groupAddedAt != nil AND groupAddedAt < %@",
-                                                        group.id as CVarArg, cutoff as NSDate)
-                perGroupPredicates.append(NSCompoundPredicate(orPredicateWithSubpredicates: [touchBeforeCutoff, fallbackBeforeCutoff]))
-            }
-
-            let overduePredicate = NSCompoundPredicate(orPredicateWithSubpredicates: perGroupPredicates)
-            let notSnoozed = NSCompoundPredicate(orPredicateWithSubpredicates: [
-                NSPredicate(format: "snoozedUntil == nil"),
-                NSPredicate(format: "snoozedUntil <= %@", referenceDate as NSDate)
-            ])
-
-            let request: NSFetchRequest<PersonEntity> = PersonEntity.fetchRequest()
-            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-                basePredicate(includePaused: false),
-                notSnoozed,
-                overduePredicate
-            ])
-            request.sortDescriptors = [NSSortDescriptor(key: "sortOrder", ascending: true)]
-            request.fetchBatchSize = 50
-            return (try? context.fetch(request))?.map { $0.toDomain() } ?? []
-        }
-    }
-
     func save(_ person: Person) throws {
         try upsertEntity(
             id: person.id,
@@ -162,8 +122,7 @@ final class CoreDataPersonRepository: PersonRepository, @unchecked Sendable {
         context.performAndWait {
             let request: NSFetchRequest<PersonEntity> = PersonEntity.fetchRequest()
             // Only *active* snoozes count — an expired snooze is effectively
-            // un-snoozed. Matches the active-snooze convention used in
-            // fetchOverdue (snoozedUntil <= referenceDate == not snoozed).
+            // un-snoozed (snoozedUntil <= referenceDate == not snoozed).
             request.predicate = NSPredicate(
                 format: "isTracked == YES AND snoozedUntil != nil AND snoozedUntil > %@",
                 referenceDate as NSDate

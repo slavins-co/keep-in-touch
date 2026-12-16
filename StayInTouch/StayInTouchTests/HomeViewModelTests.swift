@@ -369,7 +369,6 @@ final class HomeViewModelTests: XCTestCase {
         func searchByName(_ query: String, includePaused: Bool) -> [Person] {
             fetchTracked(includePaused: includePaused).filter { $0.displayName.localizedCaseInsensitiveContains(query) }
         }
-        func fetchOverdue(referenceDate: Date) -> [Person] { [] }
         func save(_ person: Person) throws {}
         func batchSave(_ persons: [Person]) throws {}
         func delete(id: UUID) throws {}

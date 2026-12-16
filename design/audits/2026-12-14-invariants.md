@@ -2,7 +2,7 @@
 
 Cited against `origin/main` at `bd4f80d` (2026-12-14); `feature/design-audit` adds only docs on top, so the line numbers hold. Paths are relative to `StayInTouch/StayInTouch/` unless they start with `KeepInTouchWidget/`, `StayInTouchTests/` or `StayInTouchUITests/` (all under `StayInTouch/`).
 
-**Status: draft for Brad to confirm (Round 1, decision R1.2).** Spot-checked by the main session against the code: the model is v11, the Overdue intent uses its own query (`CoreDataPersonRepository.fetchOverdue`), and the `LOG_CONNECTION` action has no `.foreground` option.
+**Status: draft for Brad to confirm (Round 1, decision R1.2).** Spot-checked by the main session against the code: the model is v11, the Overdue intent used its own query (`CoreDataPersonRepository.fetchOverdue`, removed in #438), and the `LOG_CONNECTION` action has no `.foreground` option.
 
 Tags: **[UI-ADJACENT]** = a visual redesign could break this by accident. **[CHECK]** = the current behaviour looks like a bug or drift; it is frozen here so the redesign doesn't change it silently, but it may deserve its own fix.
 
@@ -216,9 +216,8 @@ Source: `Shared/FrequencyCalculator.swift:105-133`.
 
 **I25. Due-soon comes from the cadence, and everything uses the same calculator.**
 - The due-soon window is each cadence's `warningDays`. `AppSettings.dueSoonWindowDays` (stored, default 3) is read by no status logic.
-- One calculator feeds Home buckets, row text, widgets, notification classification, the CSV status column and the Due-Soon intent.
+- One calculator feeds Home buckets, row text, widgets, notification classification, the CSV status column and both query intents (Overdue joined in #438).
 - The widget passes `groupAddedAt` as `cadenceAddedAt`.
-- One exception: the Overdue intent (see I44).
 
 Source: `Shared/FrequencyCalculator.swift:53`, `UseCases/PersonStatusService.swift:53-84`, `Shared/WidgetDataProvider.swift:478-510`, `Notifications/NotificationClassifier.swift:38-56`, `UseCases/DataExportService.swift:78-85`.
 
@@ -389,11 +388,10 @@ Source: `AppIntents/LogTouchIntent.swift:13-70`, `AppIntents/IntentActions.swift
 
 **I44. Query and open intents.**
 - Get Overdue Contacts and Get Due-Soon Contacts return a contact list with no spoken reply, never open the app, and require unlock.
-- Due-soon uses the shared status logic, non-paused people only.
-- Overdue uses a separate database query that ignores custom due dates and compares timestamps rather than calendar days. [CHECK: it disagrees with Home and widgets for custom-due-date and due-today people.]
+- Both use the shared status logic (`IntentActions.overdueContacts` / `dueSoonContacts` over `PersonStatusService`), non-paused tracked people only, in Home's order. Fixed in #438: Overdue had used a separate database query that ignored custom due dates.
 - Open Contact opens the app on that person's detail and returns the "no longer in Keep In Touch" error for a deleted contact.
 
-Source: `AppIntents/GetOverdueContactsIntent.swift:19-44`, `Data/CoreData/Repositories/CoreDataPersonRepository.swift:77-115`, `AppIntents/GetDueSoonContactsIntent.swift:16-47`, `AppIntents/OpenPersonIntent.swift:13-50`.
+Source: `AppIntents/GetOverdueContactsIntent.swift:19-44`, `AppIntents/IntentActions.swift` (Queries), `AppIntents/GetDueSoonContactsIntent.swift:16-40`, `AppIntents/OpenPersonIntent.swift:13-50`.
 
 **I45. The Contact entity Siri and Shortcuts see.**
 - It exposes only id, display name, nickname and last touch, with no phone or email.

@@ -10,16 +10,12 @@
 import Foundation
 @testable import StayInTouch
 
-/// PersonRepository mock that lets tests stage `fetchOverdue` results
-/// and matches nicknames in `searchByName`. The shared `MockPersonRepository`
-/// returns [] for fetchOverdue and ignores nicknames — both insufficient
-/// for intent coverage.
+/// PersonRepository mock that matches nicknames in `searchByName`. The shared
+/// `MockPersonRepository` ignores nicknames, which is insufficient for intent coverage.
 final class IntentTestPersonRepository: PersonRepository, @unchecked Sendable {
     var people: [Person] = []
-    var overdue: [Person] = []
     var savedPersons: [Person] = []
     var deletedIds: [UUID] = []
-    private(set) var fetchOverdueCallCount = 0
     private(set) var searchByNameCalls: [String] = []
 
     func fetch(id: UUID) -> Person? { people.first { $0.id == id } }
@@ -39,10 +35,6 @@ final class IntentTestPersonRepository: PersonRepository, @unchecked Sendable {
             $0.displayName.localizedCaseInsensitiveContains(query)
                 || ($0.nickname?.localizedCaseInsensitiveContains(query) ?? false)
         }
-    }
-    func fetchOverdue(referenceDate: Date) -> [Person] {
-        fetchOverdueCallCount += 1
-        return overdue
     }
     func save(_ person: Person) throws {
         savedPersons.append(person)
@@ -75,14 +67,12 @@ final class IntentTestHarness {
 
     init(
         people: [Person] = [],
-        overdue: [Person] = [],
         cadences: [Cadence] = [],
         groups: [Group] = [],
         touchEvents: [TouchEvent] = []
     ) {
         let personRepo = IntentTestPersonRepository()
         personRepo.people = people
-        personRepo.overdue = overdue
         let cadenceRepo = MockCadenceRepository()
         cadenceRepo.cadences = cadences
         let groupRepo = MockGroupRepository()
