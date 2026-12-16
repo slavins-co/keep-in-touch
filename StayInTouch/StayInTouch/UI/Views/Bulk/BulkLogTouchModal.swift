@@ -74,7 +74,7 @@ struct BulkLogTouchModal: View {
 
                     DatePicker("Date", selection: $touchDate, in: ...Date(), displayedComponents: .date)
 
-                    Picker("Time of Day", selection: $selectedTimeOfDay) {
+                    Picker("Time of day", selection: $selectedTimeOfDay) {
                         Text("None").tag(TimeOfDay?.none)
                         ForEach(TimeOfDay.allCases, id: \.self) { time in
                             Text(time.rawValue).tag(TimeOfDay?.some(time))
@@ -117,6 +117,6 @@ struct BulkLogTouchModal: View {
     }
 
     private var navigationTitle: String {
-        people.count == 1 ? "Log Connection" : "Log Connection (\(people.count))"
+        people.count == 1 ? "Log a connection" : "Log a connection (\(people.count))"
     }
 }

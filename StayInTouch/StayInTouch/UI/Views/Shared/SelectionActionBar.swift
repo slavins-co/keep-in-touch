@@ -68,12 +68,12 @@ struct SelectionActionBar: View {
         }
     }
 
-    /// "Save changes" reads more naturally than "Log Connection" when
+    /// "Save changes" reads more naturally than "Log a connection" when
     /// the user is editing a prior batch via the "Forgot someone?"
     /// follow-up. Drop in the alternate label whenever a subtitle is
     /// present.
     private var commitLabel: String {
-        subtitle == nil ? "Log Connection" : "Save changes"
+        subtitle == nil ? "Log a connection" : "Save changes"
     }
 
     /// Accessibility label mirrors the visual `commitLabel` so VoiceOver

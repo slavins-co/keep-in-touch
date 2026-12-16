@@ -7,8 +7,8 @@
 //  finding Q8, issue #313). "No new contacts" became a toast in #453
 //  (`noNewContactsMessage`); the two that offer a choice stay alerts:
 //
-//    - "Limited Contact Access"   — info + "Open Settings" deep link
-//    - "Contacts Access Required" — gate + "Open Settings" deep link
+//    - "Limited contact access"   — info + "Open Settings" deep link
+//    - "Contacts access required" — gate + "Open Settings" deep link
 //
 //  Behavior preserved exactly: same titles, messages, button order,
 //  button labels, and `UIApplication.openSettingsURLString` deep-link.
@@ -28,13 +28,13 @@ struct ContactAccessAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Limited Contact Access", isPresented: $showLimitedAccess) {
+            .alert("Limited contact access", isPresented: $showLimitedAccess) {
                 Button("Open Settings") { openSettings() }
                 Button("OK", role: .cancel) {}
             } message: {
                 Text("You've imported all the contacts you gave access to. To add more, open Settings \u{2192} Keep In Touch \u{2192} Contacts and select additional contacts or grant full access.")
             }
-            .alert("Contacts Access Required", isPresented: $showContactsSettings) {
+            .alert("Contacts access required", isPresented: $showContactsSettings) {
                 Button("Open Settings") { openSettings() }
                 Button("Cancel", role: .cancel) {}
             } message: {

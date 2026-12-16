@@ -122,6 +122,6 @@ final class ManageCadencesViewModel: ObservableObject, ViewModelErrorHandling {
     /// "Every 30 days • 1 contact", inflected for one (#442).
     func summary(for cadence: Cadence) -> String {
         let contacts = countsByCadence[cadence.id, default: 0]
-        return String.inflected("Every ^[\(cadence.frequencyDays) day](inflect: true) \u{2022} ^[\(contacts) contact](inflect: true)")
+        return String.inflected("Every ^[\(cadence.frequencyDays) day](inflect: true), ^[\(contacts) contact](inflect: true)")
     }
 }

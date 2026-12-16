@@ -109,8 +109,8 @@ final class ManageCadencesViewModelTests: XCTestCase {
         cadenceRepo.cadences.append(daily)
         sut.load()
 
-        XCTAssertEqual(sut.summary(for: customGroup), "Every 30 days \u{2022} 1 contact")
-        XCTAssertEqual(sut.summary(for: daily), "Every 1 day \u{2022} 0 contacts")
+        XCTAssertEqual(sut.summary(for: customGroup), "Every 30 days, 1 contact")
+        XCTAssertEqual(sut.summary(for: daily), "Every 1 day, 0 contacts")
     }
 
     // MARK: - Delete guard follows the effective default (#442 follow-up)

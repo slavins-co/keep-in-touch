@@ -92,7 +92,7 @@ struct BirthdaySmallView: View {
                 // Top: cake + descriptive headline ("Birthdays tomorrow") — the
                 // "what + when", reading naturally instead of a stray lowercase
                 // "birthday" under the name.
-                Image(systemName: "birthday.cake.fill")
+                Image(systemName: "birthday.cake")
                     .font(.system(size: 28))
                     .foregroundStyle(Palette.secondaryText)
                 Text(cohort.birthdayHeadline)
@@ -144,7 +144,7 @@ struct BirthdayMediumView: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
-                    Image(systemName: "birthday.cake.fill")
+                    Image(systemName: "birthday.cake")
                         .font(.caption)
                         .foregroundStyle(Palette.secondaryText)
                     Text("Upcoming Birthdays")

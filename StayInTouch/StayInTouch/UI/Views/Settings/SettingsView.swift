@@ -32,7 +32,7 @@ struct SettingsView: View {
             showLimitedAccess: $showLimitedAccessAlert,
             showContactsSettings: $showContactsSettingsAlert
         )
-        .alert("Reset Feature Tips?", isPresented: $showResetTipsConfirm) {
+        .alert("Reset feature tips?", isPresented: $showResetTipsConfirm) {
             Button("Reset", role: .destructive) { viewModel.resetFeatureTips() }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -124,8 +124,7 @@ struct SettingsView: View {
     /// Every row label: monochrome symbol and text in the primary text color,
     /// so Buttons and Links don't pick up the green tint.
     private func rowLabel(_ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .foregroundStyle(DS.Colors.primaryText)
+        SettingsRowLabel(title: title, systemImage: systemImage)
     }
 
     /// A row with a trailing secondary value (a count, "Pro", a price).
@@ -195,7 +194,7 @@ struct SettingsView: View {
             }
 
             if let lastSync = viewModel.settings.lastContactsSyncAt {
-                Text("Last sync: \(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                Text("Last synced \(lastSync.shortDisplay()), \(lastSync.formatted(date: .omitted, time: .shortened))")
                     .font(DS.Typography.metadata)
                     .foregroundStyle(DS.Colors.secondaryText)
             }
@@ -373,11 +372,11 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             Link(destination: supportURL) {
-                rowLabel("Contact Support", systemImage: SettingsSymbol.contactSupport)
+                rowLabel("Contact support", systemImage: SettingsSymbol.contactSupport)
             }
 
             Link(destination: Self.privacyPolicyURL) {
-                rowLabel("Privacy Policy", systemImage: SettingsSymbol.privacyPolicy)
+                rowLabel("Privacy policy", systemImage: SettingsSymbol.privacyPolicy)
             }
         } header: {
             Text("About")

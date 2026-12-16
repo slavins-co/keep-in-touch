@@ -311,7 +311,7 @@ struct MainTabView: View {
                     timeOfDay: timeOfDay
                 )
                 let n = result.writtenEvents.count
-                toastMessage = "Updated batch — \(n) \(n == 1 ? "connection" : "connections")"
+                toastMessage = "Updated \(n) \(n == 1 ? "connection" : "connections")"
                 skippedCount = result.skippedPersonIds.count
             } else {
                 // FIRST PASS: write fresh events for the selection. The

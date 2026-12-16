@@ -83,7 +83,7 @@ struct ManageCadencesView: View {
                 }
             }
         }
-        .navigationTitle("Manage Frequencies")
+        .navigationTitle("Frequencies")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -94,7 +94,7 @@ struct ManageCadencesView: View {
                         paywallTrigger = PaywallTrigger(source: "custom_cadence")
                     }
                 } label: {
-                    Label("Add frequency", systemImage: "plus.circle.fill")
+                    Label("Add frequency", systemImage: "plus.circle")
                 }
             }
         }
@@ -125,7 +125,7 @@ struct ManageCadencesView: View {
         .sheet(item: $paywallTrigger) { trigger in
             PaywallView(source: trigger.source).environmentObject(purchaseManager)
         }
-        .alert("Cannot Delete", isPresented: $showCannotDeleteAlert) {
+        .alert("Can't delete", isPresented: $showCannotDeleteAlert) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Default frequencies cannot be deleted.")

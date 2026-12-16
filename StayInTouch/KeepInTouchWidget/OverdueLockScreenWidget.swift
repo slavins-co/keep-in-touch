@@ -162,7 +162,7 @@ struct AccessoryCircularView: View {
             // .widgetAccentable() so it picks up the wallpaper-derived accent color instead of
             // pure white in monochrome contexts.
             VStack(spacing: 0) {
-                Image(systemName: "person.2.fill")
+                Image(systemName: "person.2")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Text(digit)
@@ -171,7 +171,7 @@ struct AccessoryCircularView: View {
                     .widgetAccentable()
             }
         } else {
-            Image(systemName: snapshot.hasTrackedPeople ? "hand.wave.fill" : "person.crop.circle.badge.plus")
+            Image(systemName: snapshot.hasTrackedPeople ? "hand.wave" : "person.crop.circle.badge.plus")
                 .font(.title2)
                 .foregroundStyle(.primary)
         }
@@ -205,7 +205,7 @@ struct AccessoryRectangularView: View {
                             : DeepLinkRoute.person(featured.id).url()
                     )
             } else if snapshot.hasTrackedPeople {
-                Label(AccessoryWidgetLogic.idleText(hasLoggedTouch: snapshot.hasLoggedTouch), systemImage: "hand.wave.fill")
+                Label(AccessoryWidgetLogic.idleText(hasLoggedTouch: snapshot.hasLoggedTouch), systemImage: "hand.wave")
                     .font(.headline)
                     .widgetURL(DeepLinkRoute.overdue.url())
             } else {
@@ -258,7 +258,7 @@ struct AccessoryRectangularView: View {
     private func birthdayContent(_ birthday: AccessoryWidgetLogic.RectangularBirthday) -> some View {
         let subtitle = AccessoryWidgetLogic.rectangularBirthdaySubtitle(birthday)
         return HStack(alignment: .center, spacing: 5) {
-            Image(systemName: "birthday.cake.fill")
+            Image(systemName: "birthday.cake")
                 .imageScale(.medium)
             VStack(alignment: .leading, spacing: 1) {
                 Text(birthday.displayName)
@@ -287,7 +287,7 @@ struct AccessoryRectangularView: View {
         // shrink the subtitle font slightly before clipping when names
         // run long.
         return HStack(alignment: .center, spacing: 5) {
-            Image(systemName: "person.crop.circle.fill")
+            Image(systemName: "person.crop.circle")
                 .imageScale(.medium)
             VStack(alignment: .leading, spacing: 1) {
                 Text(featured.displayShortName)

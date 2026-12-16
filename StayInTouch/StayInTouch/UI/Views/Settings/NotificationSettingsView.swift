@@ -38,21 +38,21 @@ struct NotificationSettingsView: View {
         }
         .sheet(isPresented: $showBreachTimePicker) {
             timePickerSheet(
-                title: "Alert Time",
+                title: "Alert time",
                 time: viewModel.settings.breachTimeOfDay,
                 onSave: { viewModel.setBreachTime($0) }
             )
         }
         .sheet(isPresented: $showBirthdayTimePicker) {
             timePickerSheet(
-                title: "Birthday Alert Time",
+                title: "Birthday alert time",
                 time: viewModel.settings.birthdayNotificationTime,
                 onSave: { viewModel.setBirthdayNotificationTime($0) }
             )
         }
         .sheet(isPresented: $showDigestTimePicker) {
             timePickerSheet(
-                title: "Digest Time",
+                title: "Digest time",
                 time: viewModel.settings.digestTime,
                 onSave: { viewModel.setDigestTime($0) }
             )
@@ -60,7 +60,7 @@ struct NotificationSettingsView: View {
         .sheet(isPresented: $showDigestDayPicker) {
             dayPickerSheet
         }
-        .alert("Notifications Disabled", isPresented: $viewModel.showNotificationsSettingsAlert) {
+        .alert("Notifications are off", isPresented: $viewModel.showNotificationsSettingsAlert) {
             Button("Open Settings") {
                 openNotificationSettings()
             }
@@ -92,14 +92,14 @@ struct NotificationSettingsView: View {
     }
 
     private var connectionRemindersSection: some View {
-        Section("Connection Reminders") {
+        Section("Connection reminders") {
             Toggle(isOn: Binding(
                 get: { viewModel.effectiveNotificationsEnabled },
                 set: { newValue in
                     Task { await viewModel.setNotificationsEnabled(newValue) }
                 }
             )) {
-                InfoLabel("Daily Reminders", systemImage: "bell.fill")
+                InfoLabel("Daily reminders", systemImage: "bell")
             }
 
             if viewModel.effectiveNotificationsEnabled {
@@ -107,19 +107,19 @@ struct NotificationSettingsView: View {
                     showBreachTimePicker = true
                 } label: {
                     HStack {
-                        Text("Reminder Time")
+                        Text("Reminder time")
                         Spacer()
                         Text(viewModel.settings.breachTimeOfDay.formatted)
                             .foregroundStyle(DS.Colors.secondaryText)
                     }
                 }
-                .accessibilityLabel("Reminder Time")
+                .accessibilityLabel("Reminder time")
                 .accessibilityValue(viewModel.settings.breachTimeOfDay.formatted)
                 .accessibilityHint("Opens time picker")
                 .padding(.leading, DS.Spacing.lg)
             }
 
-            Picker("Reminder Grouping", selection: Binding(
+            Picker("Reminder grouping", selection: Binding(
                 get: { viewModel.settings.notificationGrouping },
                 set: { viewModel.setNotificationGrouping($0) }
             )) {
@@ -132,7 +132,7 @@ struct NotificationSettingsView: View {
                 get: { viewModel.settings.badgeCountShowDueSoon },
                 set: { viewModel.setBadgeCountShowDueSoon($0) }
             )) {
-                Text("Include Due Soon in Badge")
+                Text("Include due soon in badge")
             }
         }
     }
@@ -145,7 +145,7 @@ struct NotificationSettingsView: View {
                     Task { await viewModel.setDigestEnabled(newValue) }
                 }
             )) {
-                InfoLabel("Weekly Digest", systemImage: "bell.badge.fill")
+                InfoLabel("Weekly digest", systemImage: "bell.badge")
             }
             .disabled(!viewModel.effectiveNotificationsEnabled)
 
@@ -154,13 +154,13 @@ struct NotificationSettingsView: View {
                     showDigestDayPicker = true
                 } label: {
                     HStack {
-                        Text("Digest Day")
+                        Text("Digest day")
                         Spacer()
                         Text(viewModel.settings.digestDay.displayName)
                             .foregroundStyle(DS.Colors.secondaryText)
                     }
                 }
-                .accessibilityLabel("Digest Day")
+                .accessibilityLabel("Digest day")
                 .accessibilityValue(viewModel.settings.digestDay.displayName)
                 .accessibilityHint("Opens day picker")
                 .padding(.leading, DS.Spacing.lg)
@@ -169,37 +169,37 @@ struct NotificationSettingsView: View {
                     showDigestTimePicker = true
                 } label: {
                     HStack {
-                        Text("Digest Time")
+                        Text("Digest time")
                         Spacer()
                         Text(viewModel.settings.digestTime.formatted)
                             .foregroundStyle(DS.Colors.secondaryText)
                     }
                 }
-                .accessibilityLabel("Digest Time")
+                .accessibilityLabel("Digest time")
                 .accessibilityValue(viewModel.settings.digestTime.formatted)
                 .accessibilityHint("Opens time picker")
                 .padding(.leading, DS.Spacing.lg)
             }
         } header: {
-            Text("Weekly Digest")
+            Text("Weekly digest")
         } footer: {
             // Only when the user turned Daily Reminders off; a system denial
             // has its own Open Settings section.
             if !viewModel.settings.notificationsEnabled {
-                Text("Turn on Daily Reminders to get the weekly digest.")
+                Text("Turn on daily reminders to get the weekly digest.")
             }
         }
     }
 
     private var birthdayRemindersSection: some View {
-        Section("Birthday Reminders") {
+        Section("Birthday reminders") {
             Toggle(isOn: Binding(
                 get: { viewModel.effectiveBirthdayNotificationsEnabled },
                 set: { newValue in
                     Task { await viewModel.setBirthdayNotificationsEnabled(newValue) }
                 }
             )) {
-                InfoLabel("Birthday Reminders", systemImage: "birthday.cake")
+                InfoLabel("Birthday reminders", systemImage: Symbols.birthday)
             }
 
             if viewModel.effectiveBirthdayNotificationsEnabled {
@@ -207,13 +207,13 @@ struct NotificationSettingsView: View {
                     showBirthdayTimePicker = true
                 } label: {
                     HStack {
-                        Text("Birthday Alert Time")
+                        Text("Birthday alert time")
                         Spacer()
                         Text(viewModel.settings.birthdayNotificationTime.formatted)
                             .foregroundStyle(DS.Colors.secondaryText)
                     }
                 }
-                .accessibilityLabel("Birthday Alert Time")
+                .accessibilityLabel("Birthday alert time")
                 .accessibilityValue(viewModel.settings.birthdayNotificationTime.formatted)
                 .accessibilityHint("Opens time picker")
                 .padding(.leading, DS.Spacing.lg)
@@ -222,9 +222,9 @@ struct NotificationSettingsView: View {
                     get: { viewModel.settings.birthdayIgnoreSnoozePause },
                     set: { viewModel.setBirthdayIgnoreSnoozePause($0) }
                 )) {
-                    Text("Include Snoozed & Paused")
+                    Text("Include snoozed and paused")
                 }
-                .accessibilityLabel("Include Snoozed and Paused contacts")
+                .accessibilityLabel("Include snoozed and paused contacts")
                 .accessibilityHint("Sends birthday reminders even for snoozed or paused contacts")
                 .padding(.leading, DS.Spacing.lg)
             }
@@ -237,7 +237,7 @@ struct NotificationSettingsView: View {
                 get: { viewModel.settings.hideContactNamesInNotifications },
                 set: { viewModel.setHideContactNamesInNotifications($0) }
             )) {
-                Label("Hide Names in Notifications", systemImage: "eye.slash")
+                Label("Hide names in notifications", systemImage: "eye.slash")
             }
         }
     }
@@ -288,7 +288,7 @@ struct NotificationSettingsView: View {
                     }
                 }
             }
-            .navigationTitle("Digest Day")
+            .navigationTitle("Digest day")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { showDigestDayPicker = false }

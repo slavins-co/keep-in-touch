@@ -15,7 +15,7 @@ struct PersonHeroStatusView: View {
 
     var body: some View {
         VStack(spacing: DS.Spacing.xs) {
-            Text(lines.lastTalked)
+            Text(lines.lastInTouch)
                 .font(DS.Typography.body)
                 .foregroundStyle(DS.Colors.secondaryText)
 

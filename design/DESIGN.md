@@ -21,7 +21,7 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 
 | State | Headline | Primary info | Secondary info | Status color |
 |---|---|---|---|---|
-| Someone past due | "Say hello to 3 people."; one person: "Say hello to Kate." (the nickname when one is set, otherwise the first name; today "3 people to reach out to") | "Say hello" rows: "11 days past due" or "Due today", with no section word on the row; each row's VoiceOver label keeps "Say hello" | Subline "2 more coming up soon" (today) | Brick on each past-due row's status line, "Due today" included. Not on the headline. |
+| Someone past due | "Say hello to 3 people."; one person: "Say hello to Kate." (the nickname when one is set, otherwise the first name; since #449) | "Say hello" rows: "11 days past due" or "Due today", with no section word on the row; each row's VoiceOver label keeps "Say hello" | Subline "2 more coming up soon" (today) | Brick on each past-due row's status line, "Due today" included. Not on the headline. |
 | Due soon only | "2 people coming up soon" (today) | "Coming up" rows: "Due tomorrow", "Due in 3 days" | none | no |
 | Nobody due | "Next up: Kate Bell, in 4 days" (today) | "Later" rows: "Due in 12 days", "Snoozed" | none | no |
 | Caught up | "All caught up." (today) | "No one needs a nudge today." | "Later" rows | no |
@@ -31,13 +31,13 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 | Filter matches nobody | "No matches" (today) | "No one matches these filters." | Clear filters | no |
 | Search matches nobody | system search empty state (today) | | | no |
 | Contacts denied, after Add from Contacts | alert "Contacts Access Required" (today) | "Enable Contacts access in Settings to import contacts." | Open Settings, Cancel | no |
-| Fresh start | "Welcome back" or "Feeling behind?" (today both end in "!" and use title case) | today's body | Start fresh, Not now (today "Start Fresh", "Not Now"). Stays a full-screen cover, so only "Not now" starts the 30-day hold (P13). If the reset fails, the cover stays up with the error toast over it and no hold is recorded (#441). | no |
+| Fresh start | "Welcome back" or "Feeling behind?" (since #449) | the body asks whether to reset the clock | Start fresh, Not now. Stays a full-screen cover, so only "Not now" starts the 30-day hold (P13). If the reset fails, the cover stays up with the error toast over it and no hold is recorded (#441). | no |
 | Row: birthday today | the name, then `gift` in secondary text | VoiceOver adds "birthday today" (today) | The subline may name it: "Anna's birthday is today." | no |
 | Row: snoozed | "Snoozed" (today), in "Later" | | | no |
 | Row: nothing logged | days column "–" | | | no |
 
 - Caught up shows only when nobody is due, someone has a logged touch, no search or filter is on, and there is no Next up line, which in practice means everyone left is snoozed (`HomeViewModel.showsAllCaughtUpBanner`). It never claims the user reached out to anyone (I27).
-- Sections: "Say hello" (today "Reach out"), "Coming up" (today), "Later" (today). The section names the bucket, so its rows say only "11 days past due" or "Due today". The prototype's "This week" is out: due soon comes from each cadence's `warningDays` (Quarterly warns 10 days ahead, and a custom cadence up to its frequency minus 1), so "this week" can be false.
+- Sections: "Say hello" (since #449), "Coming up", "Later". The section names the bucket, so its rows say only "11 days past due" or "Due today". The prototype's "This week" is out: due soon comes from each cadence's `warningDays` (Quarterly warns 10 days ahead, and a custom cadence up to its frequency minus 1), so "this week" can be false.
 - The days column counts calendar days since `lastTouchAt` only, never the cadence anchor (I27).
 - Paused people are not on Home (I12). On the Contacts tab their row says "Paused".
 
@@ -55,7 +55,7 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 | Birthday | a "Birthday Jan 13" line with `gift`, in ink, opens the editor (today); "Birthday today" on the day | | | no |
 | No touches yet | the ledger says "No connections yet" (today) | | | no |
 
-- "Last in touch" replaces today's "Last talked": a text or an email isn't talking. Method phrases: Text "by text", Call "by phone", In person "in person", Email "by email", FaceTime "on FaceTime", Other: no phrase. Siri's `loggedPhrase` strings are separate and stay (I60).
+- "Last in touch" replaced "Last talked" in #449: a text or an email isn't talking. Method phrases: Text "by text", Call "by phone", In person "in person", Email "by email", FaceTime "on FaceTime", Other: no phrase. Siri's `loggedPhrase` strings are separate and stay (I60).
 - Numbers are digits everywhere, sentences included ("9 days past due"). The prototype's spelled-out "Nine" is dropped so the body matches the days column.
 - The subtitle reads groups, then the cadence by its own name: "Friend. Bi-Weekly." Cadence names are the user's data and can be renamed, so the prototype's "Every two weeks" isn't derived from them.
 
@@ -270,7 +270,7 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 | On track | "Later"; "Due in 12 days"; detail "Next due Jan 13." | "All good" (#395) |
 | Last touch | "Last in touch 3 weeks ago, by text" | "Last talked" |
 | Days column | "9" over "days"; "–" when nothing is logged | a number from the cadence anchor (I27) |
-| Logging | Button "Log a connection" (today "Log Connection"; matches the Siri phrase) | renaming the notification action "Log Connection" (I59) |
+| Logging | Button "Log a connection" (since #449; matches the Siri phrase) | renaming the notification action "Log Connection" (I59) |
 | Paused, snoozed | "Paused"; "Tracking paused."; "Snoozed"; "Snoozed until Jan 13." | |
 | Birthdays | "Birthday Jan 13"; "Birthday today"; "Anna's birthday is today." | |
 | Notes for next time | Heading "For next time", the note after a "P.S." mark (today "Notes for next time") | |
@@ -291,16 +291,16 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 - The Contacts permission step carries one footnote under its description, SF Pro footnote in `secondaryText`: "Phone numbers and emails are looked up only when you reach out." (Q4)
 - The UI launch test passes on the "Keep In Touch" title or the "Get Started" button (I60). Home loses its navigation title and onboarding's button becomes "Get started", so `StayInTouchUITests.swift` changes in the same PR.
 
-**Notifications (P33).** The same rules: no emoji, no "!", no em dashes, bodies under about 80 characters, and a body never repeats its title. Today's templates break them ("It's %@'s birthday today!", "Birthday Today 🎂", em dashes). Every template has a nameless version for hidden names (I41); the action title "Log Connection" and every identifier stay (I42, I59).
+**Notifications (P33).** The same rules: no emoji, no "!", no em dashes, bodies under about 80 characters, and a body never repeats its title. The templates follow them since #449. Every template has a nameless version for hidden names (I41); the action title "Log Connection" and every identifier stay (I42, I59).
 
 | Notification | Title | Body | Names hidden (I41) |
 |---|---|---|---|
-| Past due, one person | "Say hello" (today "Don't lose touch") | "Time to catch up with %@." or "%@ is due for a hello." | "Someone is due for a hello." |
+| Past due, one person | "Say hello" | "Time to catch up with %@." or "%@ is due for a hello." | "Someone is due for a hello." |
 | Past due, several | "Say hello" | "%d people are due, including %@." | "%d people are due." |
-| Due today; due soon | "Due today"; "Coming up" (today "Time to reconnect"; "Coming up soon") | the same bodies | the same |
-| Combined; weekly digest | "Your connections today"; "Your week in touch" (today) | the same bodies | the same |
+| Due today; due soon | "Due today"; "Coming up" | the same bodies | the same |
+| Combined; weekly digest | "Your connections today"; "Your week in touch" | the same bodies | the same |
 | Birthday | "Birthday today"; several "Birthdays today" | "%@'s birthday is today."; "A and B have birthdays today."; "A, B and 2 others have birthdays today." (plurals per B5) | "Someone's birthday is today." |
-| A Feb 29 birthday in another year | "Birthday today" (today "Leap-Day Birthday 🎂") | "%@'s birthday is Feb 29. Today stands in for it this year." | "A Feb 29 birthday is observed today." |
+| A Feb 29 birthday in another year | "Birthday today" | "%@'s birthday is Feb 29. Today stands in for it this year." | "A Feb 29 birthday is observed today." |
 
 ## Open questions for Round 2 (answered 2026-12-15)
 

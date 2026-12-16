@@ -38,7 +38,7 @@ struct EditTouchModal: View {
     var body: some View {
         NavigationStack {
             Form {
-                Text("Date: \(touch.at.formatted(date: .abbreviated, time: .omitted))")
+                Text("Date: \(touch.at.shortDisplay())")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
 
@@ -56,7 +56,7 @@ struct EditTouchModal: View {
                         } label: {
                             HStack {
                                 Spacer()
-                                Label("Delete Connection", systemImage: "trash")
+                                Label("Delete connection", systemImage: "trash")
                                 Spacer()
                             }
                         }
@@ -76,7 +76,7 @@ struct EditTouchModal: View {
                     }
                 }
             }
-            .navigationTitle("Edit Connection")
+            .navigationTitle("Edit connection")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { dismiss() }

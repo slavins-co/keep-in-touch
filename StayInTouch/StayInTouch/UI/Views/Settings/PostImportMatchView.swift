@@ -33,15 +33,15 @@ struct PostImportMatchView: View {
                 importSummarySection
 
                 if !linkedNames.isEmpty {
-                    Section("Linked to Address Book (\(linkedNames.count))") {
+                    Section("Linked to Contacts (\(linkedNames.count))") {
                         ForEach(linkedNames, id: \.self) { name in
-                            InfoLabel(verbatim: name, systemImage: "checkmark.circle.fill")
+                            InfoLabel(verbatim: name, systemImage: Symbols.done)
                         }
                     }
                 }
 
                 if !unmatchedPeople.isEmpty {
-                    Section("Not Linked (\(unmatchedPeople.count))") {
+                    Section("Not linked (\(unmatchedPeople.count))") {
                         ForEach(unmatchedPeople, id: \.id) { person in
                             HStack {
                                 Label(person.displayName, systemImage: "person.crop.circle.badge.questionmark")
@@ -68,7 +68,7 @@ struct PostImportMatchView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Import Complete")
+            .navigationTitle("Import complete")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -93,13 +93,13 @@ struct PostImportMatchView: View {
     private var importSummarySection: some View {
         Section("Imported") {
             if importResult.totalPeople > 0 {
-                Label("\(importResult.totalPeople) contact\(importResult.totalPeople == 1 ? "" : "s")", systemImage: "person.fill")
+                Label("\(importResult.totalPeople) contact\(importResult.totalPeople == 1 ? "" : "s")", systemImage: "person")
             }
             if importResult.cadencesCreated > 0 {
-                Label("\(importResult.cadencesCreated) frequenc\(importResult.cadencesCreated == 1 ? "y" : "ies")", systemImage: "clock.badge.checkmark.fill")
+                Label("\(importResult.cadencesCreated) frequenc\(importResult.cadencesCreated == 1 ? "y" : "ies")", systemImage: "clock.badge.checkmark")
             }
             if importResult.groupsCreated > 0 {
-                Label("\(importResult.groupsCreated) group\(importResult.groupsCreated == 1 ? "" : "s")", systemImage: "person.3.fill")
+                Label("\(importResult.groupsCreated) group\(importResult.groupsCreated == 1 ? "" : "s")", systemImage: "person.3")
             }
         }
     }

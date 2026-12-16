@@ -30,8 +30,8 @@ enum StatsRange: String, CaseIterable, Codable, Identifiable, Sendable {
     /// person; 90 days does the same for Monthly + Quarterly.
     var subtitle: String {
         switch self {
-        case .days30: return "Best signal for Weekly and Biweekly cadences"
-        case .days90: return "Best signal for Monthly and Quarterly cadences"
+        case .days30: return "Best for frequencies up to a month."
+        case .days90: return "Best for frequencies of a month or longer."
         }
     }
 

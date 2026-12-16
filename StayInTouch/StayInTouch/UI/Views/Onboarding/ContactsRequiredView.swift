@@ -23,15 +23,15 @@ struct ContactsRequiredView: View {
         OnboardingStepLayout(
             title: "Keep In Touch starts with Contacts",
             message: needsSettings
-                ? "Your list is built from the people in Contacts. Turn on access in Settings, or try the app with sample data first."
-                : "Your list is built from the people in Contacts. Allow access, or try the app with sample data first."
+                ? "Your list starts from Contacts. Turn on access in Settings, or try sample data first."
+                : "Your list starts from Contacts. Allow access, or try it with sample data first."
         ) {
             OnboardingHeroSymbol(systemName: "person.crop.rectangle.stack")
         } actions: {
             Button {
                 primaryAction(needsSettings: needsSettings)
             } label: {
-                OnboardingPrimaryLabel(title: needsSettings ? "Open Settings" : "Allow Access")
+                OnboardingPrimaryLabel(title: needsSettings ? "Open Settings" : "Allow access")
             }
             .buttonStyle(.borderedProminent)
             .onInkProminentLabel()

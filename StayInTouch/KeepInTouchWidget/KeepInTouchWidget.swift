@@ -229,7 +229,7 @@ struct SmallWidgetView: View {
     private func countLabelStack(_ text: String) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
             if birthdayCohort != nil {
-                Image(systemName: "birthday.cake.fill")
+                Image(systemName: "birthday.cake")
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.secondaryText)
             }
@@ -243,7 +243,7 @@ struct SmallWidgetView: View {
     private func birthdayLayout(_ cohort: BirthdayCohort) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
-                Image(systemName: "birthday.cake.fill")
+                Image(systemName: "birthday.cake")
                     .font(.system(size: 32))
                     .foregroundStyle(Palette.secondaryText)
                 Spacer()
@@ -351,7 +351,7 @@ struct MediumWidgetView: View {
                     .foregroundStyle(Palette.secondaryText)
             }
             Spacer(minLength: 0)
-            Image(systemName: "birthday.cake.fill")
+            Image(systemName: "birthday.cake")
                 .font(.system(size: 14))
                 .foregroundStyle(Palette.secondaryText)
         }
@@ -411,7 +411,7 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: hasTrackedPeople ? "hand.wave.fill" : "person.crop.circle.badge.plus")
+            Image(systemName: hasTrackedPeople ? "hand.wave" : "person.crop.circle.badge.plus")
                 .font(.title)
                 .foregroundStyle(Palette.secondaryText)
             Text(WidgetDataProvider.emptyStateMessage(hasTrackedPeople: hasTrackedPeople, hasLoggedTouch: hasLoggedTouch))

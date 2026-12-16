@@ -79,8 +79,8 @@ struct KeepInTouchApp: App {
                     Task { await NotificationScheduler.shared.scheduleAll() }
                     BirthdayCacheRefresher.refreshInBackground()
                 }
-                .alert("Data Update Required", isPresented: $showMigrationAlert) {
-                    Button("Reset App Data", role: .destructive) {
+                .alert("Data update required", isPresented: $showMigrationAlert) {
+                    Button("Reset app data", role: .destructive) {
                         coreDataStack.resetStore()
                     }
                     Button("Cancel", role: .cancel) { }

@@ -21,7 +21,7 @@ import WidgetKit
 struct WidgetProUpsellView: View {
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: "lock.fill")
+            Image(systemName: "lock")
                 .font(.title2)
                 .foregroundStyle(Palette.secondaryText)
             Text("Keep In Touch Pro")
@@ -51,14 +51,14 @@ struct AccessoryProUpsellView: View {
         Group {
             switch family {
             case .accessoryCircular:
-                Image(systemName: "lock.fill")
+                Image(systemName: "lock")
                     .font(.title3)
             case .accessoryRectangular:
-                Label("Unlock with Pro", systemImage: "lock.fill")
+                Label("Unlock with Pro", systemImage: "lock")
                     .font(.headline)
             default:
                 // accessoryInline + any future accessory family
-                Label("Keep In Touch Pro", systemImage: "lock.fill")
+                Label("Keep In Touch Pro", systemImage: "lock")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

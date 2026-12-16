@@ -76,7 +76,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     @Published var contactLastTouchSelections: [String: LastTouchOption] = [:]
 
     /// Contacts authorization as last read. Published so the Contacts
-    /// Required screen swaps "Allow Access" for "Open Settings" after a denial.
+    /// Required screen swaps "Allow access" for "Open Settings" after a denial.
     @Published private(set) var contactsStatus: CNAuthorizationStatus
     /// True once notification permission was granted; the finish moment
     /// (checkmark and success haptic) only celebrates a grant.

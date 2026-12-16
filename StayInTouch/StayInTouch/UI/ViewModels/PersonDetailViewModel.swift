@@ -494,7 +494,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             savePerson(updated)
             quickActionMessage = "Couldn't open \(messenger.displayName). Falling back to iMessage."
         } else {
-            quickActionMessage = "Whoops — couldn't open that on this device."
+            quickActionMessage = "Couldn't open that on this device."
         }
     }
 
@@ -546,7 +546,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             return nil
         }
         guard let phone else {
-            quickActionMessage = "Whoops — no phone number found."
+            quickActionMessage = "No phone number found."
             return nil
         }
         return buildPhoneActionURL(routing: routing, phone: phone)
@@ -575,7 +575,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             return nil
         }
         guard let email else {
-            quickActionMessage = "Whoops — no email address found."
+            quickActionMessage = "No email address found."
             return nil
         }
         return buildEmailURL(email: email)
@@ -604,7 +604,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         }
         if url == nil {
             AppLogger.logWarning("Failed to create \(label) URL for contact \(person.id)", category: AppLogger.viewModel)
-            quickActionMessage = "Whoops — couldn't read that phone number."
+            quickActionMessage = "Couldn't read that phone number."
         }
         return url
     }

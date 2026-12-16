@@ -35,7 +35,7 @@ struct ImportPreviewView: View {
                 summarySection
 
                 if !preview.newCadences.isEmpty {
-                    Section("New Frequencies (\(preview.newCadences.count))") {
+                    Section("New frequencies (\(preview.newCadences.count))") {
                         ForEach(preview.newCadences, id: \.id) { group in
                             Label {
                                 HStack {
@@ -53,7 +53,7 @@ struct ImportPreviewView: View {
                 }
 
                 if !preview.newGroups.isEmpty {
-                    Section("New Groups (\(preview.newGroups.count))") {
+                    Section("New groups (\(preview.newGroups.count))") {
                         ForEach(preview.newGroups, id: \.id) { group in
                             Label(group.name, systemImage: "person.3")
                         }
@@ -61,7 +61,7 @@ struct ImportPreviewView: View {
                 }
 
                 if !preview.newPeople.isEmpty {
-                    Section("New Contacts (\(preview.newPeople.count))") {
+                    Section("New contacts (\(preview.newPeople.count))") {
                         ForEach(preview.newPeople, id: \.id) { person in
                             Label(person.displayName, systemImage: "person.badge.plus")
                         }
@@ -69,7 +69,7 @@ struct ImportPreviewView: View {
                 }
 
                 if !preview.updatedPeople.isEmpty {
-                    Section("Matched Contacts (\(preview.updatedPeople.count))") {
+                    Section("Matched contacts (\(preview.updatedPeople.count))") {
                         ForEach(preview.updatedPeople, id: \.id) { person in
                             Label(person.displayName, systemImage: "arrow.triangle.2.circlepath")
                         }
@@ -81,7 +81,7 @@ struct ImportPreviewView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Import Preview")
+            .navigationTitle("Import preview")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -101,32 +101,32 @@ struct ImportPreviewView: View {
     private var summarySection: some View {
         Section {
             if !preview.newPeople.isEmpty {
-                InfoLabel("\(preview.newPeople.count) new contact\(preview.newPeople.count == 1 ? "" : "s") will be added", systemImage: "plus.circle.fill")
+                InfoLabel("\(preview.newPeople.count) new contact\(preview.newPeople.count == 1 ? "" : "s") will be added", systemImage: "plus.circle")
             }
             if !preview.updatedPeople.isEmpty {
-                InfoLabel("\(preview.updatedPeople.count) existing contact\(preview.updatedPeople.count == 1 ? "" : "s") will be updated", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                InfoLabel("\(preview.updatedPeople.count) existing contact\(preview.updatedPeople.count == 1 ? "" : "s") will be updated", systemImage: "arrow.triangle.2.circlepath.circle")
             }
             if !preview.ambiguousPeople.isEmpty {
-                InfoLabel("\(preview.ambiguousPeople.count) contact\(preview.ambiguousPeople.count == 1 ? "" : "s") need\(preview.ambiguousPeople.count == 1 ? "s" : "") your selection", systemImage: "questionmark.circle.fill")
+                InfoLabel("\(preview.ambiguousPeople.count) contact\(preview.ambiguousPeople.count == 1 ? "" : "s") need\(preview.ambiguousPeople.count == 1 ? "s" : "") your selection", systemImage: "questionmark.circle")
             }
             if !preview.newCadences.isEmpty {
-                InfoLabel("\(preview.newCadences.count) new frequenc\(preview.newCadences.count == 1 ? "y" : "ies") will be created", systemImage: "clock.badge.checkmark.fill")
+                InfoLabel("\(preview.newCadences.count) new frequenc\(preview.newCadences.count == 1 ? "y" : "ies") will be created", systemImage: "clock.badge.checkmark")
             }
             if !preview.newGroups.isEmpty {
-                InfoLabel("\(preview.newGroups.count) new group\(preview.newGroups.count == 1 ? "" : "s") will be created", systemImage: "person.3.fill")
+                InfoLabel("\(preview.newGroups.count) new group\(preview.newGroups.count == 1 ? "" : "s") will be created", systemImage: "person.3")
             }
             if preview.touchEventCount > 0 {
                 if preview.newTouchEventCount == preview.touchEventCount {
-                    InfoLabel("\(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") will be imported", systemImage: "hand.tap.fill")
+                    InfoLabel("\(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") will be imported", systemImage: "hand.tap")
                 } else if preview.newTouchEventCount > 0 {
                     let existing = preview.touchEventCount - preview.newTouchEventCount
-                    InfoLabel("\(preview.newTouchEventCount) new activit\(preview.newTouchEventCount == 1 ? "y" : "ies") will be imported (\(existing) already exist)", systemImage: "hand.tap.fill")
+                    InfoLabel("\(preview.newTouchEventCount) new activit\(preview.newTouchEventCount == 1 ? "y" : "ies") will be imported (\(existing) already exist)", systemImage: "hand.tap")
                 } else {
-                    InfoLabel("All \(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") already imported", systemImage: "checkmark.circle.fill")
+                    InfoLabel("All \(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") already imported", systemImage: Symbols.done)
                 }
             }
             if preview.skippedCount > 0 {
-                InfoLabel("\(preview.skippedCount) invalid entr\(preview.skippedCount == 1 ? "y" : "ies") will be skipped", systemImage: "exclamationmark.triangle.fill")
+                InfoLabel("\(preview.skippedCount) invalid entr\(preview.skippedCount == 1 ? "y" : "ies") will be skipped", systemImage: Symbols.warning)
             }
             if preview.isEmpty {
                 InfoLabel("Nothing to import", systemImage: "info.circle")
@@ -140,7 +140,7 @@ struct ImportPreviewView: View {
         let items = preview.ambiguousPeople.map {
             AmbiguousItem(exportPerson: $0.export, candidates: $0.candidates)
         }
-        return Section("Select Matching Contact") {
+        return Section("Select matching contact") {
             Text("The following imported contacts match multiple people you're tracking. Select which contact to update for each.")
                 .font(DS.Typography.caption)
                 .foregroundStyle(DS.Colors.secondaryText)
@@ -187,7 +187,7 @@ struct ImportPreviewView: View {
         if let method = person.lastTouchMethod {
             parts.append("Last: \(method.displayName)")
         }
-        return parts.joined(separator: " \u{2022} ")
+        return parts.joined(separator: ", ")
     }
 }
 

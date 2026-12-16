@@ -30,7 +30,7 @@ enum WhatsNewRegistry {
     // "0.5.0": WhatsNewContent(version: "0.5.0", cards: [
     //     WhatsNewCardContent(id: "0.5.0-widgets", title: "Lock Screen Widgets",
     //                         body: "Pin Keep In Touch counts to your Lock Screen.",
-    //                         systemImage: "rectangle.stack.fill"),
+    //                         systemImage: "rectangle.stack"),
     // ])
 
     static func content(for version: String) -> WhatsNewContent? {

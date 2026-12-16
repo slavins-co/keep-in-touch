@@ -30,7 +30,7 @@ final class KeepInTouchUITests: XCTestCase {
 
         // Smoke check: app should render either onboarding or home.
         let keepInTouchTitle = app.staticTexts["Keep In Touch"]
-        let getStartedButton = app.buttons["Get Started"]
+        let getStartedButton = app.buttons["Get started"]
         let contactsPowerText = app.staticTexts["Contacts Power the App"]
 
         XCTAssertTrue(

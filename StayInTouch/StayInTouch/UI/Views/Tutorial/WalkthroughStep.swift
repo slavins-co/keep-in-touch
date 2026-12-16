@@ -69,7 +69,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .welcome:                return "Welcome to Keep In Touch"
-        case .homeOverdue:            return "Reach out"
+        case .homeOverdue:            return "Say hello"
         case .homeDueSoon:            return "Coming up"
         case .homeAllGood:            return "Later"
         case .homeFilters:            return "Filter your list"
@@ -90,31 +90,31 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .welcome:
             return "Let's take a quick tour so you can get the most out of it."
         case .homeOverdue:
-            return "These are the folks you haven't reached out to in a while. They always sit at the top."
+            return "People you haven't been in touch with for a while. They always sit at the top."
         case .homeDueSoon:
             return "Coming up on their next check-in. A gentle heads-up before they slip."
         case .homeAllGood:
             return "People you're on top of. Nothing needed right now."
         case .homeFilters:
-            return "Use the filter button at the top right. Narrow by Frequency to focus on a specific cadence, or by Group to zoom into a circle like Work or Family."
+            return "Use the filter button at the top right. Narrow by frequency to focus on one rhythm, or by group to zoom into a circle like Work or Family."
         case .homeSearch:
             return "Pull down on the list to search by name or nickname when you need to log a touch in a hurry. Let's see what a contact looks like."
         case .detailHero:
             return "The header shows their nickname, birthday, and how long since you last connected."
         case .detailQuickActions:
-            return "Message, call, or email straight from here — we'll log it to history automatically."
+            return "Message, call or email from here. We'll log it to history for you."
         case .detailLogTouch:
             return "Record any in-person catch-up or other connection in one tap. We'll keep a private history just for you."
         case .detailNextTouchNotes:
             return "Jot a thread to pick up later. We'll surface it the next time you're catching up."
         case .detailTimeline:
-            return "Every text, call, and meetup — your private timeline. Tap an entry to edit or remove it."
+            return "Every text, call and meetup, in your private timeline. Tap an entry to edit or remove it."
         case .detailCadenceGroupTags:
             return "Change how often you'd like to stay in touch, what circle they're in, or add tags from this card."
         case .detailSettingsMenu:
             return "Snooze a reminder, pause check-ins entirely, or fine-tune notification timing here."
         case .detailWrap:
-            return "Alex is a sample — they won't show up in your real list. Your contacts and history are yours alone, stored only on this device."
+            return "Alex is a sample and won't show up in your real list. Your contacts and history are yours alone, stored only on this device."
         }
     }
 

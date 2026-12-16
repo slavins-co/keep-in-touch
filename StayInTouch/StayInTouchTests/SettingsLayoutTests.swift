@@ -63,6 +63,14 @@ final class SettingsLayoutTests: XCTestCase {
         }
     }
 
+    func test_groupsRow_usesPeopleGlyph() {
+        XCTAssertEqual(SettingsSymbol.groups, "person.2")
+    }
+
+    func test_iconColumn_isFixedWidth() {
+        XCTAssertEqual(SettingsRowLabel.iconColumnWidth, 28)
+    }
+
     func test_rowSymbols_areOutline() {
         for name in SettingsSymbol.all {
             XCTAssertFalse(name.hasSuffix(".fill"), "\(name) should be an outline symbol")

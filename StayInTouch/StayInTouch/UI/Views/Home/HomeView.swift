@@ -158,7 +158,7 @@ struct HomeView: View {
                 }
             }
 
-            personSection("Reach out", people: viewModel.overduePeople, anchor: TutorialAnchor.sectionOverdue,
+            personSection("Say hello", people: viewModel.overduePeople, anchor: TutorialAnchor.sectionOverdue,
                           calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
             personSection("Coming up", people: viewModel.dueSoonPeople, anchor: TutorialAnchor.sectionDueSoon,
                           calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
@@ -262,7 +262,7 @@ struct HomeView: View {
         }
         .tag(person.id)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button("Log", systemImage: "checkmark.circle") {
+            Button("Log", systemImage: Symbols.done) {
                 personToLog = person
             }
             .tint(DS.Colors.accent)
@@ -271,7 +271,7 @@ struct HomeView: View {
         // being batch-logged can't also be logged on its own.
         .contextMenu {
             if !selectionCoordinator.isSelectMode {
-                Button("Log", systemImage: "checkmark.circle") {
+                Button("Log", systemImage: Symbols.done) {
                     personToLog = person
                 }
                 Button("Open", systemImage: "person.crop.circle") {
@@ -297,7 +297,7 @@ struct HomeView: View {
                 ContentUnavailableView.search
             } else if viewModel.isFilterActive {
                 ContentUnavailableView {
-                    Label("No matches", systemImage: "line.3.horizontal.decrease.circle")
+                    Label("No matches", systemImage: Symbols.filter)
                 } description: {
                     Text("No one matches these filters.")
                 } actions: {
@@ -376,14 +376,10 @@ struct HomeView: View {
                 Button("Clear filters", systemImage: "xmark.circle") { clearFilters() }
             }
         } label: {
-            Label(
-                "Filter",
-                systemImage: viewModel.isFilterActive
-                    ? "line.3.horizontal.decrease.circle.fill"
-                    : "line.3.horizontal.decrease.circle"
-            )
+            FilterButtonLabel(count: viewModel.activeFilterCount)
         }
-        .accessibilityValue(viewModel.isFilterActive ? "On" : "Off")
+        .accessibilityLabel("Filter")
+        .accessibilityValue(FilterButtonLabel.accessibilityValue(count: viewModel.activeFilterCount))
     }
 
     // MARK: - Actions

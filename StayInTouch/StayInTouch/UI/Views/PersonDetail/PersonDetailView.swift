@@ -245,7 +245,7 @@ struct PersonDetailView: View {
         Button {
             activeSheet = .logTouch
         } label: {
-            Text("Log Connection")
+            Text("Log a connection")
                 .font(DS.Typography.ctaButton)
                 .foregroundStyle(DS.Colors.onInk)
                 .frame(maxWidth: .infinity)
@@ -274,7 +274,7 @@ struct PersonDetailView: View {
                 .padding(.vertical, DS.Spacing.md)
             }
             .background(DS.Colors.pageBg)
-            .navigationTitle("Contact Settings")
+            .navigationTitle("Contact settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -319,15 +319,15 @@ struct PersonDetailView: View {
             GroupManagerSheet(groups: viewModel.groups, selectedIds: Set(viewModel.person.groupIds),
                             onAdd: { viewModel.addGroup($0) }, onRemove: { viewModel.removeGroup($0) }).presentationDetents([.medium])
         case .resumeDatePicker:
-            datePickerSheet("Last Connection", selection: $pickedResumeDate) { viewModel.resumeAndUpdateLastTouch(date: pickedResumeDate) }
+            datePickerSheet("Last connection", selection: $pickedResumeDate) { viewModel.resumeAndUpdateLastTouch(date: pickedResumeDate) }
         case .reminderTimePicker:
-            datePickerSheet("Reminder Time", selection: $workingReminderTime, components: .hourAndMinute, useWheel: true) {
+            datePickerSheet("Reminder time", selection: $workingReminderTime, components: .hourAndMinute, useWheel: true) {
                 viewModel.setCustomBreachTime(LocalTime.from(date: workingReminderTime))
             }.onAppear { workingReminderTime = reminderTimeDate() }
         case .snoozeDatePicker:
-            datePickerSheet("Snooze Until", selection: $pickedSnoozeDate, minDate: Date()) { viewModel.snooze(until: pickedSnoozeDate) }
+            datePickerSheet("Snooze until", selection: $pickedSnoozeDate, minDate: Date()) { viewModel.snooze(until: pickedSnoozeDate) }
         case .customDueDatePicker:
-            datePickerSheet("Due Date", selection: $pickedCustomDueDate, minDate: Date()) { viewModel.setCustomDueDate(pickedCustomDueDate) }
+            datePickerSheet("Due date", selection: $pickedCustomDueDate, minDate: Date()) { viewModel.setCustomDueDate(pickedCustomDueDate) }
         case .birthdayEditor:
             BirthdayEditorSheet(birthday: viewModel.displayBirthday,
                                 onSave: { viewModel.setBirthday($0); closeSheet() },
@@ -493,7 +493,7 @@ struct PersonDetailView: View {
         executeQuickAction(
             url: url,
             method: .facetime,
-            onFailure: { viewModel.quickActionMessage = "Whoops — couldn't open FaceTime on this device." }
+            onFailure: { viewModel.quickActionMessage = "Couldn't open FaceTime on this device." }
         )
     }
 
@@ -538,7 +538,7 @@ struct PersonDetailView: View {
             } else if let resolvedMessenger {
                 viewModel.handleFailedMessengerOpen(messenger: resolvedMessenger)
             } else {
-                viewModel.quickActionMessage = "Whoops — couldn't open that on this device."
+                viewModel.quickActionMessage = "Couldn't open that on this device."
             }
         }
     }

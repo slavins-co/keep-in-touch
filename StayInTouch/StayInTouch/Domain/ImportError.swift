@@ -17,7 +17,7 @@ enum ImportError: Error {
     var userMessage: String {
         switch self {
         case .malformedJSON:
-            return "The file couldn't be read — invalid format."
+            return "The file couldn't be read. Its format isn't valid."
         case .duplicateConflict:
             return "Some contacts already exist and were skipped."
         case .fileAccessDenied:

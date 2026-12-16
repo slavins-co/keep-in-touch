@@ -61,13 +61,13 @@ struct ManageGroupsView: View {
                 }
             }
         }
-        .navigationTitle("Manage Groups")
+        .navigationTitle("Groups")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showNewGroup = true
                 } label: {
-                    Label("Add group", systemImage: "plus.circle.fill")
+                    Label("Add group", systemImage: "plus.circle")
                 }
             }
         }
