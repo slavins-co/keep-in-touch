@@ -77,4 +77,39 @@ final class ManageCadencesViewModelTests: XCTestCase {
         XCTAssertFalse(cadenceRepo.cadences.contains(where: { $0.id == customGroup.id }),
                        "Cadence should still be deleted")
     }
+
+    // MARK: - Default badge and plurals (#442, B4, B5)
+
+    func testDefaultBadge_onlyOnTheFirstDefaultInSortOrder() {
+        // The seeder marks every starter frequency isDefault; only the one the
+        // app actually uses (first isDefault by sortOrder) is "Default".
+        let names = ["Weekly", "Biweekly", "Monthly", "Quarterly"]
+        let seeded: [Cadence] = names.enumerated().map { index, name in
+            var cadence = TestFactory.makeCadence(name: name, isDefault: true)
+            cadence.sortOrder = index
+            return cadence
+        }
+        cadenceRepo.cadences = seeded.reversed()
+        sut.load()
+
+        let badged = sut.cadences.filter { sut.showsDefaultBadge(for: $0) }
+        XCTAssertEqual(badged.map(\.name), ["Weekly"])
+    }
+
+    func testDefaultBadge_matchesTheCadenceDeleteFallsBackTo() {
+        sut.load()
+        XCTAssertTrue(sut.showsDefaultBadge(for: defaultCadence))
+        XCTAssertFalse(sut.showsDefaultBadge(for: customGroup))
+    }
+
+    func testSummary_inflectsDaysAndContacts() {
+        personRepo.people = [TestFactory.makePerson(name: "Ann", cadenceId: customGroup.id)]
+        var daily = TestFactory.makeCadence(name: "Daily", frequencyDays: 1, isDefault: false)
+        daily.sortOrder = 5
+        cadenceRepo.cadences.append(daily)
+        sut.load()
+
+        XCTAssertEqual(sut.summary(for: customGroup), "Every 30 days \u{2022} 1 contact")
+        XCTAssertEqual(sut.summary(for: daily), "Every 1 day \u{2022} 0 contacts")
+    }
 }

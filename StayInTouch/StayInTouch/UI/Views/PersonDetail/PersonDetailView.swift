@@ -542,7 +542,6 @@ struct PersonDetailView: View {
     }
 
     private func logTouchAndArmUndo(method: TouchMethod) {
-        Haptics.light()
         // Arm Undo only for the touch this tap saved. Drop any earlier pending
         // Undo first: if this save fails, the banner must not point at it (#369).
         dismissQuickActionUndo()
@@ -551,6 +550,8 @@ struct PersonDetailView: View {
             if !viewModel.isPreview { viewModel.quickActionMessage = "Couldn't log that connection." }
             return
         }
+        // Success feedback only after the write (I2, #441).
+        Haptics.light()
         pendingQuickActionTouch = touch
         pendingQuickActionMethod = method
     }

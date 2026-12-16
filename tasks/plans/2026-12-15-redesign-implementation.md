@@ -117,7 +117,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 
   Also add a "Rulings" block at the top of the proposals file.
 - [x] A3. Audit plan: Brad's column filled for the Round 2 proposals, status updated, the After Round 2 boxes pointed here.
-- [ ] A4. Audit PR from `feature/design-audit` to `main`, carrying:
+- [x] A4. Audit PR from `feature/design-audit` to `main` (merged as #476, 75b36d8), carrying:
   - the docs;
   - the DEBUG previews and `PreviewFixtures`;
   - the inventory and sheets;
@@ -140,9 +140,9 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 ### Stage B: fixes and platform
 | # | Issue | Covers | Size | PR | Notes |
 |---|---|---|---|---|---|
-| B-1 #440 | UI-test runs use one store | B1 | S | PR-1 | Both view models built from `\.dependencies`. Makes the launch test trustworthy before C-4 changes it. |
+| B-1 #440 | UI-test runs use one store | B1 | S | PR-1 | Both view models built from `\.dependencies`. Makes the launch test trustworthy before C-4 changes it. **Deviation (PR-1):** `CoreDataStack.shared` itself is the seeded in-memory store under `-uiTesting`, so every `AppDependencies.shared` default and `CoreDataStack.shared` background context lands on one store, not only these two view models; the issue's other fix direction (seed the in-memory stack) is folded in. |
 | B-2 #441 | Success only after the write | B2, B6 | S | PR-1 | A failed fresh start reports an error and records no hold; the quick-action haptic moves after the save. |
-| B-3 #442 | Words that misstate | B3, B4, B5 | S | PR-1 | "Everyone is paused."; "Default" only on the app's default frequency (data untouched, I9, I28); inflected plurals. |
+| B-3 #442 | Words that misstate | B3, B4, B5 | S | PR-1 | "Everyone is paused."; "Default" only on the app's default frequency (data untouched, I9, I28); inflected plurals. The grouped-birthday "N other(s)" was already inflected (#252); PR-1 adds a test for "1 other". |
 | B-4 #443 | VoiceOver and the error toast | B7, B8, B9, B11, B12 | M | PR-2 | Dismiss label and 44 pt target; toast and paywall announcements; the exit animation; three labels; history rows as buttons. |
 | B-5 #444 | Reduce Motion in eight places | B10 | M | PR-2 | Through the existing `.motion(value:)` / `MotionPolicy`; opacity only for edge moves. |
 | B-6 #438 | #438: the Overdue intent honors custom due dates | I44 | S | PR-3 | Start from local branch `bug/i44-overdue-intent` (`dc32980`), whose failing test is the spec. |

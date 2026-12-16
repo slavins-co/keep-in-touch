@@ -44,8 +44,11 @@ final class MockPersonRepository: PersonRepository, @unchecked Sendable {
         }
     }
     var batchSaveCallCount = 0
+    /// When set, `batchSave` throws it (and saves nothing).
+    var batchSaveError: Error?
     func batchSave(_ persons: [Person]) throws {
         batchSaveCallCount += 1
+        if let batchSaveError { throw batchSaveError }
         for person in persons {
             try save(person)
         }

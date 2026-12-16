@@ -86,4 +86,18 @@ final class ManageGroupsViewModelTests: XCTestCase {
         XCTAssertFalse(updatedPerson!.groupIds.contains(group.id),
                        "Group should be removed from person before entity deletion")
     }
+
+    // MARK: - Plurals (#442, B5)
+
+    func testContactCountText_inflects() {
+        XCTAssertEqual(sut.contactCountText(for: group), "0 contacts")
+
+        personRepo.people = [TestFactory.makePerson(name: "Ann", groupIds: [group.id])]
+        sut.load()
+        XCTAssertEqual(sut.contactCountText(for: group), "1 contact")
+
+        personRepo.people.append(TestFactory.makePerson(name: "Ben", groupIds: [group.id]))
+        sut.load()
+        XCTAssertEqual(sut.contactCountText(for: group), "2 contacts")
+    }
 }

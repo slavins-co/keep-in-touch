@@ -9,7 +9,7 @@ import Combine
 import Foundation
 
 @MainActor
-final class HomeViewModel: ObservableObject {
+final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     @Published var searchText = ""
     @Published var selectedCadenceId: UUID?
     @Published var selectedGroupId: UUID?
@@ -58,6 +58,12 @@ final class HomeViewModel: ObservableObject {
     /// the filled toolbar filter symbol.
     var isFilterActive: Bool {
         selectedCadenceId != nil || selectedGroupId != nil
+    }
+
+    /// Everyone tracked is paused, so Home's sections are empty for that
+    /// reason and not because there are no people (#442, I27).
+    var isEveryonePaused: Bool {
+        !allPeople.isEmpty && allPeople.allSatisfy(\.isPaused)
     }
 
     @Published private(set) var isRefreshing = false
@@ -306,7 +312,11 @@ final class HomeViewModel: ObservableObject {
         freshStartReason = nil
     }
 
-    func executeFreshStart() async {
+    /// Resets every tracked person's clock. Returns whether the write landed.
+    /// On failure the error toast shows, no 30-day hold is recorded and the
+    /// prompt stays up, so the person can retry or choose "Not Now" (#441).
+    @discardableResult
+    func executeFreshStart() async -> Bool {
         let now = Date()
         let people = personRepository.fetchTracked(includePaused: true)
         var updated: [Person] = []
@@ -315,16 +325,16 @@ final class HomeViewModel: ObservableObject {
             person.modifiedAt = now
             updated.append(person)
         }
-        do {
+        let saved = handleRepositoryWrite("HomeViewModel.executeFreshStart", fallback: .saveFailed("FreshStart")) {
             try personRepository.batchSave(updated)
-        } catch {
-            AppLogger.logError(error, category: AppLogger.viewModel, context: "HomeViewModel.executeFreshStart")
-        }
+        } != nil
+        guard saved else { return false }
 
         promptStore.recordDismissal()
         freshStartReason = nil
         load()
         NotificationCenter.default.post(name: .personDidChange, object: nil)
+        return true
     }
 
     private func evaluateFreshStartPrompt() {

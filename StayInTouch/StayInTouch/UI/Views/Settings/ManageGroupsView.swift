@@ -24,7 +24,7 @@ struct ManageGroupsView: View {
                     VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         GroupPill(group: group)
 
-                        Text("\(viewModel.countsByGroup[group.id, default: 0]) contacts")
+                        Text(viewModel.contactCountText(for: group))
                             .font(DS.Typography.metadata)
                             .foregroundStyle(DS.Colors.secondaryText)
                     }

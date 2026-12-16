@@ -102,4 +102,17 @@ final class ManageCadencesViewModel: ObservableObject, ViewModelErrorHandling {
     func defaultCadence() -> Cadence? {
         cadences.first(where: { $0.isDefault })
     }
+
+    /// "Default" marks only the frequency the app actually falls back to: the
+    /// first `isDefault` in sort order. The seeder flags every starter
+    /// frequency, and that data stays as it is (I9, I28; #442).
+    func showsDefaultBadge(for cadence: Cadence) -> Bool {
+        defaultCadence()?.id == cadence.id
+    }
+
+    /// "Every 30 days • 1 contact", inflected for one (#442).
+    func summary(for cadence: Cadence) -> String {
+        let contacts = countsByCadence[cadence.id, default: 0]
+        return String.inflected("Every ^[\(cadence.frequencyDays) day](inflect: true) \u{2022} ^[\(contacts) contact](inflect: true)")
+    }
 }

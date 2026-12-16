@@ -29,7 +29,7 @@ struct ManageCadencesView: View {
                         HStack {
                             Text(cadence.name)
                                 .font(DS.Typography.contactName)
-                            if cadence.isDefault {
+                            if viewModel.showsDefaultBadge(for: cadence) {
                                 Text("Default")
                                     .font(DS.Typography.captionBold)
                                     .foregroundStyle(DS.Colors.secondaryText)
@@ -40,7 +40,7 @@ struct ManageCadencesView: View {
                             }
                         }
 
-                        Text("Every \(cadence.frequencyDays) days \u{2022} \(viewModel.countsByCadence[cadence.id, default: 0]) contacts")
+                        Text(viewModel.summary(for: cadence))
                             .font(DS.Typography.metadata)
                             .foregroundStyle(DS.Colors.secondaryText)
                     }

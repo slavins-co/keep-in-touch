@@ -293,6 +293,13 @@ struct HomeView: View {
                 } actions: {
                     Button("Clear filters") { clearFilters() }
                 }
+            } else if viewModel.isEveryonePaused {
+                // Words only; the styling comes with P11.
+                ContentUnavailableView {
+                    Label("Everyone is paused.", systemImage: "pause.circle")
+                } description: {
+                    Text("Paused people are on the Contacts tab.")
+                }
             } else {
                 ContentUnavailableView {
                     Label("No people yet", systemImage: Symbols.people)
