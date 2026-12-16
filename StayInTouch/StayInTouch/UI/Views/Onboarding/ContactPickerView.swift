@@ -214,17 +214,12 @@ private struct CapNotice: View {
     }
 }
 
-/// Presents the iOS 18 contact access picker; a no-op on iOS 17, where
-/// limited Contacts access does not exist.
+/// Presents the system contact access picker for limited Contacts access.
 private struct ContactAccessPickerPresenter: ViewModifier {
     @Binding var isPresented: Bool
     let onFinish: @Sendable ([String]) -> Void
 
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content.contactAccessPicker(isPresented: $isPresented, completionHandler: onFinish)
-        } else {
-            content
-        }
+        content.contactAccessPicker(isPresented: $isPresented, completionHandler: onFinish)
     }
 }

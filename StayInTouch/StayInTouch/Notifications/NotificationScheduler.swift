@@ -179,7 +179,7 @@ final class NotificationScheduler {
         let interval = debounceInterval
         pendingScheduleTask = Task { [weak self] in
             do {
-                try await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                try await Task.sleep(for: .seconds(interval))
             } catch {
                 return  // cancelled before sleep elapsed — newer post will reschedule
             }

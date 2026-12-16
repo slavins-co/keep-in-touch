@@ -72,8 +72,7 @@ private struct OnboardingStepChrome: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             // Hiding the back button also disables swipe-back.
             .navigationBarBackButtonHidden(viewModel.isImporting || viewModel.isCompleting)
-            // `toolbarVisibility` is iOS 18+; the app targets iOS 17.
-            .toolbar(step == .welcome ? .hidden : .automatic, for: .navigationBar)
+            .toolbarVisibility(step == .welcome ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
                 if step != .welcome {
                     ToolbarItem(placement: .principal) {

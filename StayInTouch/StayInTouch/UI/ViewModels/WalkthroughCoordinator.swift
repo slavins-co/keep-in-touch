@@ -176,7 +176,7 @@ final class WalkthroughCoordinator: ObservableObject, ViewModelErrorHandling {
     }
 
     private func sleep(_ seconds: TimeInterval) async {
-        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        try? await Task.sleep(for: .seconds(seconds))
     }
 
     private func saveCompletionFlag() {

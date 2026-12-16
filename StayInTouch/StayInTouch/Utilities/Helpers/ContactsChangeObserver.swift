@@ -45,7 +45,7 @@ final class ContactsChangeObserver {
         syncTask?.cancel()
         syncTask = Task {
             do {
-                try await Task.sleep(nanoseconds: 500_000_000)
+                try await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled else { return }
                 await ContactsSyncService.syncExistingContacts()
             } catch {

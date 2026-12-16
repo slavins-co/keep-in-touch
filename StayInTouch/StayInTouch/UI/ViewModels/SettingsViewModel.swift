@@ -468,7 +468,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         // Ensure minimum visible loading duration for UX
         let elapsed = Date().timeIntervalSince(started)
         if elapsed < 0.6 {
-            try? await Task.sleep(nanoseconds: UInt64((0.6 - elapsed) * 1_000_000_000))
+            try? await Task.sleep(for: .seconds(0.6 - elapsed))
         }
         isSyncing = false
         return fetchResult.contacts.count

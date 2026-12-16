@@ -60,10 +60,7 @@ struct ContactImportService {
     }
 
     static func isLimitedAccess(_ status: CNAuthorizationStatus) -> Bool {
-        if #available(iOS 18.0, *) {
-            return status == .limited
-        }
-        return false
+        status == .limited
     }
 
     /// Cadence start for the `index`-th (0-based) of `count` people with no logged touch

@@ -119,7 +119,7 @@ struct AccessoryCircularView: View {
                     to: overdueFraction + dueSoonFraction,
                     color: .accentColor
                 )
-                .accentedIfAvailable()
+                .widgetAccentable()
             }
         }
     }
@@ -159,8 +159,7 @@ struct AccessoryCircularView: View {
         if let digit {
             // Bigger digit dominates the widget; small people icon stays
             // for "this is people" context. The digit is marked
-            // .widgetAccentable(true) (via accentedIfAvailable(), iOS 16+)
-            // so it picks up the wallpaper-derived accent color instead of
+            // .widgetAccentable() so it picks up the wallpaper-derived accent color instead of
             // pure white in monochrome contexts.
             VStack(spacing: 0) {
                 Image(systemName: "person.2.fill")
@@ -169,22 +168,13 @@ struct AccessoryCircularView: View {
                 Text(digit)
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
-                    .accentedIfAvailable()
+                    .widgetAccentable()
             }
         } else {
             Image(systemName: snapshot.hasTrackedPeople ? "hand.wave.fill" : "person.crop.circle.badge.plus")
                 .font(.title2)
                 .foregroundStyle(.primary)
         }
-    }
-}
-
-private extension View {
-    /// Marks this zone as accented so the system applies the
-    /// wallpaper-derived accent treatment in monochrome contexts
-    /// (Lock Screen, StandBy night). iOS 16+.
-    func accentedIfAvailable() -> some View {
-        self.widgetAccentable(true)
     }
 }
 

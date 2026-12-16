@@ -58,7 +58,7 @@ struct SettingsView: View {
                 showImportSuccessBanner = true
                 importBannerTask?.cancel()
                 importBannerTask = Task {
-                    try? await Task.sleep(nanoseconds: DS.nanoseconds(DS.Timing.undoBannerSeconds))
+                    try? await Task.sleep(for: .seconds(DS.Timing.undoBannerSeconds))
                     guard !Task.isCancelled else { return }
                     showImportSuccessBanner = false
                     importSuccessCount = 0
@@ -268,7 +268,9 @@ struct SettingsView: View {
     /// headerless group instead of one-row sections that repeat their header.
     private var generalSection: some View {
         Section {
-            NavigationLink(destination: NotificationSettingsView(viewModel: viewModel)) {
+            NavigationLink {
+                NotificationSettingsView(viewModel: viewModel)
+            } label: {
                 rowLabel("Notifications", systemImage: SettingsSymbol.notifications)
             }
 
@@ -294,7 +296,9 @@ struct SettingsView: View {
                 lockedRow("Stats & insights", systemImage: SettingsSymbol.stats, source: "stats")
             }
 
-            NavigationLink(destination: DataSettingsView(viewModel: viewModel)) {
+            NavigationLink {
+                DataSettingsView(viewModel: viewModel)
+            } label: {
                 rowLabel("Data & Privacy", systemImage: SettingsSymbol.dataAndPrivacy)
             }
         }

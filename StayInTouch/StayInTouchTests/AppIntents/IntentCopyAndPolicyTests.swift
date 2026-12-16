@@ -30,4 +30,23 @@ final class IntentCopyAndPolicyTests: XCTestCase {
         XCTAssertEqual(GetDueSoonContactsIntent.authenticationPolicy, .requiresAuthentication)
         XCTAssertEqual(OpenPersonIntent.authenticationPolicy, .requiresAuthentication)
     }
+
+    // MARK: - supportedModes (#445, I43-I45)
+    // `openAppWhenRun` is deprecated in iOS 26; each intent declares its modes.
+
+    func testLogTouchIntentRunsInBackground() {
+        XCTAssertEqual(LogTouchIntent.supportedModes, .background)
+    }
+
+    func testGetOverdueContactsIntentRunsInBackground() {
+        XCTAssertEqual(GetOverdueContactsIntent.supportedModes, .background)
+    }
+
+    func testGetDueSoonContactsIntentRunsInBackground() {
+        XCTAssertEqual(GetDueSoonContactsIntent.supportedModes, .background)
+    }
+
+    func testOpenPersonIntentOpensAppImmediately() {
+        XCTAssertEqual(OpenPersonIntent.supportedModes, .foreground(.immediate))
+    }
 }

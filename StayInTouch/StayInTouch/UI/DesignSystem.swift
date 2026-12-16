@@ -16,6 +16,9 @@ enum DS {
 
     enum Colors {
         // Backgrounds
+        /// The page (DESIGN.md `paper`). An asset, not a hex pair, because
+        /// the launch screen (`UILaunchScreen` > `UIColorName`) reads it too.
+        static let paper = Color(.paper)
         static let background = Color(.systemBackground)
         static let secondaryBackground = Color(.secondarySystemBackground)
         static let groupedBackground = Color(.systemGroupedBackground)
@@ -518,11 +521,6 @@ enum DS {
         /// `undoBannerSeconds` — error toasts don't need user action, just
         /// surface failure briefly. 4 s.
         static let errorToastSeconds: TimeInterval = 4.0
-    }
-
-    /// Convenience: nanoseconds for `Task.sleep(nanoseconds:)`.
-    static func nanoseconds(_ seconds: TimeInterval) -> UInt64 {
-        UInt64(seconds * 1_000_000_000)
     }
 
     // MARK: - Touch Method Icons

@@ -93,13 +93,10 @@ struct BirthdayCacheRefresher {
     }
 
     /// True when Contacts access is sufficient to read birthdays. `.limited`
-    /// (iOS 18+) is enough for the identifier-scoped fetch; iOS 17 falls back
-    /// to requiring full authorization.
+    /// is enough for the identifier-scoped fetch.
     static func defaultIsContactsAuthorized() -> Bool {
         let status = CNContactStore.authorizationStatus(for: .contacts)
-        if status == .authorized { return true }
-        if #available(iOS 18.0, *), status == .limited { return true }
-        return false
+        return status == .authorized || status == .limited
     }
 
     /// Serializes background refreshes so rapid foregrounds don't spawn

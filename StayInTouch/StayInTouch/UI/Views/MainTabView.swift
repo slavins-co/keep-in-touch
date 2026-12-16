@@ -22,38 +22,30 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $deepLinkRouter.selectedTab) {
-            HomeView(
-                viewModel: viewModel,
-                selectionCoordinator: selectionCoordinator,
-                recentGroups: recentGroups,
-                selectPerson: { selectedPerson = $0 }
-            )
-                .tabItem {
-                    Image(systemName: deepLinkRouter.selectedTab == 0 ? "house.fill" : "house")
-                    Text("Home")
-                }
-                .tag(0)
-
-            ContactsListView(
-                viewModel: viewModel,
-                selectionCoordinator: selectionCoordinator,
-                recentGroups: recentGroups,
-                selectPerson: { selectedPerson = $0 }
-            )
-                .tabItem {
-                    Image(systemName: deepLinkRouter.selectedTab == 1 ? "person.2.fill" : "person.2")
-                    Text("Contacts")
-                }
-                .tag(1)
-
-            NavigationStack {
-                SettingsView()
+            // Values 0-2 are the deep-link router's tab indices (I49).
+            Tab("Home", systemImage: "house", value: 0) {
+                HomeView(
+                    viewModel: viewModel,
+                    selectionCoordinator: selectionCoordinator,
+                    recentGroups: recentGroups,
+                    selectPerson: { selectedPerson = $0 }
+                )
             }
-            .tabItem {
-                Image(systemName: deepLinkRouter.selectedTab == 2 ? "gearshape.fill" : "gearshape")
-                Text("Settings")
+
+            Tab("Contacts", systemImage: "person.2", value: 1) {
+                ContactsListView(
+                    viewModel: viewModel,
+                    selectionCoordinator: selectionCoordinator,
+                    recentGroups: recentGroups,
+                    selectPerson: { selectedPerson = $0 }
+                )
             }
-            .tag(2)
+
+            Tab("Settings", systemImage: "gearshape", value: 2) {
+                NavigationStack {
+                    SettingsView()
+                }
+            }
         }
         .toolbarBackground(.visible, for: .tabBar)
         .tint(DS.Colors.accent)
@@ -143,16 +135,10 @@ struct MainTabView: View {
         }
     }
 
-    /// System close on iOS 26+ (glass X); "Done" before that.
-    @ViewBuilder
+    /// The system close button (glass X).
     private var closeDetailButton: some View {
-        if #available(iOS 26.0, *) {
-            Button(role: .close) { selectedPerson = nil }
-                .accessibilityLabel("Close contact details")
-        } else {
-            Button("Done") { selectedPerson = nil }
-                .accessibilityLabel("Close contact details")
-        }
+        Button(role: .close) { selectedPerson = nil }
+            .accessibilityLabel("Close contact details")
     }
 
     // MARK: - Deep Link Processing

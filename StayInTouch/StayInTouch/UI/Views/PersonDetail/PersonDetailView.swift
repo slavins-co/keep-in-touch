@@ -215,7 +215,7 @@ struct PersonDetailView: View {
                 // One timer at a time, so an earlier action's can't close this banner.
                 quickActionUndoTimer?.cancel()
                 quickActionUndoTimer = Task {
-                    try? await Task.sleep(nanoseconds: DS.nanoseconds(DS.Timing.undoBannerSeconds))
+                    try? await Task.sleep(for: .seconds(DS.Timing.undoBannerSeconds))
                     guard !Task.isCancelled else { return }
                     dismissQuickActionUndo()
                 }

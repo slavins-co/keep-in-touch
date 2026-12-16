@@ -18,7 +18,10 @@ struct ContentView: View {
     var body: some View {
         SwiftUI.Group {
             if viewModel.isLoading {
-                ProgressView()
+                // Continues the launch screen while settings load: no spinner.
+                DS.Colors.paper
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
             } else if viewModel.isOnboardingCompleted {
                 mainTabRoot
                     .transition(.opacity)
