@@ -208,6 +208,24 @@ final class PersonDetailViewModelTests: XCTestCase {
         XCTAssertEqual(sut.touchEvents.count, 1)
     }
 
+    /// The quick-action Undo toast can outlive the detail screen (#452), so
+    /// deleting a touch must not write back the screen's stale copy over an
+    /// edit made elsewhere in the meantime.
+    func testDeleteTouchKeepsAnEditMadeElsewhere() {
+        let touch = TestFactory.makeTouchEvent(personId: person.id)
+        touchRepo.events = [touch]
+        sut.load()
+
+        var editedElsewhere = person!
+        editedElsewhere.nickname = "Kit"
+        personRepo.people = [editedElsewhere]
+
+        sut.deleteTouch(touch)
+
+        XCTAssertEqual(personRepo.fetch(id: person.id)?.nickname, "Kit")
+        XCTAssertNil(personRepo.fetch(id: person.id)?.lastTouchAt)
+    }
+
     func testDeleteOnlyTouchClearsPersonLastTouch() {
         let touch = TestFactory.makeTouchEvent(personId: person.id)
         touchRepo.events = [touch]

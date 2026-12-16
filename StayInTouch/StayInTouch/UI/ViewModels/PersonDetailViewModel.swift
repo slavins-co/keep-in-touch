@@ -412,8 +412,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         // Shared with BulkLogTouchUseCase.reconcile so single-event
         // undo and bulk batch-edit run through the same headline
         // recompute logic.
+        // Re-read the person: the Undo toast can fire after this screen
+        // closed, and the copy here may predate an edit made elsewhere.
         let updated = BulkLogTouchUseCase.recomputeLastTouch(
-            for: person,
+            for: personRepository.fetch(id: person.id) ?? person,
             from: touchEvents,
             now: Date()
         )
