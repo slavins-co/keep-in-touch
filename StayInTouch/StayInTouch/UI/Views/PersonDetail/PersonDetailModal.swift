@@ -100,15 +100,9 @@ extension View {
         )
     }
 
-    /// Pins the detail's primary action to the bottom edge. On iOS 26+ this is
-    /// a system bar with the scroll edge effect (no custom background); earlier
-    /// releases get the standard bar material behind it.
-    @ViewBuilder
+    /// Pins the detail's primary action to the bottom edge: a system bar with
+    /// the scroll edge effect, no custom background.
     func personDetailBottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .bottom) { bar() }
-        } else {
-            safeAreaInset(edge: .bottom) { bar().background(.bar) }
-        }
+        safeAreaBar(edge: .bottom) { bar() }
     }
 }

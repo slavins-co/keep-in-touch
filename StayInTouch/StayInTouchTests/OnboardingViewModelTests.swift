@@ -662,7 +662,6 @@ final class OnboardingViewModelTests: XCTestCase {
     // MARK: - Limited Contacts access (#401)
 
     func testLimitedAccessWithNoSharedContactsShowsEmptyState() throws {
-        guard #available(iOS 18.0, *) else { throw XCTSkip("Limited access is iOS 18+") }
         let vm = OnboardingViewModel(
             personRepository: personRepo,
             cadenceRepository: cadenceRepo,

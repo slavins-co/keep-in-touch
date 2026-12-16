@@ -1006,7 +1006,7 @@ final class NotificationSchedulerTests: XCTestCase {
         }
 
         // Wait long enough for the debounce window + scheduleAll to finish.
-        try await Task.sleep(nanoseconds: UInt64(debounce * 4 * 1_000_000_000))
+        try await Task.sleep(for: .seconds(debounce * 4))
 
         // Exactly one removeAll cycle should have run (= one scheduleAll).
         XCTAssertEqual(mockNotificationCenter.removeAllCallCount, 1,
@@ -1035,9 +1035,9 @@ final class NotificationSchedulerTests: XCTestCase {
 
         sut.scheduleAllDebounced()
         // Sleep > debounce window so the first scheduleAll completes.
-        try await Task.sleep(nanoseconds: UInt64(debounce * 4 * 1_000_000_000))
+        try await Task.sleep(for: .seconds(debounce * 4))
         sut.scheduleAllDebounced()
-        try await Task.sleep(nanoseconds: UInt64(debounce * 4 * 1_000_000_000))
+        try await Task.sleep(for: .seconds(debounce * 4))
 
         XCTAssertEqual(mockNotificationCenter.removeAllCallCount, 2,
             "Two posts separated by > debounce window must each trigger their own scheduleAll()")

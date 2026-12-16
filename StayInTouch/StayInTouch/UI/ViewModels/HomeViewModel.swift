@@ -127,7 +127,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
         searchText = text
         searchTask?.cancel()
         searchTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            try? await Task.sleep(for: .milliseconds(300))
             guard let self, !Task.isCancelled else { return }
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 AnalyticsService.track("search.used")

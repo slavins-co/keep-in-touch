@@ -19,7 +19,7 @@ struct OpenPersonIntent: AppIntent {
         )
     }
 
-    static var openAppWhenRun: Bool { true }
+    static var supportedModes: IntentModes { .foreground(.immediate) }
 
     /// Names and overdue lists stay on this iPhone: require unlock before Siri or a shortcut touches them (#384).
     static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }

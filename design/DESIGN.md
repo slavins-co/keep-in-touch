@@ -256,7 +256,7 @@ See `design/references/`. Each screen is listed with what to take and what to ig
 - The contrast snippet rerun for any new or changed token.
 - Each changed flow recorded under motion.md rule 12; the signature moment also with Reduce Motion on.
 - Widgets on tinted and clear home screens.
-- iOS 26 APIs (`safeAreaBar`, `ConcentricRectangle`, glass) land only after the iOS 26 target (R1.1). Until then they wait; they don't get `#available` fallbacks.
+- The deployment target is iOS 26 (R1.1, #445). iOS 26 APIs (`safeAreaBar`, `ConcentricRectangle`, glass) are used directly, with no `#available` fallbacks.
 - Before touching a screen, re-read its [UI-ADJACENT] invariants (I2, I4, I5, I7, I17, I22, I27, I42, I49, I53, I57). Full unit suite green.
 
 ## Voice

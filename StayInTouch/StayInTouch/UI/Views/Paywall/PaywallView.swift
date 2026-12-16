@@ -231,16 +231,8 @@ struct PaywallView: View {
         )
     }
 
-    @ViewBuilder
     private var closeButton: some View {
-        if #available(iOS 26.0, *) {
-            Button(role: .close, action: close)
-        } else {
-            Button("Close", systemImage: "xmark", action: close)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-        }
+        Button(role: .close, action: close)
     }
 
     private func close() {

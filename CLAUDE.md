@@ -4,7 +4,7 @@
 
 **App Name:** Keep In Touch (internally "StayInTouch" - module, directories, Core Data model all use the old name)
 **Bundle ID:** `slavins.co.KeepInTouch`
-**Platform:** iOS 17.0+ | Swift + SwiftUI | One external dependency (TelemetryDeck via SPM)
+**Platform:** iOS 26.0+ | Swift + SwiftUI | One external dependency (TelemetryDeck via SPM)
 **Language mode:** Swift 6 (`SWIFT_VERSION = 6.0`, `SWIFT_STRICT_CONCURRENCY = complete` on all targets, since #344). Data-race-safe; keep it that way - new code must compile clean under strict concurrency. Core Data repos are `@unchecked Sendable` (context confined to `performAndWait`); UI/singletons are `@MainActor`; lower layers stay nonisolated. `MainActor` default-isolation was evaluated and rejected for this single mixed-layer target (issue #344; tasks/ARCHITECTURE-REVIEW.md section 3.4)
 **Architecture:** Clean Architecture with Repository Pattern
 **Persistence:** Core Data (V1); CloudKit sync is a deferred V2 plan (#79), not implemented
@@ -19,7 +19,7 @@ Privacy-first iOS app that tracks "last touch" dates, organizes contacts into SL
 ## Build & Test
 
 ```sh
-# Toolchain: Xcode 27.2 / iOS 27.2 SDK (deployment target stays 17.0)
+# Toolchain: Xcode 27.2 / iOS 27.2 SDK (deployment target 26.0 since #445)
 # Build (run from repo root; -project is required since the project lives in StayInTouch/)
 xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' -sdk iphonesimulator build
 
