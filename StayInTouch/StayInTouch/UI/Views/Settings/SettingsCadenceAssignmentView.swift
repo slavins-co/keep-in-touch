@@ -41,7 +41,7 @@ struct SettingsCadenceAssignmentView: View {
                 }
                 .listStyle(.plain)
             }
-            .navigationTitle("Assign Frequencies")
+            .navigationTitle("Assign frequencies")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

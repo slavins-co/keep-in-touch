@@ -2,8 +2,8 @@
 //  PersonHeroStatusLinesTests.swift
 //  KeepInTouchTests
 //
-//  The hero's two status lines (#407): "Last talked ..." (or "Not logged
-//  yet") and "Next due ..." (or "Overdue by N days"). A person with no
+//  The hero's two status lines (#407): "Last in touch ..." (or "Not logged
+//  yet") and "Next due ..." (or "N days past due"). A person with no
 //  logged touch never reads "All good" (#395).
 //
 
@@ -33,9 +33,26 @@ final class PersonHeroStatusLinesTests: XCTestCase {
 
         let lines = PersonHeroSection.statusLines(for: person, cadence: weekly, referenceDate: reference)
 
-        XCTAssertEqual(lines.lastTalked, "Last talked 10 days ago")
-        XCTAssertEqual(lines.nextDue, "Overdue by 3 days")
+        XCTAssertEqual(lines.lastInTouch, "Last in touch 10 days ago")
+        XCTAssertEqual(lines.nextDue, "3 days past due")
         XCTAssertTrue(lines.isOverdue)
+    }
+
+    func test_lastInTouch_namesTheMethod() {
+        var person = makePerson(lastTouchAt: daysAgo(21))
+        let expected: [(TouchMethod, String)] = [
+            (.text, "Last in touch 3 weeks ago, by text"),
+            (.call, "Last in touch 3 weeks ago, by phone"),
+            (.irl, "Last in touch 3 weeks ago, in person"),
+            (.email, "Last in touch 3 weeks ago, by email"),
+            (.facetime, "Last in touch 3 weeks ago, on FaceTime"),
+            (.other, "Last in touch 3 weeks ago"),
+        ]
+        for (method, text) in expected {
+            person.lastTouchMethod = method
+            let lines = PersonHeroSection.statusLines(for: person, cadence: weekly, referenceDate: reference)
+            XCTAssertEqual(lines.lastInTouch, text)
+        }
     }
 
     func test_overdueByOneDay_isSingular() {
@@ -43,7 +60,7 @@ final class PersonHeroStatusLinesTests: XCTestCase {
 
         let lines = PersonHeroSection.statusLines(for: person, cadence: weekly, referenceDate: reference)
 
-        XCTAssertEqual(lines.nextDue, "Overdue by 1 day")
+        XCTAssertEqual(lines.nextDue, "1 day past due")
         XCTAssertTrue(lines.isOverdue)
     }
 
@@ -63,7 +80,7 @@ final class PersonHeroStatusLinesTests: XCTestCase {
 
         let lines = PersonHeroSection.statusLines(for: person, cadence: weekly, referenceDate: reference)
 
-        XCTAssertEqual(lines.lastTalked, "Last talked 6 days ago")
+        XCTAssertEqual(lines.lastInTouch, "Last in touch 6 days ago")
         XCTAssertEqual(lines.nextDue, "Next due Jun 16")
         XCTAssertFalse(lines.isOverdue)
     }
@@ -73,7 +90,7 @@ final class PersonHeroStatusLinesTests: XCTestCase {
 
         let lines = PersonHeroSection.statusLines(for: person, cadence: weekly, referenceDate: reference)
 
-        XCTAssertEqual(lines.lastTalked, "Last talked yesterday")
+        XCTAssertEqual(lines.lastInTouch, "Last in touch yesterday")
         XCTAssertEqual(lines.nextDue, "Next due Jun 21")
         XCTAssertFalse(lines.isOverdue)
     }
@@ -85,7 +102,7 @@ final class PersonHeroStatusLinesTests: XCTestCase {
 
         let lines = PersonHeroSection.statusLines(for: person, cadence: weekly, referenceDate: reference)
 
-        XCTAssertEqual(lines.lastTalked, "Not logged yet")
+        XCTAssertEqual(lines.lastInTouch, "Not logged yet")
         XCTAssertEqual(lines.nextDue, "Next due Jun 20")
         XCTAssertFalse(lines.isOverdue)
         XCTAssertFalse(lines.accessibilityText.contains("All good"))
@@ -96,21 +113,21 @@ final class PersonHeroStatusLinesTests: XCTestCase {
 
         let lines = PersonHeroSection.statusLines(for: person, cadence: weekly, referenceDate: reference)
 
-        XCTAssertEqual(lines.lastTalked, "Not logged yet")
+        XCTAssertEqual(lines.lastInTouch, "Not logged yet")
         XCTAssertNil(lines.nextDue)
         XCTAssertFalse(lines.isOverdue)
     }
 
     // MARK: - Relative wording
 
-    func test_lastTalked_today() {
+    func test_lastInTouch_today() {
         let lines = PersonHeroSection.statusLines(
             for: makePerson(lastTouchAt: reference), cadence: weekly, referenceDate: reference
         )
-        XCTAssertEqual(lines.lastTalked, "Last talked today")
+        XCTAssertEqual(lines.lastInTouch, "Last in touch today")
     }
 
-    func test_lastTalked_weeksAndMonths() {
+    func test_lastInTouch_weeksAndMonths() {
         let monthly = Cadence(
             id: UUID(), name: "Monthly", frequencyDays: 30, warningDays: 5,
             colorHex: nil, isDefault: false, sortOrder: 1,
@@ -119,12 +136,12 @@ final class PersonHeroStatusLinesTests: XCTestCase {
         let threeWeeks = PersonHeroSection.statusLines(
             for: makePerson(lastTouchAt: daysAgo(21)), cadence: monthly, referenceDate: reference
         )
-        XCTAssertEqual(threeWeeks.lastTalked, "Last talked 3 weeks ago")
+        XCTAssertEqual(threeWeeks.lastInTouch, "Last in touch 3 weeks ago")
 
         let threeMonths = PersonHeroSection.statusLines(
             for: makePerson(lastTouchAt: daysAgo(95)), cadence: monthly, referenceDate: reference
         )
-        XCTAssertEqual(threeMonths.lastTalked, "Last talked 3 months ago")
+        XCTAssertEqual(threeMonths.lastInTouch, "Last in touch 3 months ago")
     }
 
     // MARK: - Paused / snoozed
@@ -152,7 +169,7 @@ final class PersonHeroStatusLinesTests: XCTestCase {
 
         let lines = PersonHeroSection.statusLines(for: person, cadence: weekly, referenceDate: reference)
 
-        XCTAssertEqual(lines.accessibilityText, "Last talked 10 days ago. Overdue by 3 days")
+        XCTAssertEqual(lines.accessibilityText, "Last in touch 10 days ago. 3 days past due")
     }
 
     // MARK: - Helpers

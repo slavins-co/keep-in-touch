@@ -256,11 +256,14 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
 
     /// Pure text rule for the Home summary line. Counts carry no color; the
     /// headline names the work, the detail the next wave.
-    static func summary(overdueCount: Int, dueSoonCount: Int, nextUp: NextUp?) -> HomeSummary? {
+    /// - Parameter soleOverdueName: the one past-due person's short name
+    ///   ("Say hello to Kate."); used only when `overdueCount` is 1.
+    static func summary(overdueCount: Int, dueSoonCount: Int, nextUp: NextUp?, soleOverdueName: String? = nil) -> HomeSummary? {
         func people(_ n: Int) -> String { n == 1 ? "1 person" : "\(n) people" }
         if overdueCount > 0 {
+            let who = overdueCount == 1 ? (soleOverdueName ?? people(1)) : people(overdueCount)
             return HomeSummary(
-                headline: "\(people(overdueCount)) to reach out to",
+                headline: who.hasSuffix(".") ? "Say hello to \(who)" : "Say hello to \(who).",
                 detail: dueSoonCount > 0 ? "\(dueSoonCount) more coming up soon" : nil
             )
         }
@@ -298,7 +301,20 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
                     .min { $0.daysUntilDue < $1.daysUntilDue }
             }
         }
-        summary = Self.summary(overdueCount: overduePeople.count, dueSoonCount: dueSoonPeople.count, nextUp: nextUp)
+        summary = Self.summary(
+            overdueCount: overduePeople.count,
+            dueSoonCount: dueSoonPeople.count,
+            nextUp: nextUp,
+            soleOverdueName: overduePeople.count == 1 ? overduePeople.first.map(Self.shortName(for:)) : nil
+        )
+    }
+
+    /// The nickname when one is set, otherwise the first name.
+    static func shortName(for person: Person) -> String {
+        if let nickname = person.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nickname.isEmpty {
+            return nickname
+        }
+        return person.displayName.split(separator: " ").first.map(String.init) ?? person.displayName
     }
 
     // MARK: - Fresh Start Prompt
@@ -314,7 +330,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
 
     /// Resets every tracked person's clock. Returns whether the write landed.
     /// On failure the error toast shows, no 30-day hold is recorded and the
-    /// prompt stays up, so the person can retry or choose "Not Now" (#441).
+    /// prompt stays up, so the person can retry or choose "Not now" (#441).
     @discardableResult
     func executeFreshStart() async -> Bool {
         let now = Date()

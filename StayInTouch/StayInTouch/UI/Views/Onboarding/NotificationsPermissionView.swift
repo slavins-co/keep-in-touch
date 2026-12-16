@@ -17,7 +17,7 @@ struct NotificationsPermissionView: View {
     var body: some View {
         OnboardingStepLayout(
             title: "Get a nudge when it's time",
-            message: "Keep In Touch reminds you when someone is due for a hello. You can change this anytime in Settings."
+            message: "A nudge when it's time to say hello. Change it anytime in Settings."
         ) {
             OnboardingHeroSymbol(systemName: "bell.badge")
         } actions: {

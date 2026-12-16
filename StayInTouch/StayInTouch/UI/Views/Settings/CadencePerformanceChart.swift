@@ -29,7 +29,7 @@ struct CadencePerformanceChart: View {
 
     private var sectionHeader: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-            Text("Performance vs Intent")
+            Text("Pace by frequency")
                 .font(DS.Typography.title)
             Text("Touches you logged vs. the target for each frequency.")
                 .font(DS.Typography.caption)
@@ -119,7 +119,7 @@ struct CadencePerformanceChart: View {
 
     private func rangeTooShortMessage(for row: StatsSnapshot.CadenceRow) -> String {
         let base = "Range shorter than \(row.frequencyDays)-day frequency"
-        return range == .days30 ? "\(base) — switch to 90 days to compare." : "\(base)."
+        return range == .days30 ? "\(base). Switch to 90 days to compare." : "\(base)."
     }
 
     private func accessibilityLabel(for row: StatsSnapshot.CadenceRow) -> String {

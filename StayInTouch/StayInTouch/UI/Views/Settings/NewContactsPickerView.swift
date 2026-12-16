@@ -77,7 +77,7 @@ struct NewContactsPickerView: View {
                     }
                 }
             }
-            .navigationTitle("Add Contacts")
+            .navigationTitle("Add contacts")
             .environment(\.editMode, .constant(.active))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

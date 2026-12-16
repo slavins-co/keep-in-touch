@@ -17,9 +17,10 @@ struct ContactRowStatus: Equatable {
         case overdue
     }
 
-    /// "Last talked 3 weeks ago" or "Not logged yet".
+    /// "Last in touch 3 weeks ago" or "Not logged yet".
     let lastLoggedText: String
-    /// "Overdue by 3 days", "Due tomorrow", "Due in 12 days", "Paused".
+    /// "3 days past due", "Due today", "Due tomorrow", "Due in 12 days",
+    /// "Paused". No section word: the section names the bucket.
     /// `nil` when no due date can be resolved.
     let dueText: String?
     let emphasis: Emphasis
@@ -66,7 +67,7 @@ struct ContactRowStatus: Equatable {
 
     private static func dueText(daysUntilDue days: Int) -> String {
         switch days {
-        case ..<0: return "Overdue by \(dayCount(-days))"
+        case ..<0: return "\(dayCount(-days)) past due"
         case 0: return "Due today"
         case 1: return "Due tomorrow"
         default: return "Due in \(dayCount(days))"
@@ -76,16 +77,16 @@ struct ContactRowStatus: Equatable {
     private static func lastLoggedText(daysSinceLogged: Int?) -> String {
         guard let days = daysSinceLogged else { return "Not logged yet" }
         switch days {
-        case ..<1: return "Last talked today"
-        case 1: return "Last talked yesterday"
-        case 2..<7: return "Last talked \(days) days ago"
+        case ..<1: return "Last in touch today"
+        case 1: return "Last in touch yesterday"
+        case 2..<7: return "Last in touch \(days) days ago"
         case 7..<60:
             let weeks = days / 7
-            return "Last talked \(weeks) \(weeks == 1 ? "week" : "weeks") ago"
+            return "Last in touch \(weeks) \(weeks == 1 ? "week" : "weeks") ago"
         case 60..<365:
             let months = max(2, monthsBetween(daysAgo: days))
-            return "Last talked \(months) months ago"
-        default: return "Last talked over a year ago"
+            return "Last in touch \(months) months ago"
+        default: return "Last in touch over a year ago"
         }
     }
 

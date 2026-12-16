@@ -4,7 +4,7 @@
 //
 //  Shared form rows used by `LogTouchModal` (creating a touch) and
 //  `EditTouchModal` (editing an existing touch). Covers the contiguous
-//  "Time of Day" + "Notes" pair plus the 500-char notes clamp that was
+//  "Time of day" + "Notes" pair plus the 500-char notes clamp that was
 //  duplicated across both modals (audit finding Q7, issue #313).
 //
 //  Why not also include the `TouchMethodPicker`? Both modals already
@@ -25,7 +25,7 @@ struct TouchTimeAndNotesFields: View {
     var notesCharacterLimit: Int = 500
 
     var body: some View {
-        Picker("Time of Day", selection: $selectedTimeOfDay) {
+        Picker("Time of day", selection: $selectedTimeOfDay) {
             Text("None").tag(TimeOfDay?.none)
             ForEach(TimeOfDay.allCases, id: \.self) { time in
                 Text(time.rawValue).tag(TimeOfDay?.some(time))
