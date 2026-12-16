@@ -82,6 +82,17 @@ private struct OnboardingStepChrome: ViewModifier {
             // Hiding the back button also disables swipe-back.
             .navigationBarBackButtonHidden(viewModel.isImporting || viewModel.isCompleting)
             .toolbarVisibility(step == .welcome ? .hidden : .automatic, for: .navigationBar)
+            .toolbar {
+                if step != .welcome {
+                    // Holds the middle of the bar for the one progress view
+                    // drawn over the stack, so no inline title shows under it.
+                    ToolbarItem(placement: .principal) {
+                        Color.clear
+                            .frame(width: OnboardingProgressView.barWidth, height: 1)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
     }
 }
 
@@ -91,12 +102,13 @@ private struct OnboardingProgressView: View {
     /// The inline navigation bar's row, so the bar sits level with the back
     /// button, where the principal toolbar item used to put it.
     static let barRowHeight: CGFloat = 44
+    static let barWidth: CGFloat = 140
 
     let fraction: Double
 
     var body: some View {
         ProgressView(value: fraction)
-            .frame(width: 140)
+            .frame(width: Self.barWidth)
             .motion(Motion.quick, value: fraction)
             .accessibilityLabel("Setup progress")
     }
