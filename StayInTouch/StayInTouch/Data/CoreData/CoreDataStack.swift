@@ -37,7 +37,9 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
     static func forLaunch(arguments: [String]) -> CoreDataStack {
         arguments.contains(uiTestingArgument)
             // Seeded like a fresh install, so onboarding can complete. A fresh
-            // install is never grandfathered, so seeding writes no Pro cache.
+            // install is never grandfathered, so in Debug and Release seeding
+            // writes no Pro cache; the Beta configuration caches Pro, as a
+            // real Beta install would.
             ? CoreDataStack(inMemory: true, shouldSeedDefaults: true)
             : CoreDataStack()
     }
