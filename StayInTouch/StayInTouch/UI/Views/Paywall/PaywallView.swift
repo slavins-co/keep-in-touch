@@ -2,12 +2,15 @@
 //  PaywallView.swift
 //  KeepInTouch
 //
-//  The single Pro upgrade screen (#351, layout and states #410). Presented from
-//  every gated feature via `PaywallTrigger` so the unlock experience is identical
-//  everywhere. Reads the shared `PurchaseManager` from the environment; dismisses
-//  itself once Pro is unlocked. The buy button reflects `productState` (loading,
-//  loaded with the StoreKit price, failed) and `purchaseState` (purchasing,
-//  restoring). Restore Purchases is here and in Settings.
+//  The single Pro upgrade screen (#351, layout and states #410, redesign #466).
+//  Presented from every gated feature via `PaywallTrigger` so the unlock
+//  experience is identical everywhere. Reads the shared `PurchaseManager` from
+//  the environment; dismisses itself once Pro is unlocked.
+//
+//  The purchase block (one status slot, the buy button at the StoreKit price,
+//  the one-time line and Restore) is pinned in `safeAreaBar` at every size,
+//  accessibility sizes included, so Ask to Buy's pending note is always in
+//  view (P24, I54). What it shows comes from `PaywallFooterContent`.
 //
 
 import SwiftUI
@@ -25,9 +28,8 @@ struct PaywallView: View {
 
     @EnvironmentObject private var purchaseManager: PurchaseManager
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let leadFeatures: [(icon: String, text: String)] = [
+    private let leadFeatures: [(icon: String, text: LocalizedStringKey)] = [
         ("infinity", "Everyone who matters, no 12-person limit"),
         (Symbols.groups, "Log a group catch-up at once"),
         (Symbols.stats, "See how you're keeping up"),
@@ -35,36 +37,20 @@ struct PaywallView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                    header
-                    features
-                    pledge
-                    // At accessibility sizes the footer scrolls with the content
-                    // so the price button never gets squeezed or truncated.
-                    if dynamicTypeSize.isAccessibilitySize {
-                        footer
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, DS.Spacing.xl)
-                .padding(.top, DS.Spacing.lg)
-                .padding(.bottom, DS.Spacing.md)
+            ScrollView { scrollContent }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(DS.Colors.background.ignoresSafeArea())
+            .safeAreaBar(edge: .bottom) {
+                PaywallPurchaseBlock(content: footerContent)
             }
-            .background(DS.Colors.pageBg.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) {
-                if !dynamicTypeSize.isAccessibilitySize {
-                    footer
-                        .padding(.horizontal, DS.Spacing.xl)
-                        .padding(.top, DS.Spacing.md)
-                        .padding(.bottom, DS.Spacing.sm)
-                        .background(DS.Colors.pageBg)
-                }
-            }
+            // The title is for VoiceOver and the app switcher; the hero stays
+            // the visible heading.
+            .navigationTitle("Keep In Touch Pro")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    closeButton
+                    Button(role: .close, action: close)
                 }
             }
         }
@@ -79,136 +65,153 @@ struct PaywallView: View {
         }
     }
 
+    private var footerContent: PaywallFooterContent {
+        PaywallFooterContent(
+            productState: purchaseManager.productState,
+            purchaseState: purchaseManager.purchaseState,
+            statusMessage: purchaseManager.statusMessage
+        )
+    }
+
     // MARK: - Content
+
+    private var scrollContent: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxl) {
+            header
+            features
+            Text("No ads, no account, no cloud.")
+                .font(DS.Typography.meta)
+                .foregroundStyle(DS.Colors.secondaryText)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DS.Spacing.xxl)
+        .padding(.top, DS.Spacing.sm)
+        .padding(.bottom, DS.Spacing.xxl)
+    }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             Text("A dozen friends, free.\nGot more people who matter?")
-                .font(.largeTitle.bold())
+                .font(DS.Typography.onboardingTitle)
                 .foregroundStyle(DS.Colors.primaryText)
                 .accessibilityAddTraits(.isHeader)
 
             Text("Pro unlocks the rest with one payment, and it's yours for good.")
-                .font(.body)
+                .font(DS.Typography.body)
                 .foregroundStyle(DS.Colors.secondaryText)
         }
     }
 
     private var features: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            ForEach(leadFeatures, id: \.text) { feature in
-                Label {
-                    Text(feature.text)
-                        .foregroundStyle(DS.Colors.primaryText)
-                } icon: {
-                    Image(systemName: feature.icon)
-                        .foregroundStyle(DS.Colors.accent)
-                }
-                .font(.body)
+        VStack(alignment: .leading, spacing: DS.Spacing.cardPadding) {
+            ForEach(leadFeatures, id: \.icon) { feature in
+                InfoLabel(feature.text, systemImage: feature.icon)
+                    .font(DS.Typography.body)
+                    .foregroundStyle(DS.Colors.primaryText)
             }
 
             Text("Plus backup import, custom frequencies and due dates, pausing people, and the full widget family.")
-                .font(.subheadline)
+                .font(DS.Typography.meta)
                 .foregroundStyle(DS.Colors.secondaryText)
         }
     }
 
-    private var pledge: some View {
-        Text("No ads, no account, no cloud. The alternative to charging you is selling you, and I won't.")
-            .font(.subheadline)
-            .foregroundStyle(DS.Colors.secondaryText)
+    private func close() {
+        AnalyticsService.track("pro.paywall_dismissed", parameters: ["source": source])
+        dismiss()
     }
+}
 
-    // MARK: - Footer
+// MARK: - Purchase block
 
-    private var footer: some View {
-        VStack(spacing: DS.Spacing.sm) {
-            if let message = purchaseManager.statusMessage {
-                Text(message)
-                    .font(.subheadline)
+/// The pinned bottom block: status slot, primary button, the one-time line and
+/// Restore. Every action goes straight to `PurchaseManager`.
+private struct PaywallPurchaseBlock: View {
+    let content: PaywallFooterContent
+
+    @EnvironmentObject private var purchaseManager: PurchaseManager
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            if let status = content.status {
+                Text(status)
+                    .font(DS.Typography.meta)
                     .foregroundStyle(DS.Colors.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            priceControl
+            primaryButton
 
             Text("One-time purchase. No subscription.")
                 .font(.footnote)
                 .foregroundStyle(DS.Colors.secondaryText)
-                .multilineTextAlignment(.center)
 
             restoreButton
         }
-        .motion(Motion.quick, value: purchaseManager.productState)
-        .motion(Motion.quick, value: purchaseManager.statusMessage)
-        .onChange(of: purchaseManager.statusMessage) { _, message in
-            if let message { AccessibilityAnnouncer.post(message) }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DS.Spacing.xxl)
+        .padding(.top, DS.Spacing.sm)
+        .padding(.bottom, DS.Spacing.xs)
+        // A solid ground in the page color (DESIGN.md Pinned bars), with a
+        // hairline at accessibility sizes, where scrolled text would
+        // otherwise show through the labels.
+        .background(DS.Colors.background)
+        .overlay(alignment: .top) {
+            if dynamicTypeSize.isAccessibilitySize {
+                Rectangle()
+                    .fill(DS.Colors.separator)
+                    .frame(height: 0.5)
+            }
+        }
+        .motion(Motion.quick, value: content)
+        .onChange(of: content.status) { _, status in
+            if let status { AccessibilityAnnouncer.post(status) }
         }
     }
 
     @ViewBuilder
-    private var priceControl: some View {
-        switch purchaseManager.productState {
-        case .failed:
-            VStack(spacing: DS.Spacing.sm) {
-                Text("Couldn't reach the App Store.")
-                    .font(.subheadline)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                    .multilineTextAlignment(.center)
-
-                Button {
-                    Task { await purchaseManager.retryProductLoad() }
-                } label: {
-                    Text("Try again")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(purchaseManager.isProcessing)
-                .accessibilityLabel("Try again to load the price")
-            }
-
-        case .loading:
-            Button {} label: {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .onInkProminentLabel()
-            .controlSize(.large)
-            .disabled(true)
-            .accessibilityLabel("Loading price")
-
-        case .loaded(let product):
+    private var primaryButton: some View {
+        switch content.primary {
+        case .buy(let title):
             Button {
                 Task { await purchaseManager.purchase() }
             } label: {
-                SwiftUI.Group {
-                    if purchaseManager.purchaseState == .purchasing {
-                        ProgressView()
-                    } else if purchaseManager.purchaseState == .unlocking {
-                        Text("Unlocking Pro...")
-                    } else {
-                        Text("Unlock Pro for \(product.displayPrice)")
-                            .multilineTextAlignment(.center)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 44)
+                // Wraps instead of truncating at accessibility sizes: the
+                // price must always show (I54).
+                Text(title)
+                    .font(DS.Typography.button)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .onInkProminentLabel()
+            .buttonBorderShape(.capsule)
             .controlSize(.large)
-            .disabled(purchaseManager.isProcessing || purchaseManager.isPurchasePending)
-            .accessibilityLabel(buyAccessibilityLabel(for: product))
-        }
-    }
+            .onInkProminentLabel()
+            .accessibilityLabel(title)
 
-    private func buyAccessibilityLabel(for product: ProProduct) -> String {
-        switch purchaseManager.purchaseState {
-        case .purchasing: "Purchasing"
-        case .unlocking: "Unlocking Pro"
-        default: "Unlock Pro for \(product.displayPrice)"
+        case .waiting(let title):
+            PaywallBusyCapsule(title: title, showsSpinner: false)
+
+        case .busy(let words):
+            PaywallBusyCapsule(title: words, showsSpinner: true)
+
+        case .retry:
+            Button {
+                Task { await purchaseManager.retryProductLoad() }
+            } label: {
+                Text("Try again")
+                    .font(DS.Typography.button)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityLabel("Try again to load the price")
         }
     }
 
@@ -216,28 +219,57 @@ struct PaywallView: View {
         Button {
             Task { await purchaseManager.restore() }
         } label: {
-            SwiftUI.Group {
-                if purchaseManager.purchaseState == .restoring {
-                    ProgressView()
-                } else {
-                    Text("Restore purchases")
-                }
-            }
-            .frame(minHeight: 44)
+            Text("Restore purchases")
+                .font(DS.Typography.button)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: DS.Spacing.tapTarget, alignment: .leading)
+                .contentShape(.rect)
         }
         .buttonStyle(.borderless)
-        .disabled(purchaseManager.isProcessing)
-        .accessibilityLabel(
-            purchaseManager.purchaseState == .restoring ? "Restoring purchases" : "Restore purchases"
-        )
+        .disabled(!content.restoreEnabled)
     }
+}
 
-    private var closeButton: some View {
-        Button(role: .close, action: close)
+/// The primary slot while buying is blocked: a readable label (and a spinner
+/// while something is in flight) on a quiet capsule, instead of a disabled
+/// ink button whose gray label is hard to read (P24). VoiceOver reads it as a
+/// dimmed button.
+private struct PaywallBusyCapsule: View {
+    let title: String
+    let showsSpinner: Bool
+
+    /// The height of a large capsule button at the default size, so the
+    /// slot doesn't jump; larger text grows it through the padding.
+    private let minHeight: CGFloat = 50
+
+    var body: some View {
+        Button {} label: {
+            HStack(spacing: DS.Spacing.sm) {
+                if showsSpinner {
+                    ProgressView()
+                        .tint(DS.Colors.secondaryText)
+                }
+                Text(title)
+                    .font(DS.Typography.button)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(DS.Colors.secondaryText)
+            .padding(.vertical, DS.Spacing.md)
+            .padding(.horizontal, DS.Spacing.lg)
+            .frame(maxWidth: .infinity, minHeight: minHeight)
+            .background(Color(.tertiarySystemFill), in: .capsule)
+        }
+        .buttonStyle(PaywallStaticButtonStyle())
+        .disabled(true)
+        .accessibilityLabel(title)
     }
+}
 
-    private func close() {
-        AnalyticsService.track("pro.paywall_dismissed", parameters: ["source": source])
-        dismiss()
+/// Draws the label as is, never dimmed: the capsule's colors already say
+/// "not now", and the label stays readable.
+private struct PaywallStaticButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
