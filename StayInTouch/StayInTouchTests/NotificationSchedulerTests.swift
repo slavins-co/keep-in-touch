@@ -404,7 +404,7 @@ final class NotificationSchedulerTests: XCTestCase {
     // MARK: - Voice (P33)
 
     func testDailyTitles_followVoiceTable() {
-        XCTAssertEqual(DailyNotificationType.overdue.title, "Say hello")
+        XCTAssertEqual(DailyNotificationType.overdue.title, "Reach out")
         XCTAssertEqual(DailyNotificationType.dueToday.title, "Due today")
         XCTAssertEqual(DailyNotificationType.dueSoon.title, "Coming up")
     }
