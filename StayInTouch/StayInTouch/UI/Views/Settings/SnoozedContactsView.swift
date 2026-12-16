@@ -26,7 +26,7 @@ struct SnoozedContactsView: View {
                             .font(DS.Typography.contactName)
                         Spacer()
                         if let snoozedUntil = person.snoozedUntil {
-                            Text("Snoozed until \(snoozedUntil.formatted(date: .abbreviated, time: .omitted))")
+                            Text("Snoozed until \(snoozedUntil.shortDisplay())")
                                 .font(DS.Typography.caption)
                                 .foregroundStyle(DS.Colors.secondaryText)
                         }
@@ -35,7 +35,7 @@ struct SnoozedContactsView: View {
                 .tag(person.id)
             }
         }
-        .navigationTitle("Snoozed Contacts")
+        .navigationTitle("Snoozed contacts")
         // Hide the tab bar on this pushed sub-screen so the bottom-bar bulk
         // actions aren't obscured by the floating tab bar (iOS 26).
         .toolbarVisibility(.hidden, for: .tabBar)
@@ -44,22 +44,22 @@ struct SnoozedContactsView: View {
                 EditButton()
             }
             ToolbarItem(placement: .bottomBar) {
-                Button("Un-snooze All") {
+                Button("Remove all snoozes") {
                     unsnoozeTargets = viewModel.people
                     showUnsnoozeConfirm = true
                 }
                 .disabled(viewModel.people.isEmpty)
             }
             ToolbarItem(placement: .bottomBar) {
-                Button("Un-snooze Selected") {
+                Button("Remove selected") {
                     unsnoozeTargets = viewModel.people.filter { selection.contains($0.id) }
                     showUnsnoozeConfirm = true
                 }
                 .disabled(selection.isEmpty)
             }
         }
-        .alert("Un-snooze these contacts?", isPresented: $showUnsnoozeConfirm) {
-            Button("Un-snooze") {
+        .alert("Remove these snoozes?", isPresented: $showUnsnoozeConfirm) {
+            Button("Remove snoozes") {
                 viewModel.unsnooze(unsnoozeTargets)
                 cleanupAfterUnsnooze()
             }

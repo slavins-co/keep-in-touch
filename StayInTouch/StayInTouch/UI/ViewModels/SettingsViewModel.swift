@@ -307,7 +307,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func sendTestNotification() async {
         let content = UNMutableNotificationContent()
-        content.title = "Test Notification"
+        content.title = "Test notification"
         content.body = "Keep In Touch test notification."
         content.sound = .default
         content.userInfo = [

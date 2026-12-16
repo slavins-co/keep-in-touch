@@ -36,7 +36,7 @@ struct PausedContactsView: View {
                 .tag(person.id)
             }
         }
-        .navigationTitle("Paused Contacts")
+        .navigationTitle("Paused contacts")
         // Hide the tab bar on this pushed sub-screen so the bottom-bar bulk
         // actions aren't obscured by the floating tab bar (iOS 26).
         .toolbarVisibility(.hidden, for: .tabBar)
@@ -45,14 +45,14 @@ struct PausedContactsView: View {
                 EditButton()
             }
             ToolbarItem(placement: .bottomBar) {
-                Button("Resume All") {
+                Button("Resume all") {
                     resumeTargets = viewModel.people
                     showResumePrompt = true
                 }
                 .disabled(viewModel.people.isEmpty)
             }
             ToolbarItem(placement: .bottomBar) {
-                Button("Resume Selected") {
+                Button("Resume selected") {
                     resumeTargets = viewModel.people.filter { selection.contains($0.id) }
                     showResumePrompt = true
                 }
@@ -64,7 +64,7 @@ struct PausedContactsView: View {
                 viewModel.resume(resumeTargets, lastTouchAt: Date())
                 cleanupAfterResume()
             }
-            Button("Pick Date") {
+            Button("Pick a date") {
                 pickedDate = Date()
                 showDatePicker = true
             }

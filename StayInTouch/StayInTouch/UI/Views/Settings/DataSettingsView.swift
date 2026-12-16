@@ -101,12 +101,12 @@ struct DataSettingsView: View {
                 )
             }
         }
-        .alert("Import Complete", isPresented: $showImportSuccessAlert) {
+        .alert("Import complete", isPresented: $showImportSuccessAlert) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(importResultMessage)
         }
-        .alert("Import Failed", isPresented: $showImportErrorAlert) {
+        .alert("Import failed", isPresented: $showImportErrorAlert) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(importResultMessage)
@@ -147,9 +147,9 @@ struct DataSettingsView: View {
             Button {
                 showExportFormatPicker = true
             } label: {
-                Label("Export Contacts", systemImage: "square.and.arrow.up")
+                Label("Export contacts", systemImage: "square.and.arrow.up")
             }
-            .confirmationDialog("Export Format", isPresented: $showExportFormatPicker) {
+            .confirmationDialog("Export format", isPresented: $showExportFormatPicker) {
                 ForEach(ExportFormat.allCases, id: \.self) { format in
                     Button(format.displayName) {
                         let urls = viewModel.exportContacts(format: format)
@@ -170,7 +170,7 @@ struct DataSettingsView: View {
                     paywallTrigger = PaywallTrigger(source: "import")
                 }
             } label: {
-                Label("Import Contacts", systemImage: "square.and.arrow.down")
+                Label("Import contacts", systemImage: "square.and.arrow.down")
             }
 
             if viewModel.isImporting {
@@ -182,7 +182,7 @@ struct DataSettingsView: View {
                 }
             }
         } header: {
-            Text("Export & Import")
+            Text("Export and import")
         }
     }
 
@@ -194,12 +194,12 @@ struct DataSettingsView: View {
                 get: { viewModel.settings.analyticsEnabled },
                 set: { viewModel.setAnalyticsEnabled($0) }
             )) {
-                Label("Anonymous Usage Analytics", systemImage: "shield.checkered")
+                Label("Anonymous usage analytics", systemImage: "shield.checkered")
             }
         } header: {
             Text("Privacy")
         } footer: {
-            Text("Your relationship data lives on your device and is never sent to us. Anonymous usage statistics (no names, no contact data) help improve the app - turn them off anytime.")
+            Text("Your relationship data lives on your device and is never sent to us. Anonymous usage statistics (no names, no contact data) help improve the app. Turn them off anytime.")
                 .font(DS.Typography.caption)
                 .foregroundStyle(DS.Colors.secondaryText)
         }

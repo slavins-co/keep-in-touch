@@ -14,7 +14,7 @@ struct WelcomeView: View {
     var body: some View {
         OnboardingStepLayout(
             title: "Keep In Touch",
-            message: "Remember to reach out to the people who matter."
+            message: "Tells you when it's time to say hello to the people who matter. All of it stays on this phone."
         ) {
             // The app icon is not in the asset catalog as an image set, so the
             // hero is the app's own people symbol.
@@ -27,7 +27,7 @@ struct WelcomeView: View {
             }
         } actions: {
             Button(action: viewModel.goToContactsPermission) {
-                OnboardingPrimaryLabel(title: "Get Started")
+                OnboardingPrimaryLabel(title: "Get started")
             }
             .buttonStyle(.borderedProminent)
             .onInkProminentLabel()

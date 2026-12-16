@@ -20,7 +20,7 @@ struct PersonTouchHistorySection: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if viewModel.touchEvents.count > 3 {
-                    Button(showFullHistory ? "Hide" : "See All") {
+                    Button(showFullHistory ? "Hide" : "See all") {
                         showFullHistory.toggle()
                     }
                     .font(DS.Typography.caption)

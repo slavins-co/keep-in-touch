@@ -21,7 +21,7 @@ struct AddContactsToCadenceView: View {
             List(available, id: \.id, selection: $selection) { person in
                 Text(person.displayName)
             }
-            .navigationTitle("Add Contacts")
+            .navigationTitle("Add contacts")
             .environment(\.editMode, .constant(.active))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

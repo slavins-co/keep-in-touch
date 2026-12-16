@@ -40,7 +40,7 @@ struct PersonSettingsSection: View {
                 HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: "gearshape")
                         .foregroundStyle(DS.Colors.settingsGearIcon)
-                    Text("Contact Settings")
+                    Text("Contact settings")
                         .font(DS.Typography.settingsHeaderTitle)
                         .foregroundStyle(DS.Colors.settingsTitle)
                     Spacer()
@@ -54,7 +54,7 @@ struct PersonSettingsSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Contact Settings")
+            .accessibilityLabel("Contact settings")
             .accessibilityHint(settingsExpanded ? "Collapses settings" : "Expands settings")
             .tutorialAnchor(TutorialAnchor.personMenuButton)
             .tutorialScrollID(TutorialAnchor.personMenuButton, isPreview: viewModel.isPreview)
@@ -120,7 +120,7 @@ struct PersonSettingsSection: View {
         if purchaseManager.isPro || viewModel.person.customDueDate != nil {
             settingsRowCustomDueDateActive
         } else {
-            proLockedRow("Set A Reminder Date", source: "custom_due_date")
+            proLockedRow("Set a reminder date", source: "custom_due_date")
         }
     }
 
@@ -129,7 +129,7 @@ struct PersonSettingsSection: View {
         if purchaseManager.isPro || viewModel.person.customBreachTime != nil {
             settingsRowNotificationTimeActive
         } else {
-            proLockedRow("Custom Notification Time", source: "custom_notification_time")
+            proLockedRow("Custom notification time", source: "custom_notification_time")
         }
     }
 
@@ -149,7 +149,7 @@ struct PersonSettingsSection: View {
         if purchaseManager.isPro || viewModel.person.isPaused {
             settingsRowPauseTrackingActive
         } else {
-            proLockedRow("Pause Tracking", source: "pause")
+            proLockedRow("Pause tracking", source: "pause")
         }
     }
 
@@ -175,12 +175,12 @@ struct PersonSettingsSection: View {
 
     private var settingsRowCustomDueDateActive: some View {
         HStack {
-            Text("Set A Reminder Date")
+            Text("Set a reminder date")
                 .font(DS.Typography.settingsRowLabel)
                 .foregroundStyle(DS.Colors.settingsItemLabel)
             Spacer()
             if let customDue = viewModel.person.customDueDate {
-                Text(customDue.formatted(date: .abbreviated, time: .omitted))
+                Text(customDue.shortDisplay())
                     .font(DS.Typography.settingsRowLabel)
                     .foregroundStyle(DS.Colors.settingsItemValue)
                 Button("Clear") { viewModel.clearCustomDueDate() }
@@ -212,7 +212,7 @@ struct PersonSettingsSection: View {
                     .foregroundStyle(DS.Colors.settingsItemLabel)
                 Spacer()
                 if viewModel.person.isSnoozed(), let snoozedUntil = viewModel.person.snoozedUntil {
-                    Text("Until \(snoozedUntil.formatted(date: .abbreviated, time: .omitted))")
+                    Text("Until \(snoozedUntil.shortDisplay())")
                         .font(DS.Typography.settingsRowLabel)
                         .foregroundStyle(DS.Colors.secondaryText)
                     Button("Remove") { viewModel.clearSnooze() }
@@ -272,11 +272,11 @@ struct PersonSettingsSection: View {
             get: { viewModel.person.birthdayNotificationsEnabled },
             set: { viewModel.setBirthdayNotificationsEnabled($0) }
         )) {
-            Text("Birthday Notifications")
+            Text("Birthday notifications")
                 .font(DS.Typography.settingsRowLabel)
                 .foregroundStyle(DS.Colors.settingsItemLabel)
         }
-        .accessibilityLabel("Birthday Notifications for \(viewModel.person.displayName)")
+        .accessibilityLabel("Birthday notifications for \(viewModel.person.displayName)")
         .accessibilityHint("Sends a reminder on this contact's birthday")
         .frame(minHeight: DS.Spacing.menuRowHeight)
     }
@@ -325,7 +325,7 @@ struct PersonSettingsSection: View {
                 onAction(.reminderTimePicker)
             } label: {
                 HStack {
-                    Text("Custom Notification Time")
+                    Text("Custom notification time")
                         .font(DS.Typography.settingsRowLabel)
                         .foregroundStyle(DS.Colors.settingsItemLabel)
                     Spacer()
@@ -357,7 +357,7 @@ struct PersonSettingsSection: View {
             get: { viewModel.person.notificationsMuted },
             set: { viewModel.setNotificationsMuted($0) }
         )) {
-            Text("Mute Notifications")
+            Text("Mute notifications")
                 .font(DS.Typography.settingsRowLabel)
                 .foregroundStyle(DS.Colors.settingsItemLabel)
         }
@@ -375,7 +375,7 @@ struct PersonSettingsSection: View {
                 }
             }
         )) {
-            Text("Pause Tracking")
+            Text("Pause tracking")
                 .font(DS.Typography.settingsRowLabel)
                 .foregroundStyle(DS.Colors.settingsItemLabel)
         }
@@ -384,7 +384,7 @@ struct PersonSettingsSection: View {
 
     private var settingsRowRemoveContact: some View {
         Button { onAction(.removeConfirm) } label: {
-            Text("Remove Contact")
+            Text("Remove contact")
                 .font(DS.Typography.settingsRowLabel)
                 .foregroundStyle(DS.Colors.settingsRemoveText)
                 .frame(maxWidth: .infinity, alignment: .center)

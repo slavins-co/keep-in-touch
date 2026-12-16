@@ -80,7 +80,7 @@ struct TouchMethodPicker: View {
             selectedSecondary.map { "More, currently \($0.displayName)" } ?? "More connection types"
         )
         .accessibilityAddTraits(selectedSecondary != nil ? .isSelected : [])
-        .accessibilityHint("Opens picker with FaceTime, Email, and Other")
+        .accessibilityHint("Shows FaceTime, Email and Other")
     }
 
     private func tileLabel(icon: String, text: String, isSelected: Bool) -> some View {

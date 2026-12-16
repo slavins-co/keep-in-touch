@@ -48,7 +48,7 @@ struct ManageGroupsView: View {
                 }
             }
         }
-        .navigationTitle("Manage Groups")
+        .navigationTitle("Groups")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -81,7 +81,7 @@ struct ManageGroupsView: View {
                 onCancel: { showNewGroup = false }
             )
         }
-        .alert("Delete Group?", isPresented: $showDeleteConfirm) {
+        .alert("Delete group?", isPresented: $showDeleteConfirm) {
             Button("Delete", role: .destructive) {
                 if let target = deleteTarget {
                     Haptics.medium()

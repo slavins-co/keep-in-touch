@@ -44,7 +44,7 @@ struct SettingsView: View {
             showLimitedAccess: $showLimitedAccessAlert,
             showContactsSettings: $showContactsSettingsAlert
         )
-        .alert("Reset Feature Tips?", isPresented: $showResetTipsConfirm) {
+        .alert("Reset feature tips?", isPresented: $showResetTipsConfirm) {
             Button("Reset", role: .destructive) { viewModel.resetFeatureTips() }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -212,7 +212,7 @@ struct SettingsView: View {
             }
 
             if let lastSync = viewModel.settings.lastContactsSyncAt {
-                Text("Last sync: \(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                Text("Last synced \(lastSync.shortDisplay()), \(lastSync.formatted(date: .omitted, time: .shortened))")
                     .font(DS.Typography.metadata)
                     .foregroundStyle(DS.Colors.secondaryText)
             }
@@ -390,11 +390,11 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             Link(destination: supportURL) {
-                rowLabel("Contact Support", systemImage: SettingsSymbol.contactSupport)
+                rowLabel("Contact support", systemImage: SettingsSymbol.contactSupport)
             }
 
             Link(destination: Self.privacyPolicyURL) {
-                rowLabel("Privacy Policy", systemImage: SettingsSymbol.privacyPolicy)
+                rowLabel("Privacy policy", systemImage: SettingsSymbol.privacyPolicy)
             }
         } header: {
             Text("About")
