@@ -7,8 +7,11 @@
 
 import SwiftUI
 
+/// Month and day. Pushed inside the Contact Settings sheet (P20, `isPushed`),
+/// or a sheet of its own from the detail's birthday line.
 struct BirthdayEditorSheet: View {
     let birthday: Birthday?
+    let isPushed: Bool
     let onSave: (Birthday) -> Void
     let onClear: () -> Void
 
@@ -16,8 +19,14 @@ struct BirthdayEditorSheet: View {
     @State private var selectedDay: Int
     @Environment(\.dismiss) private var dismiss
 
-    init(birthday: Birthday?, onSave: @escaping (Birthday) -> Void, onClear: @escaping () -> Void) {
+    init(
+        birthday: Birthday?,
+        isPushed: Bool = false,
+        onSave: @escaping (Birthday) -> Void,
+        onClear: @escaping () -> Void
+    ) {
         self.birthday = birthday
+        self.isPushed = isPushed
         self.onSave = onSave
         self.onClear = onClear
         let now = Date()
@@ -27,46 +36,57 @@ struct BirthdayEditorSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Picker("Month", selection: $selectedMonth) {
-                    ForEach(1...12, id: \.self) { month in
-                        Text(Self.monthNames[month - 1]).tag(month)
+        if isPushed {
+            editor
+        } else {
+            NavigationStack {
+                editor
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { dismiss() }
+                        }
                     }
-                }
+            }
+            .presentationDetents([.medium])
+        }
+    }
 
-                Picker("Day", selection: $selectedDay) {
-                    ForEach(1...daysInMonth, id: \.self) { day in
-                        Text("\(day)").tag(day)
-                    }
-                }
-                .onChange(of: selectedMonth) {
-                    let maxDay = daysInMonth
-                    if selectedDay > maxDay {
-                        selectedDay = maxDay
-                    }
-                }
-
-                if birthday != nil {
-                    Button("Remove birthday", role: .destructive) {
-                        onClear()
-                    }
+    private var editor: some View {
+        Form {
+            Picker("Month", selection: $selectedMonth) {
+                ForEach(1...12, id: \.self) { month in
+                    Text(Self.monthNames[month - 1]).tag(month)
                 }
             }
-            .navigationTitle("Birthday")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+
+            Picker("Day", selection: $selectedDay) {
+                ForEach(1...daysInMonth, id: \.self) { day in
+                    Text("\(day)").tag(day)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave(Birthday(month: selectedMonth, day: selectedDay, year: nil))
-                    }
+            }
+            .onChange(of: selectedMonth) {
+                let maxDay = daysInMonth
+                if selectedDay > maxDay {
+                    selectedDay = maxDay
+                }
+            }
+
+            if birthday != nil {
+                Button("Remove birthday", role: .destructive) {
+                    onClear()
                 }
             }
         }
-        .presentationDetents([.medium])
+        .navigationTitle("Birthday")
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(DS.Colors.ink)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    onSave(Birthday(month: selectedMonth, day: selectedDay, year: nil))
+                }
+            }
+        }
     }
 
     private var daysInMonth: Int {
