@@ -1,0 +1,312 @@
+# Keep In Touch design
+
+The entry point for how Keep In Touch looks, reads and moves. Read it before any UI change. Motion rules: `design/motion.md`. Reference screens: `design/references/`. What must not change: `design/audits/2026-12-14-invariants.md` (the I-numbers below). The decisions behind this file are rows R1.1-R1.3, H1-H6 and P4 of `tasks/plans/2026-12-14-design-audit.md`, and the Round 2 rulings at the top of `design/audits/2026-12-15-proposals.md`. Prototype: `StayInTouch/StayInTouch/DesignLab/DLHybrid.swift` on `design-lab` (DEBUG only, never merges); renders in `docs/screens/2026-12-15-design-audit/hybrid/`. Round 2's after states: `DesignLab/DLAfter*.swift` on the same branch; renders in `docs/screens/2026-12-15-design-audit/proposals/`.
+
+**Purpose:** convey, then act. Home answers "whose turn is it to reach out?" The main action is logging a touch. Everything else (settings, stats, paywall) is quieter.
+**Mode:** working, with an editorial voice. Apple restraint: one accent, color only for past due, system controls. The editorial part is the serif, the register and the stamps.
+
+**The idea:** a letter book, the ledger a correspondent kept of letters sent and received, where the only question is whose turn it is to write. Each person is a postage stamp on its pages, and the latest touch cancels that stamp with a dated postmark. From the Letter book direction: the register instead of cards, New York for names, headlines and dates, a days column, the ledger in history. From the Postmark direction: the perforated stamp in place of round avatars, and one postmark, on person detail.
+
+Precedence: Brad's words, then `~/.claude/rules/design.md`, then this file, then any skill. A UI change this file doesn't cover updates it in the same PR. A change to a behavior or a UI flow goes to Brad in its own artifact first (R1.2).
+
+Labels used below: "today" is what `main` ships (`bd4f80d`). Everything else is decided: H1-H6, the phase A prototype, and Round 2, whose 39 proposals Brad accepted on 2026-12-15, with values the Round 2 prototypes filled in (named by their `DLAfter*.swift` constants).
+
+Worked example: `~/Developer/slavins-co/package-tracker/design/DESIGN.md` (Inbound).
+
+## States
+
+One headline per state, in plain words; color comes after the words. Brick (`pastDue`) appears on past-due lines only. "Past due" means the overdue bucket, which includes due today: the status function counts `daysUntilDue` <= 0 as overdue (I23).
+
+### Home
+
+| State | Headline | Primary info | Secondary info | Status color |
+|---|---|---|---|---|
+| Someone past due | "Say hello to 3 people."; one person: "Say hello to Kate." (the nickname when one is set, otherwise the first name; today "3 people to reach out to") | "Say hello" rows: "11 days past due" or "Due today", with no section word on the row; each row's VoiceOver label keeps "Say hello" | Subline "2 more coming up soon" (today) | Brick on each past-due row's status line, "Due today" included. Not on the headline. |
+| Due soon only | "2 people coming up soon" (today) | "Coming up" rows: "Due tomorrow", "Due in 3 days" | none | no |
+| Nobody due | "Next up: Kate Bell, in 4 days" (today) | "Later" rows: "Due in 12 days", "Snoozed" | none | no |
+| Caught up | "All caught up." (today) | "No one needs a nudge today." | "Later" rows | no |
+| Searching or filtering | no headline (today) | matching rows; while searching or filtering by group, a groups line under the status, so a match by group shows why (Q2) | | no |
+| No one tracked | "No people yet" (today) | "Add the people you want to keep in touch with." | Add from Contacts | no |
+| Filter matches nobody | "No matches" (today) | "No one matches these filters." | Clear filters | no |
+| Search matches nobody | system search empty state (today) | | | no |
+| Contacts denied, after Add from Contacts | alert "Contacts Access Required" (today) | "Enable Contacts access in Settings to import contacts." | Open Settings, Cancel | no |
+| Fresh start | "Welcome back" or "Feeling behind?" (today both end in "!" and use title case) | today's body | Start fresh, Not now (today "Start Fresh", "Not Now"). Stays a full-screen cover, so only "Not now" starts the 30-day hold (P13). | no |
+| Row: birthday today | the name, then `gift` in secondary text | VoiceOver adds "birthday today" (today) | The subline may name it: "Anna's birthday is today." | no |
+| Row: snoozed | "Snoozed" (today), in "Later" | | | no |
+| Row: nothing logged | days column "–" | | | no |
+
+- Caught up shows only when nobody is due, someone has a logged touch, no search or filter is on, and there is no Next up line, which in practice means everyone left is snoozed (`HomeViewModel.showsAllCaughtUpBanner`). It never claims the user reached out to anyone (I27).
+- Sections: "Say hello" (today "Reach out"), "Coming up" (today), "Later" (today). The section names the bucket, so its rows say only "11 days past due" or "Due today". The prototype's "This week" is out: due soon comes from each cadence's `warningDays` (Quarterly warns 10 days ahead, and a custom cadence up to its frequency minus 1), so "this week" can be false.
+- The days column counts calendar days since `lastTouchAt` only, never the cadence anchor (I27).
+- Paused people are not on Home (I12). On the Contacts tab their row says "Paused".
+
+### Person detail
+
+| State | Headline (New York) | Body (SF Pro, secondary) | Stamp | Status color |
+|---|---|---|---|---|
+| Past due | "Time to say hello." (today "Overdue by 9 days" in red) | "9 days past due. Last in touch 3 weeks ago, by text." | cancelled by the latest postmark | Brick on the headline |
+| Due today | "Time to say hello." (today "Due today" in red) | "Due today. Last in touch 2 weeks ago, by phone." | cancelled | Brick on the headline |
+| Due soon or on track | "Next due Jan 13." (today's words) | "Last in touch 5 days ago, by email." | cancelled | no |
+| Nothing logged | "Next due Jan 13." | "Not logged yet." (today) | not cancelled: no postmark | no |
+| Paused | "Tracking paused." (today: a "Paused" line plus a gray "Tracking paused" banner) | Resume, in ink | cancelled | no |
+| Snoozed | "Snoozed until Jan 13." (today) | the last-in-touch line | cancelled | no |
+| Contact unavailable | "Contact unavailable" with `exclamationmark.triangle` in secondary text (today black text on an orange fill) | "This contact may have been deleted or merged." Link to Contact and Remove, in ink; Remove asks first (P21). Quick actions disabled (I4). | initials, no photo | no |
+| Birthday | a "Birthday Jan 13" line with `gift`, in ink, opens the editor (today); "Birthday today" on the day | | | no |
+| No touches yet | the ledger says "No connections yet" (today) | | | no |
+
+- "Last in touch" replaces today's "Last talked": a text or an email isn't talking. Method phrases: Text "by text", Call "by phone", In person "in person", Email "by email", FaceTime "on FaceTime", Other: no phrase. Siri's `loggedPhrase` strings are separate and stay (I60).
+- Numbers are digits everywhere, sentences included ("9 days past due"). The prototype's spelled-out "Nine" is dropped so the body matches the days column.
+- The subtitle reads groups, then the cadence by its own name: "Friend. Bi-Weekly." Cadence names are the user's data and can be renamed, so the prototype's "Every two weeks" isn't derived from them.
+
+### Onboarding and widgets
+
+| Screen | State | Headline | Primary info | Secondary info | Status color |
+|---|---|---|---|---|---|
+| Onboarding | Contacts denied | "Keep In Touch starts with Contacts" (today) | Description, two lines at most (H6; today's runs three, rewrite under Voice) | Allow Access or Open Settings; Try with sample data; Continue without contacts | no |
+| Onboarding | Contacts partly shared | (step title, today) | "You shared only some contacts. Add the people you want to keep up with." | | no |
+| Onboarding | No one in Contacts | "No one in Contacts yet" | "You can add people later from Settings." (Voice, onboarding copy) | Continue pinned; Add people as a regular button (P23) | no |
+| Overdue widget | Caught up | "All caught up. No one needs a nudge today." (today, shared with Home) | | | no |
+| Overdue widget | Nothing logged yet | "No one is due yet" (today) | | | no |
+| Overdue widget | People to reach | none; the rows are the content | up to 3 rows: stamp, name, due words with no section word ("5 days past due", "Due today", "Due tomorrow") | birthdays fill free rows (I46) | Brick on past-due words, "Due today" included. Today's red and orange avatar rings go. |
+| Birthday widget | | "Birthday tomorrow", "Birthdays today", "Birthday upcoming" (today) | "No birthdays this week" (today) | | no |
+| Lock Screen widgets | | Inline "2 past due, Kate next" (today "2 overdue · Kate next"). Rectangular: the name, then "5 days past due", then "and 2 more" (today "Kate / 5 overdue · 2 more"). No stamps (monochrome and too small). | | | none; the ring's filled fraction carries status (I57) |
+
+On tinted and clear home screens color collapses, so meaning lives in the words ("5 days past due", "Due today"), never in color alone (I57).
+
+## Type
+
+System faces only (P4): New York, Apple's serif, through `Font.Design.serif`, and SF Pro at its standard, Condensed and Compressed widths. Nothing is bundled, so no license file ships. Every text role uses a text style, so Dynamic Type works with no extra code. Sizes are at the default Large setting and at AX5, from the HIG's Dynamic Type table.
+
+| Role | Face | Large size / weight | Text style (`relativeTo`) | AX5 | Notes |
+|---|---|---|---|---|---|
+| Home headline | New York | 34 bold | largeTitle | 60 | One sentence with a period. Hidden while searching or filtering. |
+| Person name on detail, onboarding title | New York | 34 bold | largeTitle | 60 | |
+| Detail status headline | New York | 22 semibold | title2 | 56 | "Time to say hello." in brick when past due or due today. |
+| Row name | New York | 20 semibold | title3 | 55 | Up to 2 lines; wraps, never truncates to "(…". |
+| Days column number | New York | 22 regular, `monospacedDigit()`, `secondaryText` | title2 | 56 | "days" sits under it. Secondary, so the brick status line leads (Q7). |
+| Ledger date | New York | 17 regular, `monospacedDigit()`, secondary | body | 53 | "Nov 21" in a 64 pt column. |
+| Ledger year heading | New York | 17 semibold, `monospacedDigit()` | headline | 53 | "2025", only where the year changes; a header for VoiceOver. |
+| P.S. mark, note for next time | New York | 17 bold in ink; 17 italic | headline; body | 53 | |
+| App name on onboarding | New York | 17 semibold, ink | headline | 53 | |
+| Home subline, detail body, onboarding description | SF Pro | 17 regular, secondary | body | 53 | |
+| Row nickname and status line, section labels, quick action labels | SF Pro | 15 regular; labels semibold | subheadline | 49 | "Goes by Max" on its own line (today "(Max)" after the name). |
+| Ledger method; ledger note | SF Pro | 17 semibold; 15 regular, secondary | body; subheadline | 53; 49 | "Text, morning". |
+| "days" label | SF Pro | 12 regular, secondary | caption | 43 | |
+| Button labels | SF Pro | 17 semibold | headline | 53 | |
+| Stamp initials | SF Pro Compressed | bold, 0.6 x stamp width, one line (Stamp spacing; 0.36 in phase A and 0.42 in Round 2 both read small) | follows the stamp, which scales with `@ScaledMetric(relativeTo: .body)` | | Decorative: the stamp is hidden from VoiceOver. |
+| Postmark method; date | SF Pro Condensed bold; SF Pro Compressed heavy | 0.15 and 0.19 x ring size, uppercase; date `monospacedDigit()` | follows the stamp | | Decorative; the status body says the same in words. |
+| Widget name; due words | New York; SF Pro | 17 semibold; 13 regular | headline; footnote | stops at AX1 | Q6. The name on one line (the short name when the full one won't fit); the due words carry no section word. |
+
+- APIs, checked against the iOS 27.2 simulator SDK's SwiftUI and SwiftUICore interfaces: `Font.system(_:design:weight:)` with `.serif`; `Font.width(_:)` and `fontWidth(_:)` with `.condensed` and `.compressed`; `Font.system(size:weight:design:)` for the stamp and postmark lettering, sized from the stamp; `monospacedDigit()`; `@ScaledMetric(relativeTo:)`.
+- **Tabular figures** (CoreText on the macOS 26 system faces, the same families iOS ships): SF Pro, New York and SF Pro Condensed list "Monospaced Numbers" under Number Spacing, and with it all ten digits take one width (SF Pro 60.4, New York 52.5 at 100 pt). Default digits are proportional (SF Pro "1" is 44.3, "0" is 60.6), so every column of numbers takes `monospacedDigit()`: the days column, ledger dates, the postmark date. SF Pro Compressed Heavy's tabular digits vary by 0.2 at 100 pt, which doesn't show.
+- **Bold Text:** system faces follow it through `legibilityWeight` with no extra code. Check every state with `.environment(\.legibilityWeight, .bold)` in a preview; the stamp and postmark lettering, set with `Font.system(size:)`, is the part to look at.
+- Hierarchy from size, weight and space. Sentence case. No tracked caps, except the postmark ring, which is lettering on an object, not a label.
+- Section labels stay on one line: `lineLimit(1)` with `minimumScaleFactor(0.75)`, so a long label such as "Correspondence" shrinks at accessibility sizes instead of breaking mid-word (`ADLedger`).
+- Day words beat dates: "today", "tomorrow", "in 3 days". Dates read "Jan 13", with the year only when it isn't this year.
+- Worst-case names for every check: "Maximiliana Longname-Fixture" (nickname "Max") and "Hank M. Zakroff" from the fixtures (P3).
+
+## Color
+
+Neutrals carry the page, ink is the one accent, brick is the only status color. Values are named once in `UI/DesignSystem.swift` (`DS.Colors`, through its `adaptive(light:dark:)` helper), and `AccentColor` in both asset catalogs becomes ink. Views never use `colorScheme` conditionals. The widget target can't see `UI/`, so the tokens it needs (paper, ink, pastDue, secondaryText and the two stamp colors) go in a file under `Shared/` that both targets compile.
+
+| Token | Light | Dark | Job | Contrast (light / dark) |
+|---|---|---|---|---|
+| `ink` (`AccentColor`) | `#1F3B63` | `#93B4E3` | Everything tappable: tint, quick action labels, the Log button fill, links, toggles. Also the postmark, the app name on onboarding and the P.S. mark. Nothing else. | 10.8 / 9.0 on paper; 11.3 / 8.0 on sheets |
+| `pastDue` (brick) | `#A8321F` | `#FF8C73` | Past-due lines only, due today included (Q5): a "Say hello" row's status line, the detail headline "Time to say hello.", past-due words in widgets. Never on a count, a section label or a symbol on its own. | 6.4 / 8.4 on paper; 6.7 / 7.5 on sheets |
+| `paper` | `#FAFAFB` | `#0E1014` | The page on Home, Contacts, person detail and onboarding; the widget background. Sheets, Settings and the paywall keep system backgrounds. | the ground |
+| `text` | system `label` | system `label` | Names, headlines, values | 20.1 / 19.0 on paper |
+| `secondaryText` | `#5C6170` | `#A0A7B4` | Status lines that aren't past due, nicknames, section labels, the days column (number and "days"), ledger dates, the subline, descriptions. Replaces `.secondary` on paper. | 5.9 / 7.9 on paper; 6.2 / 7.0 on sheets |
+| `onInk` | `#FFFFFF` | `#0E1014` | Labels on an ink fill: Log a connection, Get started | 11.3 / 9.0 on ink |
+| `stampPaper` | `#FBFAF7` | `#2A303B` | The stamp's body | 1.0 / 1.4 against paper. Decorative; the edge separates it. |
+| `stampEdge` | `#A9AFBB` | `#566072` | The perforated edge stroke, plus a hairline shadow (black 8%, radius 1, y 0.5) | 2.1 / 3.0 against paper. Decorative: stamps are hidden from VoiceOver and the name carries the person. |
+| Stamp field and initials | eight muted pairs, keyed by `Person.avatarColor` (Stamp fields, below) | eight muted pairs | Telling people apart at a glance: one hue each, muted toward paper (Q3) | initials on the field 5.5-8.0 / 5.9-6.4 |
+| Hairlines | system `separator` | system `separator` | Between register rows and ledger lines | decorative |
+
+- **Never use system `.secondary` text on paper.** It is 3.4:1 on `#FAFAFB` in light mode and fails AA (6.2:1 in dark). That is why `secondaryText` exists.
+- Increased Contrast: `secondaryText` steps to `#414957` / `#C3CAD5` (8.7 / 11.5 on paper). The `adaptive` helper reads only light and dark today, so it needs the `accessibilityContrast` trait too.
+- Ink and brick never sit on the same word; brick on ink is 1.7:1.
+- The postmark's ink over stamp paper: 10.8 / 6.2.
+- **Destructive actions use system red**, the one exception to brick-only color: Delete connection, Remove from Keep In Touch, Discard changes, Delete in menus and dialogs. Set it with `role: .destructive` so the system draws it, never as a hand-picked color. Brick stays for past-due status only. In light mode system red is 3.6:1 on white, under AA for text (5.0:1 on `#1C1C1E` in dark); it is the platform's convention, and Increased Contrast darkens it (5.4:1 on white).
+- The in-app Appearance setting stays (P27); the root applies it with `preferredColorScheme`. The widgets follow it through `widgetAppTheme`, the one forced-scheme exception to the `colorScheme` rule above (P31); it resolves paper for the chosen scheme, because `containerBackground` reads its style outside the view's environment.
+- Retired by this spec: the green accent (`#3D6B4F` / `#4E9A66`; white on the dark green is 3.4:1, Round 1's "Log Connection" failure), the red, orange and green status colors and their dots, the summary-card tints, the yellow notes card, the green timeline dot and the avatar status rings in widgets. No green "on track" color anywhere.
+- Ratios are WCAG 2.x, computed 2026-12-15 by a script (text needs 4.5:1; the icon mark 3:1). To recompute after a token change:
+
+```python
+def L(h):
+    c = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
+    c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+def ratio(a, b):
+    x, y = sorted((L(a), L(b)), reverse=True); return (x + 0.05) / (y + 0.05)
+print(round(ratio('5C6170', 'FAFAFB'), 2))  # 5.92
+```
+
+**Stamp fields (Q3, `AF.fields`).** Eight hues muted toward paper, each with a dark same-hue initial in light mode and a light one in dark mode. Keyed by the light hex that `Person.avatarColor` stores today, so no data changes; an unknown value falls back to lilac. Light fields sit at 1.3-1.7:1 against stamp paper; the field is decorative, the initials carry it.
+
+| `AvatarColors` (today) | Light field / initials | Dark field / initials | Initials on field (light / dark) |
+|---|---|---|---|
+| `#FF6B6B` coral | `#E9C7BE` / `#602D20` | `#5B3B33` / `#EEC4BA` | 7.1 / 6.3 |
+| `#F38181` rose | `#E9BEC9` / `#602030` | `#5B333D` / `#EEBAC7` | 7.3 / 6.3 |
+| `#FCBAD3` pink | `#E9BEDC` / `#60204C` | `#5B334F` / `#EEBADE` | 7.1 / 6.3 |
+| `#AA96DA` lilac | `#CBBEE9` / `#332060` | `#3F335B` / `#C9BAEE` | 8.0 / 6.4 |
+| `#95E1D3` sky | `#BEDBE9` / `#204A60` | `#334E5B` / `#BADCEE` | 6.6 / 6.1 |
+| `#4ECDC4` teal | `#BEE9E5` / `#206059` | `#335B57` / `#BAEEE8` | 5.5 / 5.9 |
+| `#6BCB77` green | `#BEE9C2` / `#206025` | `#335B37` / `#BAEEBE` | 5.7 / 6.0 |
+| `#FFD93D` amber | `#E9DEBE` / `#604F20` | `#5B5133` / `#EEE0BA` | 5.9 / 6.0 |
+
+## Layout
+
+iPhone only (`TARGETED_DEVICE_FAMILY = 1`), one column.
+
+| Where | Rule |
+|---|---|
+| Page margin | 24 pt on Home, Contacts, person detail and onboarding. Every block aligns to it. |
+| Home, top | Toolbar: Select leading, Filter trailing, no large navigation title. Then the headline and subline as the first list row, 24 pt from the subline to the first section label (P9). |
+| Register (Home, Contacts tab) | `List` with `.listStyle(.plain)` on paper (`scrollContentBackground(.hidden)`). No cards, no row backgrounds. A row is the stamp (top-aligned to the name's first line, Stamp spacing), the name block (name, "Goes by" line, status line), then the days column on the trailing edge, on the name's first baseline (number over "days", both in `secondaryText`). While searching or filtering by group, a groups line in `secondaryText` follows the status line (Q2). Stamp to text 14 pt, name block to days column at least 8 pt, row padding 8 pt, row height at least 44 pt. Hairlines start at the name's leading edge (`alignmentGuide(.listRowSeparatorLeading)`). Section labels: SF Pro subheadline semibold in `secondaryText`. |
+| Register at accessibility sizes | From `isAccessibilitySize` the row stacks: stamp, name block, then "9 days since last touch" as a line. Names wrap. |
+| Row actions | Unchanged (I5): the leading full swipe "Log", the context menu with Log and Open, the VoiceOver action "Log connection", one combined VoiceOver label per row. |
+| Select mode | The tab bar stays while selecting (P12). Selected: an ink `checkmark.circle.fill` (title3) at the 24 pt edge, 14 pt before the stamp and centered on it. Unselected: an outline `circle` in `secondaryText`, since a control's state needs 3:1 (WCAG 1.4.11) and `stampEdge` is 2.1:1 on paper; the ink check and the `.isSelected` trait carry the state. No row fill. Recent-group chips: Stamp spacing. |
+| Person detail | Title block leading: the name, then "Friend. Bi-Weekly.", then the birthday line. The cancelled stamp trailing, top-aligned; at accessibility sizes it sits above the title. Then the status (headline and body), the quick actions as ink labels in a row 28 pt apart (stacked at accessibility sizes), "For next time" between hairlines, then the ledger. Blocks 28 pt apart. |
+| Ledger (history) | Heading "Correspondence" (today "History"). One line per touch: the date in a 64 pt column, then the method (and time of day) and the note. At accessibility sizes the date sits above the entry. A year heading where the year changes (Type; 20 pt above it, 2 pt below), so the column never needs a year. Hairlines between lines. Edit and Delete as today (I3). |
+| Log button | A full-width ink capsule, `controlSize(.large)`, in `safeAreaBar(edge: .bottom)` so scrolled content gets the system scroll-edge effect behind it (today on iOS 26, through `personDetailBottomBar`; the phase A prototype's `safeAreaInset` left no backdrop at AX5). No Dynamic Type cap; the label may wrap to two lines (the phase A prototype capped it at AX2). Needs iOS 26 (R1.1). |
+| Pinned bars | Onboarding's actions and the paywall footer sit on a solid ground in their page color, with a 0.5 pt `separator` hairline on top at accessibility sizes, where scrolled text otherwise shows through the labels (`AOStepLayout`, `AOPaywall`). |
+| Toasts | One surface for success, Undo and error (P7): `regularMaterial`, corner radius 22 (a capsule can't hold two lines at accessibility sizes), a 0.5 pt `separator` hairline, shadow black 12%, radius 12, y 4. 16 pt from the screen's sides; 16 pt leading padding, 4 pt trailing. At the bottom: 8 pt above the tab bar on Home and Contacts; on person detail 74 pt above the safe area, clear of the Log button (capsule 50 + 2 x 8 + 8). The message in `text` subheadline, an outline symbol in `secondaryText`, the action in ink semibold with a 44 pt target, a 44 pt close. At accessibility sizes: the message, then the action, then close (`LGToast`). |
+| Log sheets | The log sheet opens with a header row: a 36 pt stamp, 14 pt, then the name (Edit connection adds its date, read-only). The bulk log sheet leads its content with the title (New York title2 semibold, wraps), because "Edit this catch-up" beside "Save changes" truncates in the bar even at the default size; `navigationTitle` stays for VoiceOver and the app switcher, hidden from the bar with `toolbar(removing: .title)` (iOS 18). Then "3 people" as the section label over the chips (Stamp spacing). |
+| Onboarding | A leading column, at most 420 pt wide (`OnboardingStepLayout.columnWidth`), 24 pt margins. The cancelled stamp as the hero, the app name in ink, the title, the description (two lines at most), the register sample (decorative, hidden from VoiceOver), and Get started pinned at the bottom. |
+| Sheets, Settings, paywall | System grouped lists and sheets, with the ink tint. Settings rows put their glyph in a 28 pt column (Iconography). The paywall pins price, the one-time line and Restore in `safeAreaBar` at every size; at accessibility sizes the bar grows instead of scrolling away, about 55% of the screen at AX 5, accepted so Ask to Buy's pending message stays in view (P24, I54). |
+| Stats | One list, no cards (P29). A pace bar is an ink fill 6 pt tall on a `tertiarySystemFill` track, spanning 0-150% of the target, with the target a 1.5 pt `secondaryText` mark 14 pt tall at 100% (`AS.paceScale`, `AS.barTrack`). The percentage trails in tabular digits, at least 44 pt wide. At accessibility sizes the name, bar and value stack. |
+| Widgets | Paper background through `containerBackground(_:for:)`, in both theme paths. Small up to 2 rows, medium up to 3. A row is a 28 pt stamp, 8 pt, then the name on one line over the due words. 16 pt content padding (`SY.widgetPadding`); the corners are the system's (the prototype draws 22 pt, `SY.widgetRadius`). Type stops growing at AX1 (`dynamicTypeSize(...accessibility1)`); from accessibility sizes the small widget shows one person with no stamp, its due words on up to 3 lines, and the medium 2 rows (P31). |
+| Walkthrough card | A paper card with a 0.5 pt `separator` hairline, corner radius 41 (its 50 pt capsule sits 16 pt in: 25 + 16), 16 pt side padding (`AO.cardRadius`). |
+| Spacing | `DS.Spacing`: 2, 4, 8, 12, 14, 16, 24, 32, plus 28 between detail blocks (a new token, `AD.blockGap`). |
+| Corners | Concentric: an inner radius is the outer radius minus the padding between them. Buttons are capsules. Inside sheets and glass, inner shapes use `ConcentricRectangle` so they follow the container (iOS 26). The stamp has perforations, not a radius; its field has 0.04 x stamp width. Toasts take 22 and the walkthrough card 41, both above; widget corners are the system's. Nothing else is rounded. |
+| Touch targets | At least 44 pt: quick action labels (frame plus `contentShape`), the birthday line, Resume, Link to Contact, Remove, chips. |
+| Resized windows | iOS 27 resizable windows and iPhone Duo: open, settled under epic #377 (`tasks/research/ios27-duo/`). |
+
+### Stamp sizes
+
+Height is 1.2 x width everywhere.
+
+| Context | Width at Large | Scaling | Cap | Source |
+|---|---|---|---|---|
+| Home and Contacts rows | 36 | `@ScaledMetric(relativeTo: .body)` | 52 | prototype |
+| Paused and Snoozed rows; the log sheet header | 36 | as rows | 52 | `ASSnoozed`, `LGLogSheet` |
+| Person detail, cancelled | 64 | `@ScaledMetric(relativeTo: .title)` | 96 | prototype (`ADDetail`) |
+| Onboarding hero, cancelled | 72 | fixed, decorative | | prototype |
+| Onboarding later steps, not cancelled | 44 | fixed, decorative; the same on every step | | `AO.stepStamp` |
+| Onboarding register sample | 30 | fixed, decorative | | prototype |
+| Onboarding contact picker rows | 24 | fixed | | `AO.pickerStamp` |
+| Widgets | 28 | fixed | | `SYWidgetStamp` |
+| Recent-group chips (select mode), bulk log sheet chips | 24 | fixed | | Q6: beyond H2's four surfaces, these are the rest of today's round avatars |
+
+### Stamp spacing
+
+Brad on the Round 2 prototype: "The spacing on the stamps looks awful." These values fix it, and the X that removes a stamp moves to its top corner, as on a standard avatar. Brad signs off on a spacing sheet in the stamp PR before any screen uses stamps (`tasks/plans/2026-12-15-redesign-implementation.md`, Decision 5).
+
+| What | Value | Source |
+|---|---|---|
+| Field inset | 0.12 x stamp width on every side, so the field is 0.76 x 0.96 of the stamp's width; field corner 0.04 x width | prototype (`AFStamp`) |
+| Initials | SF Pro Compressed bold at 0.6 x stamp width (about 0.8 x the field's width), centered in the field, one line, kept inside the field less 0.06 x stamp width a side with `minimumScaleFactor(0.5)`. A typical pair ("KB") then spans about 62% of the field's width and its capitals about 44% of its height; "WW", the widest Latin pair, shrinks to about 0.9, and two CJK characters to about 0.5. | new: at 0.42 the pair spanned 44% and the capitals 31% |
+| Stamp to its text in rows | 14 pt: register rows, Paused and Snoozed, the log sheet header, the onboarding picker and register sample | prototype |
+| Stamp to its text in chips and widgets | 8 pt | prototype (`AHRecent`, `SYWidgetRowView`) |
+| A stamp beside a 2-line name | The stamp's top sits level with the cap height of the name's first line and stays there as the name wraps: `HStack(alignment: .firstTextBaseline)`, with the stamp's guide at its top plus the name font's cap height. Never centered on the name block. | new: the prototype's `padding(.top, 2)` matches only at the default size |
+| At accessibility sizes | The stamp sits above the name block, leading-aligned, 8 pt above it | prototype |
+| Select check to stamp | 14 pt | prototype (`AHRegisterRow`) |
+| Detail title block to the cancelled stamp | at least 12 pt, measured to the postmark ring, which hangs off the stamp's leading side | prototype (`ADDetail`) |
+| Adjacent stamps in a recent-group chip | 6 pt apart (0.25 x 24), never overlapping; at most 3 stamps, as today | new: the prototype's 3 pt let the perforations touch |
+| Recent-group chip | A capsule at least 44 pt tall with a `separator` hairline: 14 pt from its leading end to the first stamp, 8 pt from the last stamp to the names, 14 pt trailing; stamps centered vertically | prototype (`AHRecent`), with the leading 10 pt widened: at 10 the first stamp's corner sat about 3 pt from the curve, at 14 about 5.5 |
+| Bulk log sheet chip | A column 88-104 pt wide: 10 pt of room above the stamp for the remove badge, the 24 pt stamp centered, 6 pt, then the first name (subheadline, centered, up to 2 lines). Chips 8 pt apart, inside the row's 12 pt inset. | prototype (`LGBulkSheet`), with the badge moved to the corner |
+
+**The remove badge.** For any stamp a person can remove. Today that is only the bulk log sheet's chips; recent-group chips and the onboarding picker select people, they don't remove them.
+- `xmark.circle.fill` at 16 pt (today's badge size), palette rendering: the xmark in `paper`, the circle in `secondaryText` (5.9 / 7.9:1 between them; the circle 6.2 / 7.0 against the sheet's rows). A 1.5 pt ring in the chip's ground (`secondarySystemGroupedBackground`) separates it from the stamp's edge. Neutral, never red or brick: taking someone out of a batch isn't destructive.
+- Centered on the stamp's top-trailing corner, as iOS badges an avatar: half over the stamp, half outside. On a 24 pt stamp it covers the border and the field's empty corner and clears the initials: about 2 pt beyond its ring for a typical pair, about 1 pt for the widest ("MW", "WW").
+- A 44 x 44 pt hit area centered on the badge (`frame` plus `contentShape(.rect)`). In a chip at least 88 pt wide it stays inside its own chip.
+- VoiceOver: a button labeled "Remove Kate Bell" (the full name). The stamp stays hidden.
+- Never beside the stamp. At accessibility sizes the chips become a list of full names with no stamps; each name's remove button is the same badge at the row's trailing edge, with the same label and hit area.
+
+## Iconography
+
+- SF Symbols, outline, regular weight matched to the label's text style, monochrome. Names used on two or more screens live in `UI/Symbols.swift`. Ink only when tappable; `secondaryText` when informational. Retire the `.fill` glyphs: `DS.touchMethodIcon`, `exclamationmark.triangle.fill` on detail, `birthday.cake.fill` in the Birthday widget, `checkmark.circle.fill` in Fresh start.
+- In use: `gift` (birthday), `birthday.cake` (birthday settings and widget), `moon.zzz` (snoozed), `pause.circle` (paused), `message`, `phone`, `video`, `envelope` (quick actions), `person.2` (people), `line.3.horizontal.decrease` (filter), `checkmark.circle` (Log swipe), `exclamationmark.triangle` (contact unavailable). The ledger uses method words, not glyphs.
+- Filled glyphs that stay: the system tab bar's selected state (P34), the select-mode check (`checkmark.circle.fill`, Layout) and the stamp's remove badge (`xmark.circle.fill`, Stamp spacing).
+- Filter: `line.3.horizontal.decrease` always. With filters on, an ink capsule count at the glyph's top-trailing corner, offset 9 pt across and 8 pt up: caption2 bold, `monospacedDigit()`, in `onInk`, at least 15 x 15 pt, 4 pt side padding (`SYFilterBadge`). The button's accessibility value says "2 filters on". No filled circle.
+- Settings rows: the glyph in `secondaryText` in a 28 pt column (`AS.iconWidth`), so titles share one edge. At accessibility sizes the column hides, so titles such as "Frequencies" keep the row's width instead of breaking mid-word.
+
+**The stamp** (from `DLStamp`, `DLPerforated` and `HYStamp`): a `PerforatedEdge` shape with semicircle notches at a pitch of 0.2 x width and a radius of 0.065 x width, filled with `stampPaper` and stroked with `stampEdge` (max(0.75, 0.022 x width) pt). Inside, a field inset 0.12 x width: the contact photo when there is one (aspect fill, clipped to the field), otherwise the person's muted field color with initials (Color, Stamp fields; sizes and gaps in Stamp spacing). Hidden from VoiceOver.
+
+**The postmark** (from `DLPostmarkView` and `DLCancelLines`): a double ring in ink (outer stroke 0.035 x size, inner 0.018 x size, inset 0.09 x size), the method above a short rule and the date below, rotated -9 degrees, with three wavy cancellation lines. It appears only on person detail (H3), cancelling the stamp: ring size 0.85 x stamp width, the stamp shifted 0.5 x stamp width to the trailing side, the ring's top at 0.62 x stamp width, so the ring sits over the stamp's lower leading edge and the lines run across the stamp and off its trailing edge. Content: the newest `TouchEvent`'s method and date, "TEXT" over "NOV 21". The date is month and day for a touch this calendar year and month and year for an earlier one ("NOV 2025"; `AF.postmarkDate`). After a fresh start, which writes no event (I19), the postmark still shows that newest real touch, though its date disagrees with the days column until the next log (Q1). Nothing logged: no postmark. Hidden from VoiceOver; the status body carries the same facts.
+
+Production names drop the `DL` prefix (`StampView`, `PerforatedEdge`, `PostmarkView`, `CancellationLines`) and live under `Shared/` so the widget can draw stamps.
+
+**App icon (H5):** an envelope whose flap reads as a tick, cream `#F4F1EA` on ink `#1F3B63` (10.0:1). Geometry, from the fixed `EnvelopeTick` in `DLIcons.swift` on `design-lab`, as shares of the canvas: the envelope is a rectangle from 17.6% to 82.4% across and 35.3% to 78.8% down; the tick's short arm starts exactly at the envelope's top-left corner; its vertex sits 40% across and 72% down the envelope; its long arm passes exactly through the top-right corner and runs on past it by 22% of the vertex-to-corner length. Stroke 5.9% of the canvas, round caps and joins. Built as an Icon Composer `.icon` (at `StayInTouch/StayInTouch/AppIcon.icon`, replacing `Assets.xcassets/AppIcon.appiconset`): an ink background and the mark as flat cream layers, the envelope and the tick, no baked gradients or shadows. Dark: cream on `#0E1014` (16.9:1). Tinted and clear are the system's; the mark is one color, so it survives them. Validate with the `compose-app-icon` skill; Brad judges the glass on a device (issue #389). Reference render: `docs/screens/2026-12-15-design-audit/hybrid/icon-letterbook-tick.png`.
+
+## Motion
+
+See `design/motion.md`. The one signature moment (H4): after a touch is logged from person detail, the postmark lands on the stamp with a bounce-0 spring of about 0.3 s and an impact haptic. With Reduce Motion on, the new postmark cross-fades in; the haptic stays. In the prototype the status body reflowed about 22 pt during the landing as its words changed; animate the status block's layout with the same spring or reserve its height, so nothing below it jumps (`DLAfterMotion`, not yet settled which).
+
+## References
+
+See `design/references/`. Each screen is listed with what to take and what to ignore. None are captured yet.
+
+## Verify before done
+
+- A `#Preview` for each state above (Home, detail, onboarding, widgets), fed with worst-case real strings: the long-name fixture with its nickname, a three-digit days column, a touch from last year, a person never logged, unavailable, paused, snoozed, birthday today.
+- Each state rendered with `RenderPreview` in light, dark, AX3, AX5 and Increased Contrast, and with Bold Text set through `.environment(\.legibilityWeight, .bold)`. Home and detail also on iPhone 17e (390 pt) and iPhone 18 Pro Max (440 pt).
+- Onboarding descriptions: two lines at the default size on iPhone 18 Pro, read from the render.
+- The contrast snippet rerun for any new or changed token.
+- Each changed flow recorded under motion.md rule 12; the signature moment also with Reduce Motion on.
+- Widgets on tinted and clear home screens.
+- iOS 26 APIs (`safeAreaBar`, `ConcentricRectangle`, glass) land only after the iOS 26 target (R1.1). Until then they wait; they don't get `#available` fallbacks.
+- Before touching a screen, re-read its [UI-ADJACENT] invariants (I2, I4, I5, I7, I17, I22, I27, I42, I49, I53, I57). Full unit suite green.
+
+## Voice
+
+Plain, short and true. Sentence case everywhere, buttons included ("Log a connection", "Get started", "Add from Contacts"). No exclamation marks, no emoji, no em dashes, no "oops". No `A · B · C` meta strings: the ledger reads "Text, morning", not "Text · Morning". Digits, not spelled-out numbers.
+
+| Meaning | Words | Not |
+|---|---|---|
+| Overdue bucket, due today included (I23) | Section "Say hello"; Home headline "Say hello to 3 people." or "Say hello to Kate."; rows say only "3 days past due" or "Due today", and their VoiceOver labels keep "Say hello"; detail "Time to say hello."; widgets "5 days past due" | "Your turn". "Overdue" in app copy. Siri phrases and intent titles keep "overdue" (I58). |
+| Due soon | "Coming up"; "Due tomorrow"; "Due in 3 days" | "This week" |
+| On track | "Later"; "Due in 12 days"; detail "Next due Jan 13." | "All good" (#395) |
+| Last touch | "Last in touch 3 weeks ago, by text" | "Last talked" |
+| Days column | "9" over "days"; "–" when nothing is logged | a number from the cadence anchor (I27) |
+| Logging | Button "Log a connection" (today "Log Connection"; matches the Siri phrase) | renaming the notification action "Log Connection" (I59) |
+| Paused, snoozed | "Paused"; "Tracking paused."; "Snoozed"; "Snoozed until Jan 13." | |
+| Birthdays | "Birthday Jan 13"; "Birthday today"; "Anna's birthday is today." | |
+| Notes for next time | Heading "For next time", the note after a "P.S." mark (today "Notes for next time") | |
+| Removing a person (P21, I17) | More menu "Remove from Keep In Touch"; then a confirmation dialog titled "Remove Kate Bell?" with the message "This removes them and their history from Keep In Touch. You can undo for a few seconds." and the action "Remove from Keep In Touch" in system red; then the toast "Removed Kate Bell" with Undo | removing without the confirmation |
+
+**Onboarding copy (H6).** Each description fits in two lines at the default text size on a 6.3-inch iPhone (iPhone 18 Pro, 402 pt wide, so a 354 pt column inside the margins). That is about 90 characters of plain English. Line counts below were measured with CoreText (SF Pro 17 pt, iOS body tracking); the render decides.
+
+| Screen | Today (lines) | New (lines) |
+|---|---|---|
+| Welcome | "Remember to reach out to the people who matter." (2) | "Tells you when it's time to say hello to the people who matter. All of it stays on this phone." (2; the phase A prototype) |
+| Contacts permission | "Keep In Touch reads names, nicknames, companies, birthdays and photos from your contacts, and looks up phone numbers and emails when you reach out. Your contacts are never sent to us." (5) | "Names, birthdays and photos come from Contacts. They never leave this phone." (2; "Your contacts never leave this phone." ran to three lines in the render), then the footnote below |
+| Notifications | "Keep In Touch reminds you when someone is due for a hello. You can change this anytime in Settings." (3) | "A nudge when it's time to say hello. Change it anytime in Settings." (2) |
+| Contacts required, can ask | "Your list is built from the people in Contacts. Allow access, or try the app with sample data first." (3) | "Your list starts from Contacts. Allow access, or try it with sample data first." (2) |
+| Contacts required, after a denial | "Your list is built from the people in Contacts. Turn on access in Settings, or try the app with sample data first." (3) | "Your list starts from Contacts. Turn on access in Settings, or try sample data first." (2) |
+| Contact picker, some shared | "You chose to share only some contacts. Add the people you want to keep in touch with." (2) | "You shared only some contacts. Add the people you want to keep up with." (2) |
+| Contact picker, none in Contacts | "There is no one in Contacts yet. You can add people later." (2) | Under the new title "No one in Contacts yet": "You can add people later from Settings." (1; the old first sentence repeated the title) |
+
+- The Contacts permission step carries one footnote under its description, SF Pro footnote in `secondaryText`: "Phone numbers and emails are looked up only when you reach out." (Q4)
+- The UI launch test passes on the "Keep In Touch" title or the "Get Started" button (I60). Home loses its navigation title and onboarding's button becomes "Get started", so `StayInTouchUITests.swift` changes in the same PR.
+
+**Notifications (P33).** The same rules: no emoji, no "!", no em dashes, bodies under about 80 characters, and a body never repeats its title. Today's templates break them ("It's %@'s birthday today!", "Birthday Today 🎂", em dashes). Every template has a nameless version for hidden names (I41); the action title "Log Connection" and every identifier stay (I42, I59).
+
+| Notification | Title | Body | Names hidden (I41) |
+|---|---|---|---|
+| Past due, one person | "Say hello" (today "Don't lose touch") | "Time to catch up with %@." or "%@ is due for a hello." | "Someone is due for a hello." |
+| Past due, several | "Say hello" | "%d people are due, including %@." | "%d people are due." |
+| Due today; due soon | "Due today"; "Coming up" (today "Time to reconnect"; "Coming up soon") | the same bodies | the same |
+| Combined; weekly digest | "Your connections today"; "Your week in touch" (today) | the same bodies | the same |
+| Birthday | "Birthday today"; several "Birthdays today" | "%@'s birthday is today."; "A and B have birthdays today."; "A, B and 2 others have birthdays today." (plurals per B5) | "Someone's birthday is today." |
+| A Feb 29 birthday in another year | "Birthday today" (today "Leap-Day Birthday 🎂") | "%@'s birthday is Feb 29. Today stands in for it this year." | "A Feb 29 birthday is observed today." |
+
+## Open questions for Round 2 (answered 2026-12-15)
+
+1. **Postmark after a fresh start.** Fresh start sets `lastTouchAt` to now without writing an event (I19), so `lastTouchMethod` belongs to an older touch. Take the postmark from the newest `TouchEvent` (true to the ledger, but its date disagrees with the days column), or from the headline fields (agrees with the days column, but prints a method on a day nothing happened)? **Answered:** the newest `TouchEvent`; a postmark records a real touch (Iconography, the postmark).
+2. **Group names on register rows.** Today's rows list groups after "Last talked"; the register row has no place for them, and Home search matches group names (I18), so a search by group shows rows with no visible reason. A secondary line always, or only while searching? **Answered:** only while searching or filtering by group (Layout, Register).
+3. **Stamp field palette.** The eight avatar colors are saturated (`#FF6B6B`, `#FFD93D`) beside one ink accent. Keep them for telling people apart, or mute them toward paper? **Answered:** muted toward paper, with the eight hues kept distinct (Color, Stamp fields).
+4. **The Contacts disclosure.** The two-line permission copy drops "looks up phone numbers and emails when you reach out". Where does that sentence live: a footnote on the step, or only the system prompt's usage string? **Answered:** a one-line footnote on the Contacts step, "Phone numbers and emails are looked up only when you reach out." (Voice, onboarding copy).
+5. **Due today in brick.** H1 says past-due lines; this spec also colors "due today" because I23 puts it in the overdue bucket and it needs attention today. Confirm. **Answered:** brick; due today is in the due bucket (I23).
+6. **Stamps beyond H2's four surfaces** (select-mode chips, recent groups, bulk log sheet) and **widget type**. **Answered:** stamps go beyond H2's four surfaces, 24 pt on recent-group chips and the bulk log sheet (Stamp sizes, Stamp spacing); widgets set names in New York and due words in SF Pro (Type).
+7. **Days-column weight** (P10). **Answered:** the number in `secondaryText` regular, so the brick status line leads (Type, Color).
