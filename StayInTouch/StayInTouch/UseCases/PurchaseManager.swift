@@ -255,7 +255,7 @@ final class PurchaseManager: ObservableObject {
                     purchaseState = .purchased
                 } else {
                     purchaseState = .idle
-                    statusMessage = "Your purchase went through, but Pro hasn't unlocked yet. Tap Restore Purchases in a moment."
+                    statusMessage = "Your purchase went through, but Pro hasn't unlocked yet. Tap Restore purchases in a moment."
                 }
                 AnalyticsService.track("pro.purchased")
             case .pending:

@@ -67,9 +67,9 @@ struct ContactPickerView: View {
             ContentUnavailableView {
                 Label("No one shared yet", systemImage: Symbols.people)
             } description: {
-                Text("You chose to share only some contacts. Add the people you want to keep in touch with.")
+                Text("You shared only some contacts. Add the people you want to keep up with.")
             } actions: {
-                Button("Add People") {
+                Button("Add people") {
                     isContactAccessPickerPresented = true
                 }
                 .buttonStyle(.borderedProminent)
@@ -78,9 +78,9 @@ struct ContactPickerView: View {
             }
         } else if viewModel.contacts.isEmpty {
             ContentUnavailableView {
-                Label("No contacts yet", systemImage: Symbols.people)
+                Label("No one in Contacts yet", systemImage: Symbols.people)
             } description: {
-                Text("There is no one in Contacts yet. You can add people later.")
+                Text("You can add people later from Settings.")
             } actions: {
                 skipButton
             }
@@ -90,7 +90,7 @@ struct ContactPickerView: View {
     }
 
     private var skipButton: some View {
-        Button("Skip for Now") {
+        Button("Skip for now") {
             viewModel.continueFromContactPicker()
         }
         .buttonStyle(.borderless)

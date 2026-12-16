@@ -14,61 +14,41 @@ final class NotificationScheduler {
 
     // MARK: - Notification Templates
 
+    // Wording follows design/DESIGN.md's Voice section (P33): plain, short
+    // and true, no emoji, no "!", no em dashes, bodies under about 80
+    // characters. Every named template has a nameless one for hidden names (I41).
     static let singlePersonTemplates: [String] = [
-        "Reach out to %@",
-        "Time to catch up with %@",
-        "Drop %@ a message today",
-        "It's been a while — say hi to %@",
-        "%@ would love to hear from you",
-        "Don't forget about %@ — check in today",
+        "Time to catch up with %@.",
+        "%@ is due for a hello.",
     ]
 
     static let multiPersonTemplates: [String] = [
-        "%d people need your attention, including %@",
-        "Catch up with %d people today, including %@",
-        "%d connections are waiting, including %@",
+        "%d people are due, including %@.",
     ]
 
     static let privateSinglePersonTemplates: [String] = [
-        "Time to reconnect with someone",
-        "You have an overdue connection",
-        "Check in with a contact today",
-        "Someone could use a check-in",
-        "A connection is waiting for you",
-        "Don't let a friendship slip away",
+        "Someone is due for a hello.",
     ]
 
     static let privateMultiPersonTemplates: [String] = [
-        "You have %d connections to catch up on",
-        "%d people need your attention",
-        "%d connections are waiting for you",
+        "%d people are due.",
     ]
 
     static let birthdayTemplates: [String] = [
-        "It's %@'s birthday today!",
-        "Wish %@ a happy birthday!",
-        "Don't forget — it's %@'s birthday!",
-        "%@ is celebrating a birthday today!",
+        "%@'s birthday is today.",
     ]
 
     static let privateBirthdayTemplates: [String] = [
-        "A contact has a birthday today!",
-        "Someone is celebrating a birthday!",
-        "Time to send birthday wishes!",
+        "Someone's birthday is today.",
     ]
 
-    /// Playful copy for a Feb 29 birthday observed on Feb 28 in a non-leap
-    /// year — the leap-day baby's "real" date is taking the year off.
+    /// A Feb 29 birthday observed on Feb 28 in a common year.
     static let leapDayBirthdayTemplates: [String] = [
-        "Leap-day baby alert! No Feb 29 this year, so celebrate %@ today 🎂",
-        "%@ is a leap-year legend — their birthday is skipping town this year, so wish them well today!",
-        "Technically %@'s birthday doesn't exist this year. Don't tell them that — say happy birthday today 🎂",
-        "Feb 29 took the year off, but %@ still deserves a birthday hello today!",
+        "%@'s birthday is Feb 29. Today stands in for it this year.",
     ]
 
     static let privateLeapDayBirthdayTemplates: [String] = [
-        "A leap-day birthday lands today (Feb 29 is skipping this year)!",
-        "Someone's leap-year birthday is observed today — send a little love!",
+        "A Feb 29 birthday is observed today.",
     ]
 
     private let settingsRepository: AppSettingsRepository
@@ -382,9 +362,9 @@ final class NotificationScheduler {
             let content = UNMutableNotificationContent()
             content.title = type.title
             if hideNames {
-                content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Time to reconnect with someone"
+                content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Someone is due for a hello."
             } else {
-                content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Reach out to %@", person.displayName)
+                content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@.", person.displayName)
             }
             content.sound = .default
             content.badge = NSNumber(value: badgeCount)
@@ -420,19 +400,19 @@ final class NotificationScheduler {
     private func notificationBody(for people: [Person], hideNames: Bool) -> String {
         if hideNames {
             if people.count == 1 {
-                return Self.privateSinglePersonTemplates.randomElement() ?? "Time to reconnect with someone"
+                return Self.privateSinglePersonTemplates.randomElement() ?? "Someone is due for a hello."
             }
-            let template = Self.privateMultiPersonTemplates.randomElement() ?? "You have %d connections to catch up on"
+            let template = Self.privateMultiPersonTemplates.randomElement() ?? "%d people are due."
             return String(format: template, people.count)
         }
 
         if people.count == 1, let person = people.first {
-            let template = Self.singlePersonTemplates.randomElement() ?? "Reach out to %@"
+            let template = Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@."
             return String(format: template, person.displayName)
         }
 
         let preview = people.prefix(3).map { firstName(from: $0.displayName) }.joined(separator: ", ")
-        let template = Self.multiPersonTemplates.randomElement() ?? "%d people need your attention, including %@"
+        let template = Self.multiPersonTemplates.randomElement() ?? "%d people are due, including %@."
         return String(format: template, people.count, preview)
     }
 
@@ -484,9 +464,9 @@ private extension NotificationScheduler {
         let content = UNMutableNotificationContent()
         content.title = type.title
         if hideNames {
-            content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Time to reconnect with someone"
+            content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Someone is due for a hello."
         } else {
-            content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Reach out to %@", person.displayName)
+            content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@.", person.displayName)
         }
         content.sound = .default
         content.badge = NSNumber(value: badgeCount)
@@ -615,14 +595,14 @@ private extension NotificationScheduler {
         let (trigger, isLeapDayFallback) = birthdayTrigger(month: birthday.month, day: birthday.day, time: time, now: now)
 
         let content = UNMutableNotificationContent()
-        content.title = isLeapDayFallback ? "Leap-Day Birthday 🎂" : "Birthday Today 🎂"
+        content.title = "Birthday today"
         if hideNames {
             let templates = isLeapDayFallback ? Self.privateLeapDayBirthdayTemplates : Self.privateBirthdayTemplates
-            content.body = templates.randomElement() ?? "A contact has a birthday today!"
+            content.body = templates.randomElement() ?? "Someone's birthday is today."
         } else {
             let templates = isLeapDayFallback ? Self.leapDayBirthdayTemplates : Self.birthdayTemplates
             content.body = String(
-                format: templates.randomElement() ?? "It's %@'s birthday today!",
+                format: templates.randomElement() ?? "%@'s birthday is today.",
                 person.displayName
             )
         }
@@ -646,7 +626,7 @@ private extension NotificationScheduler {
         let (trigger, isLeapDayFallback) = birthdayTrigger(month: month, day: day, time: time, now: now)
 
         let content = UNMutableNotificationContent()
-        content.title = isLeapDayFallback ? "Leap-Day Birthdays 🎂" : "Birthdays Today 🎂"
+        content.title = "Birthdays today"
         content.body = groupedBirthdayBody(for: people, hideNames: hideNames, isLeapDayFallback: isLeapDayFallback)
         content.sound = .default
         content.threadIdentifier = "birthday"
@@ -669,19 +649,22 @@ private extension NotificationScheduler {
     private func groupedBirthdayBody(for people: [Person], hideNames: Bool, isLeapDayFallback: Bool) -> String {
         guard !hideNames else {
             return isLeapDayFallback
-                ? "Multiple leap-day birthdays are observed today!"
-                : "Multiple contacts have birthdays today!"
+                ? "\(people.count) Feb 29 birthdays are observed today."
+                : "\(people.count) people have birthdays today."
         }
         let firstNames = people.map { firstName(from: $0.displayName) }
-        // Leap-day babies celebrating on Feb 28 in a common year.
-        let suffix = isLeapDayFallback ? "have leap-day birthdays — celebrate today!" : "have birthdays today!"
+        let names: String
         switch firstNames.count {
         case 2:
-            return "\(firstNames[0]) and \(firstNames[1]) \(suffix)"
+            names = "\(firstNames[0]) and \(firstNames[1])"
         default:
             let othersCount = firstNames.count - 2
-            return "\(firstNames[0]), \(firstNames[1]), and \(othersCount) \(othersCount == 1 ? "other" : "others") \(suffix)"
+            names = "\(firstNames[0]), \(firstNames[1]) and \(othersCount) \(othersCount == 1 ? "other" : "others")"
         }
+        // Leap-day birthdays observed on Feb 28 in a common year.
+        return isLeapDayFallback
+            ? "\(names) have Feb 29 birthdays. Today stands in for them this year."
+            : "\(names) have birthdays today."
     }
 }
 
@@ -700,9 +683,9 @@ enum DailyNotificationType {
 
     var title: String {
         switch self {
-        case .dueToday: return "Time to reconnect"
-        case .overdue: return "Don't lose touch"
-        case .dueSoon: return "Coming up soon"
+        case .dueToday: return "Due today"
+        case .overdue: return "Say hello"
+        case .dueSoon: return "Coming up"
         }
     }
 

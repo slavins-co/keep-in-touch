@@ -355,7 +355,7 @@ final class FrequencyCalculatorTests: XCTestCase {
         // Due in 20 days on a 30-day cadence: on track, never touched.
         let added = Calendar.current.date(byAdding: .day, value: -10, to: heroNow)!
         let lines = heroLines(for: makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: added), cadenceId: cadenceId)
-        XCTAssertEqual(lines.lastTalked, "Not logged yet")
+        XCTAssertEqual(lines.lastInTouch, "Not logged yet")
         XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 20))
         XCTAssertFalse(lines.isOverdue)
     }
@@ -364,7 +364,7 @@ final class FrequencyCalculatorTests: XCTestCase {
         let cadenceId = UUID()
         let added = Calendar.current.date(byAdding: .day, value: -29, to: heroNow)!  // due tomorrow
         let lines = heroLines(for: makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: added), cadenceId: cadenceId)
-        XCTAssertEqual(lines.lastTalked, "Not logged yet")
+        XCTAssertEqual(lines.lastInTouch, "Not logged yet")
         XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 1))
         XCTAssertFalse(lines.isOverdue)
     }
@@ -374,7 +374,7 @@ final class FrequencyCalculatorTests: XCTestCase {
         var person = makeNeverContactedPerson(cadenceId: cadenceId, cadenceAddedAt: heroNow)
         person.lastTouchAt = heroNow
         let lines = heroLines(for: person, cadenceId: cadenceId)
-        XCTAssertEqual(lines.lastTalked, "Last talked today")
+        XCTAssertEqual(lines.lastInTouch, "Last in touch today")
         XCTAssertEqual(lines.nextDue, nextDueText(daysFromNow: 30))
     }
 }

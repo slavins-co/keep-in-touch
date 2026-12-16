@@ -39,17 +39,17 @@ struct CadenceEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Frequency Name") {
+                Section("Frequency name") {
                     TextField("Close Friends", text: $name)
                 }
 
-                Section("Check-in Interval (Days)") {
+                Section("Days between check-ins") {
                     Stepper(value: $frequencyDays, in: 1...365) {
                         Text("\(frequencyDays) days")
                     }
                 }
 
-                Section("Warning Days Before Due") {
+                Section("Days of warning before due") {
                     Stepper(value: $warningDays, in: 0...max(0, frequencyDays - 1)) {
                         Text("\(warningDays) days")
                     }
@@ -62,7 +62,7 @@ struct CadenceEditorSheet: View {
                     Toggle("Set as default", isOn: $isDefault)
                 }
             }
-            .navigationTitle(cadence == nil ? "New Frequency" : "Edit Frequency")
+            .navigationTitle(cadence == nil ? "New frequency" : "Edit frequency")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") {

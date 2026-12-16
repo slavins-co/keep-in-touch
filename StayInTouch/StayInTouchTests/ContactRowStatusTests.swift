@@ -32,12 +32,12 @@ final class ContactRowStatusTests: XCTestCase {
 
     func test_overdue_readsOverdueByDays_inRed() {
         let row = make(status: .overdue, daysUntilDue: -3)
-        XCTAssertEqual(row.dueText, "Overdue by 3 days")
+        XCTAssertEqual(row.dueText, "3 days past due")
         XCTAssertEqual(row.emphasis, .overdue)
     }
 
     func test_overdueByOneDay_isSingular() {
-        XCTAssertEqual(make(status: .overdue, daysUntilDue: -1).dueText, "Overdue by 1 day")
+        XCTAssertEqual(make(status: .overdue, daysUntilDue: -1).dueText, "1 day past due")
     }
 
     func test_dueToday_readsDueToday_inRed() {
@@ -88,23 +88,23 @@ final class ContactRowStatusTests: XCTestCase {
     }
 
     func test_lastLogged_relativeBuckets() {
-        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 0).lastLoggedText, "Last talked today")
-        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 1).lastLoggedText, "Last talked yesterday")
-        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 6).lastLoggedText, "Last talked 6 days ago")
-        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 21).lastLoggedText, "Last talked 3 weeks ago")
-        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 7).lastLoggedText, "Last talked 1 week ago")
-        XCTAssertEqual(make(status: .overdue, daysUntilDue: -40, daysSinceLogged: 95).lastLoggedText, "Last talked 3 months ago")
-        XCTAssertEqual(make(status: .overdue, daysUntilDue: -300, daysSinceLogged: 400).lastLoggedText, "Last talked over a year ago")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 0).lastLoggedText, "Last in touch today")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 1).lastLoggedText, "Last in touch yesterday")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 6).lastLoggedText, "Last in touch 6 days ago")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 21).lastLoggedText, "Last in touch 3 weeks ago")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 7).lastLoggedText, "Last in touch 1 week ago")
+        XCTAssertEqual(make(status: .overdue, daysUntilDue: -40, daysSinceLogged: 95).lastLoggedText, "Last in touch 3 months ago")
+        XCTAssertEqual(make(status: .overdue, daysUntilDue: -300, daysSinceLogged: 400).lastLoggedText, "Last in touch over a year ago")
     }
 
     func test_lastLogged_monthsUseCalendarMonths_neverTwelve() {
         func text(_ days: Int) -> String {
             make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: days).lastLoggedText
         }
-        XCTAssertEqual(text(359), "Last talked 11 months ago")
-        XCTAssertEqual(text(360), "Last talked 11 months ago")
-        XCTAssertEqual(text(364), "Last talked 11 months ago")
-        XCTAssertEqual(text(365), "Last talked over a year ago")
+        XCTAssertEqual(text(359), "Last in touch 11 months ago")
+        XCTAssertEqual(text(360), "Last in touch 11 months ago")
+        XCTAssertEqual(text(364), "Last in touch 11 months ago")
+        XCTAssertEqual(text(365), "Last in touch over a year ago")
     }
 
     // MARK: - AX layout switch
@@ -129,7 +129,19 @@ final class ContactRowStatusTests: XCTestCase {
             rowStatus: make(status: .dueSoon, daysUntilDue: 2, daysSinceLogged: 21),
             groupNames: []
         )
-        XCTAssertEqual(label, "Sample Person, last talked 3 weeks ago, due in 2 days")
+        XCTAssertEqual(label, "Sample Person, last in touch 3 weeks ago, due in 2 days")
+    }
+
+    func test_accessibilityLabel_pastDueRowKeepsSayHello() {
+        let label = ContactCard.accessibilityLabel(
+            name: "Sample Person",
+            nickname: nil,
+            isSelected: nil,
+            birthdayToday: false,
+            rowStatus: make(status: .overdue, daysUntilDue: -3, daysSinceLogged: 21),
+            groupNames: []
+        )
+        XCTAssertEqual(label, "Sample Person, last in touch 3 weeks ago, say hello, 3 days past due")
     }
 
     func test_accessibilityLabel_includesBirthdayNicknameAndGroups() {
@@ -143,7 +155,7 @@ final class ContactRowStatusTests: XCTestCase {
         )
         XCTAssertEqual(
             label,
-            "Selected, Sample Person, also known as Sam, birthday today, not logged yet, overdue by 3 days, groups Family, Book club"
+            "Selected, Sample Person, also known as Sam, birthday today, not logged yet, say hello, 3 days past due, groups Family, Book club"
         )
     }
 

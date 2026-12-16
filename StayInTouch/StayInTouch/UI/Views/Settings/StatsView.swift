@@ -23,7 +23,7 @@ struct StatsView: View {
             .padding(.vertical, DS.Spacing.lg)
         }
         .background(DS.Colors.groupedBackground)
-        .navigationTitle("Insights")
+        .navigationTitle("Stats & insights")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { viewModel.load() }
         .onChange(of: viewModel.range) { _, _ in
@@ -70,7 +70,7 @@ struct StatsView: View {
     private var emptyAllTime: some View {
         EmptyStateView(
             title: "No data yet",
-            message: "Log a few connections and check back \u{2014} insights appear here once you have history to summarize.",
+            message: "Log a few connections. Insights appear here once there's some history.",
             systemImage: "chart.bar.xaxis"
         )
         .frame(maxWidth: .infinity)

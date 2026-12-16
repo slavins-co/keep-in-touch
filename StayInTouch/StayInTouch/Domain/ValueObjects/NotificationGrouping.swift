@@ -16,9 +16,9 @@ enum NotificationGrouping: String, CaseIterable, Codable, Sendable {
 extension NotificationGrouping {
     var displayName: String {
         switch self {
-        case .perPerson: return "By Person"
-        case .perType: return "By Urgency"
-        case .perDay: return "By Day"
+        case .perPerson: return "By person"
+        case .perType: return "By urgency"
+        case .perDay: return "By day"
         }
     }
 }

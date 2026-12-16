@@ -174,18 +174,18 @@ struct PersonHeroSection: View {
 
     // MARK: - Status lines (#407)
 
-    /// The hero's two status lines: when you last talked and when you are
-    /// next due. Only an overdue line carries color.
+    /// The hero's two status lines: when you were last in touch, and how,
+    /// and when you are next due. Only a past-due line carries color.
     struct StatusLines: Equatable {
-        /// "Last talked 3 weeks ago", or "Not logged yet".
-        let lastTalked: String
-        /// "Next due Jan 13", "Due today", "Overdue by 4 days", "Paused",
+        /// "Last in touch 3 weeks ago, by text", or "Not logged yet".
+        let lastInTouch: String
+        /// "Next due Jan 13", "Due today", "4 days past due", "Paused",
         /// "Snoozed until Jan 13", or nil when no due date can be derived.
         let nextDue: String?
         let isOverdue: Bool
 
         var accessibilityText: String {
-            [lastTalked, nextDue].compactMap { $0 }.joined(separator: ". ")
+            [lastInTouch, nextDue].compactMap { $0 }.joined(separator: ". ")
         }
     }
 
@@ -193,38 +193,53 @@ struct PersonHeroSection: View {
     /// "Not logged yet" and never "All good" (#395).
     nonisolated static func statusLines(for person: Person, cadence: Cadence?, referenceDate: Date) -> StatusLines {
         let calculator = FrequencyCalculator(referenceDate: referenceDate)
-        let lastTalked = person.lastTouchAt.map {
-            "Last talked \(relativeDayText(from: $0, to: referenceDate, calculator: calculator))"
+        let lastInTouch = person.lastTouchAt.map {
+            let when = relativeDayText(from: $0, to: referenceDate, calculator: calculator)
+            guard let phrase = person.lastTouchMethod.flatMap(methodPhrase) else { return "Last in touch \(when)" }
+            return "Last in touch \(when), \(phrase)"
         } ?? "Not logged yet"
 
         if person.isPaused {
-            return StatusLines(lastTalked: lastTalked, nextDue: "Paused", isOverdue: false)
+            return StatusLines(lastInTouch: lastInTouch, nextDue: "Paused", isOverdue: false)
         }
         if person.isSnoozed(at: referenceDate), let snoozedUntil = person.snoozedUntil {
             let until = shortDate(snoozedUntil, referenceDate: referenceDate)
-            return StatusLines(lastTalked: lastTalked, nextDue: "Snoozed until \(until)", isOverdue: false)
+            return StatusLines(lastInTouch: lastInTouch, nextDue: "Snoozed until \(until)", isOverdue: false)
         }
 
         // Keyed by the person's own cadence id: the view model fetched
         // `cadence` for exactly that id.
         guard let cadence else {
-            return StatusLines(lastTalked: lastTalked, nextDue: nil, isOverdue: false)
+            return StatusLines(lastInTouch: lastInTouch, nextDue: nil, isOverdue: false)
         }
         let byId = [person.cadenceId: cadence]
         guard let due = calculator.effectiveDueDate(for: person, cadencesById: byId) else {
-            return StatusLines(lastTalked: lastTalked, nextDue: nil, isOverdue: false)
+            return StatusLines(lastInTouch: lastInTouch, nextDue: nil, isOverdue: false)
         }
 
         if calculator.status(for: person, cadencesById: byId) == .overdue {
             let days = calculator.daysOverdue(for: person, cadencesById: byId)
-            let text = days == 0 ? "Due today" : "Overdue by \(days) day\(days == 1 ? "" : "s")"
-            return StatusLines(lastTalked: lastTalked, nextDue: text, isOverdue: true)
+            let text = days == 0 ? "Due today" : "\(days) day\(days == 1 ? "" : "s") past due"
+            return StatusLines(lastInTouch: lastInTouch, nextDue: text, isOverdue: true)
         }
         return StatusLines(
-            lastTalked: lastTalked,
+            lastInTouch: lastInTouch,
             nextDue: "Next due \(shortDate(due, referenceDate: referenceDate))",
             isOverdue: false
         )
+    }
+
+    /// How a touch happened, for "Last in touch ..., by text" (DESIGN.md
+    /// Person detail). Other has no phrase. Siri's `loggedPhrase` is separate.
+    nonisolated static func methodPhrase(_ method: TouchMethod) -> String? {
+        switch method {
+        case .text: return "by text"
+        case .call: return "by phone"
+        case .irl: return "in person"
+        case .email: return "by email"
+        case .facetime: return "on FaceTime"
+        case .other: return nil
+        }
     }
 
     /// "today", "yesterday", "5 days ago", "3 weeks ago", "4 months ago",
@@ -249,11 +264,6 @@ struct PersonHeroSection: View {
 
     /// "Jan 13", with the year added when it is not the reference year.
     nonisolated private static func shortDate(_ date: Date, referenceDate: Date) -> String {
-        let cal = Calendar.current
-        let style = Date.FormatStyle().month(.abbreviated).day()
-        if cal.component(.year, from: date) == cal.component(.year, from: referenceDate) {
-            return date.formatted(style)
-        }
-        return date.formatted(style.year())
+        date.shortDisplay(relativeTo: referenceDate)
     }
 }

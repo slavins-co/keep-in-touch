@@ -48,7 +48,7 @@ struct BirthdayEditorSheet: View {
                 }
 
                 if birthday != nil {
-                    Button("Remove Birthday", role: .destructive) {
+                    Button("Remove birthday", role: .destructive) {
                         onClear()
                     }
                 }

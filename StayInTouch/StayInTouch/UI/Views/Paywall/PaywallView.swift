@@ -160,7 +160,7 @@ struct PaywallView: View {
                 Button {
                     Task { await purchaseManager.retryProductLoad() }
                 } label: {
-                    Text("Try Again")
+                    Text("Try again")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
@@ -220,7 +220,7 @@ struct PaywallView: View {
                 if purchaseManager.purchaseState == .restoring {
                     ProgressView()
                 } else {
-                    Text("Restore Purchases")
+                    Text("Restore purchases")
                 }
             }
             .frame(minHeight: 44)
@@ -228,7 +228,7 @@ struct PaywallView: View {
         .buttonStyle(.borderless)
         .disabled(purchaseManager.isProcessing)
         .accessibilityLabel(
-            purchaseManager.purchaseState == .restoring ? "Restoring purchases" : "Restore Purchases"
+            purchaseManager.purchaseState == .restoring ? "Restoring purchases" : "Restore purchases"
         )
     }
 

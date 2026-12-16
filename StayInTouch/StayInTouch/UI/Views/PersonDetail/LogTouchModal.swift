@@ -33,7 +33,7 @@ struct LogTouchModal: View {
                     notes: $notes
                 )
             }
-            .navigationTitle("Log Connection")
+            .navigationTitle("Log a connection")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

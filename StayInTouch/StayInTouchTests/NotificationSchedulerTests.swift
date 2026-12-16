@@ -401,6 +401,57 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertTrue(trigger.repeats, "Trigger should repeat")
     }
 
+    // MARK: - Voice (P33)
+
+    func testDailyTitles_followVoiceTable() {
+        XCTAssertEqual(DailyNotificationType.overdue.title, "Say hello")
+        XCTAssertEqual(DailyNotificationType.dueToday.title, "Due today")
+        XCTAssertEqual(DailyNotificationType.dueSoon.title, "Coming up")
+    }
+
+    func testTemplates_plainShortAndTrue() {
+        let longName = "Katherine Bellweather"
+        let named = NotificationScheduler.singlePersonTemplates
+            + NotificationScheduler.birthdayTemplates
+            + NotificationScheduler.leapDayBirthdayTemplates
+        let bodies = named.map { String(format: $0, longName) }
+            + NotificationScheduler.multiPersonTemplates.map { String(format: $0, 12, "Katherine, Christabel, Maximilian") }
+            + NotificationScheduler.privateMultiPersonTemplates.map { String(format: $0, 12) }
+            + NotificationScheduler.privateSinglePersonTemplates
+            + NotificationScheduler.privateBirthdayTemplates
+            + NotificationScheduler.privateLeapDayBirthdayTemplates
+        for body in bodies {
+            XCTAssertFalse(body.contains("!"), "No exclamation marks: \(body)")
+            XCTAssertFalse(body.contains("\u{2014}"), "No em dashes: \(body)")
+            XCTAssertFalse(body.unicodeScalars.contains { $0.properties.isEmojiPresentation }, "No emoji: \(body)")
+            XCTAssertLessThanOrEqual(body.count, 80, "Bodies stay under about 80 characters: \(body)")
+            XCTAssertTrue(body.hasSuffix("."), "Bodies are sentences: \(body)")
+        }
+    }
+
+    func testHiddenTemplates_existForEveryNamedKind() {
+        XCTAssertFalse(NotificationScheduler.privateSinglePersonTemplates.isEmpty)
+        XCTAssertFalse(NotificationScheduler.privateMultiPersonTemplates.isEmpty)
+        XCTAssertFalse(NotificationScheduler.privateBirthdayTemplates.isEmpty)
+        XCTAssertFalse(NotificationScheduler.privateLeapDayBirthdayTemplates.isEmpty)
+    }
+
+    func testBirthday_twoPeopleSameBirthday_bodyReadsAsASentence() async throws {
+        mockSettingsRepo.settings = makeSettingsWithNotifications(birthdayNotificationsEnabled: true)
+        seedWeeklyGroup()
+        mockPersonRepo.people = ["Alice", "Bob"].map {
+            makePersonWithBirthday(name: $0, birthday: Birthday(month: 6, day: 10, year: nil))
+        }
+
+        await sut.scheduleAll()
+
+        let request = try XCTUnwrap(mockNotificationCenter.addedRequests.first {
+            $0.identifier.hasPrefix(NotificationIdentifier.birthdayGroupedPrefix)
+        })
+        XCTAssertEqual(request.content.title, "Birthdays today")
+        XCTAssertEqual(request.content.body, "Alice and Bob have birthdays today.")
+    }
+
     // MARK: - Hide Names in Notifications
 
     func testHideNames_perTypeSinglePerson_omitsName() async {
@@ -554,10 +605,10 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertEqual(trigger.dateComponents.month, 2)
         XCTAssertEqual(trigger.dateComponents.day, 28, "Feb 29 birthday observes on Feb 28 in a non-leap year")
         XCTAssertFalse(trigger.repeats, "Leap-day birthday uses a one-shot trigger re-armed by scheduleAll()")
-        XCTAssertEqual(request.content.title, "Leap-Day Birthday 🎂")
+        XCTAssertEqual(request.content.title, "Birthday today")
         XCTAssertTrue(
             NotificationScheduler.leapDayBirthdayTemplates.contains { request.content.body == String(format: $0, person.displayName) },
-            "Non-leap-year Feb 29 birthday should use playful leap-day copy"
+            "Non-leap-year Feb 29 birthday should say today stands in for Feb 29"
         )
     }
 
@@ -573,7 +624,7 @@ final class NotificationSchedulerTests: XCTestCase {
         let trigger = try XCTUnwrap(request.trigger as? UNCalendarNotificationTrigger)
         XCTAssertEqual(trigger.dateComponents.month, 2)
         XCTAssertEqual(trigger.dateComponents.day, 29, "In a leap year the birthday fires on the real Feb 29")
-        XCTAssertEqual(request.content.title, "Birthday Today 🎂", "Leap year uses the standard birthday copy")
+        XCTAssertEqual(request.content.title, "Birthday today", "Leap year uses the standard birthday copy")
     }
 
     func testBirthday_feb29_observedDayAfterConfiguredTime_rollsToNextYear() async throws {
@@ -845,7 +896,7 @@ final class NotificationSchedulerTests: XCTestCase {
         let request = try XCTUnwrap(mockNotificationCenter.addedRequests.first {
             $0.identifier.hasPrefix(NotificationIdentifier.birthdayGroupedPrefix)
         })
-        XCTAssertTrue(request.content.body.contains("and 1 other have"), "Body was: \(request.content.body)")
+        XCTAssertEqual(request.content.body, "Alice, Bob and 1 other have birthdays today.")
     }
 
     func testBirthday_differentBirthdays_schedulesPerPersonNotifications() async {

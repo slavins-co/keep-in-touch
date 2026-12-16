@@ -33,7 +33,7 @@ struct PostImportMatchView: View {
                 importSummarySection
 
                 if !linkedNames.isEmpty {
-                    Section("Linked to Address Book (\(linkedNames.count))") {
+                    Section("Linked to Contacts (\(linkedNames.count))") {
                         ForEach(linkedNames, id: \.self) { name in
                             InfoLabel(verbatim: name, systemImage: "checkmark.circle.fill")
                         }
@@ -41,7 +41,7 @@ struct PostImportMatchView: View {
                 }
 
                 if !unmatchedPeople.isEmpty {
-                    Section("Not Linked (\(unmatchedPeople.count))") {
+                    Section("Not linked (\(unmatchedPeople.count))") {
                         ForEach(unmatchedPeople, id: \.id) { person in
                             HStack {
                                 Label(person.displayName, systemImage: "person.crop.circle.badge.questionmark")
@@ -68,7 +68,7 @@ struct PostImportMatchView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Import Complete")
+            .navigationTitle("Import complete")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

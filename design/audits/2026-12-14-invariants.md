@@ -543,7 +543,7 @@ Source: `Notifications/NotificationScheduler.swift:108-127,688-755`, `KeepInTouc
 - The intent error messages.
 - "Resumed tracking", which is written into `TouchEvent.notes`.
 - Export JSON keys and `version: 3`, plus the CSV headers. Old backups must keep importing.
-- The UI launch test passes on the "Keep In Touch" title or the "Get Started" button. Renaming both breaks the test.
+- The UI launch test passes on the "Keep In Touch" title or the "Get started" button (sentence case since #449). Renaming both breaks the test.
 
 Source: `StayInTouchTests/AppIntents/IntentCopyAndPolicyTests.swift:15-25`, `AppIntents/PersonAppEntity.swift:78`, `AppIntents/IntentError.swift:14-23`, `UI/ViewModels/PersonDetailViewModel.swift:306,317`, `UseCases/ExportModels.swift:127-176`, `UseCases/DataExportService.swift:35,73,112`, `StayInTouchUITests/StayInTouchUITests.swift:31-39`, `UI/Views/Home/HomeView.swift:34`, `UI/Views/Onboarding/WelcomeView.swift:31`.
 

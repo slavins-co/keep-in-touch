@@ -38,7 +38,7 @@ struct SettingsLastTouchSeedingView: View {
                 }
                 .listStyle(.plain)
             }
-            .navigationTitle("Last Connected")
+            .navigationTitle("Last connected")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

@@ -32,7 +32,7 @@ struct GroupEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Group Name") {
+                Section("Group name") {
                     TextField("Colleague", text: $name)
                 }
 
@@ -41,7 +41,7 @@ struct GroupEditorSheet: View {
                         .labelsHidden()
                 }
             }
-            .navigationTitle(group == nil ? "New Group" : "Edit Group")
+            .navigationTitle(group == nil ? "New group" : "Edit group")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") {

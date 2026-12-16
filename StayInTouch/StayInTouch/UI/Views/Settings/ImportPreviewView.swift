@@ -35,7 +35,7 @@ struct ImportPreviewView: View {
                 summarySection
 
                 if !preview.newCadences.isEmpty {
-                    Section("New Frequencies (\(preview.newCadences.count))") {
+                    Section("New frequencies (\(preview.newCadences.count))") {
                         ForEach(preview.newCadences, id: \.id) { group in
                             Label {
                                 HStack {
@@ -53,7 +53,7 @@ struct ImportPreviewView: View {
                 }
 
                 if !preview.newGroups.isEmpty {
-                    Section("New Groups (\(preview.newGroups.count))") {
+                    Section("New groups (\(preview.newGroups.count))") {
                         ForEach(preview.newGroups, id: \.id) { group in
                             Label(group.name, systemImage: "person.3")
                         }
@@ -61,7 +61,7 @@ struct ImportPreviewView: View {
                 }
 
                 if !preview.newPeople.isEmpty {
-                    Section("New Contacts (\(preview.newPeople.count))") {
+                    Section("New contacts (\(preview.newPeople.count))") {
                         ForEach(preview.newPeople, id: \.id) { person in
                             Label(person.displayName, systemImage: "person.badge.plus")
                         }
@@ -69,7 +69,7 @@ struct ImportPreviewView: View {
                 }
 
                 if !preview.updatedPeople.isEmpty {
-                    Section("Matched Contacts (\(preview.updatedPeople.count))") {
+                    Section("Matched contacts (\(preview.updatedPeople.count))") {
                         ForEach(preview.updatedPeople, id: \.id) { person in
                             Label(person.displayName, systemImage: "arrow.triangle.2.circlepath")
                         }
@@ -81,7 +81,7 @@ struct ImportPreviewView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Import Preview")
+            .navigationTitle("Import preview")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -140,7 +140,7 @@ struct ImportPreviewView: View {
         let items = preview.ambiguousPeople.map {
             AmbiguousItem(exportPerson: $0.export, candidates: $0.candidates)
         }
-        return Section("Select Matching Contact") {
+        return Section("Select matching contact") {
             Text("The following imported contacts match multiple people you're tracking. Select which contact to update for each.")
                 .font(DS.Typography.caption)
                 .foregroundStyle(DS.Colors.secondaryText)
@@ -187,7 +187,7 @@ struct ImportPreviewView: View {
         if let method = person.lastTouchMethod {
             parts.append("Last: \(method.displayName)")
         }
-        return parts.joined(separator: " \u{2022} ")
+        return parts.joined(separator: ", ")
     }
 }
 

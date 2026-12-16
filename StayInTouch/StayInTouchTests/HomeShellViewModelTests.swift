@@ -45,14 +45,36 @@ final class HomeShellViewModelTests: XCTestCase {
 
     func testSummary_overdueAndDueSoon() {
         let summary = HomeViewModel.summary(overdueCount: 2, dueSoonCount: 3, nextUp: nil)
-        XCTAssertEqual(summary?.headline, "2 people to reach out to")
+        XCTAssertEqual(summary?.headline, "Say hello to 2 people.")
         XCTAssertEqual(summary?.detail, "3 more coming up soon")
     }
 
     func testSummary_singleOverdue_usesSingular_andNoDetailWithoutDueSoon() {
         let summary = HomeViewModel.summary(overdueCount: 1, dueSoonCount: 0, nextUp: nil)
-        XCTAssertEqual(summary?.headline, "1 person to reach out to")
+        XCTAssertEqual(summary?.headline, "Say hello to 1 person.")
         XCTAssertNil(summary?.detail)
+    }
+
+    func testSummary_singleOverdue_namesThePerson() {
+        let summary = HomeViewModel.summary(overdueCount: 1, dueSoonCount: 0, nextUp: nil, soleOverdueName: "Kate")
+        XCTAssertEqual(summary?.headline, "Say hello to Kate.")
+    }
+
+    func testShortName_prefersNickname_thenFirstName() {
+        var person = TestFactory.makePerson(name: "Katherine Bell")
+        XCTAssertEqual(HomeViewModel.shortName(for: person), "Katherine")
+        person.nickname = "Kate"
+        XCTAssertEqual(HomeViewModel.shortName(for: person), "Kate")
+        person.nickname = "  "
+        XCTAssertEqual(HomeViewModel.shortName(for: person), "Katherine")
+    }
+
+    func testSummary_singleOverdueOnViewModel_namesThePerson() {
+        personRepo.people = [
+            TestFactory.makePerson(name: "Overdue One", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        ]
+        let vm = makeViewModel()
+        XCTAssertEqual(vm.summary?.headline, "Say hello to Overdue.")
     }
 
     func testSummary_onlyDueSoon() {
@@ -88,7 +110,7 @@ final class HomeShellViewModelTests: XCTestCase {
             TestFactory.makePerson(name: "Overdue Two", cadenceId: cadenceId, lastTouchAt: daysAgo(20))
         ]
         let vm = makeViewModel()
-        XCTAssertEqual(vm.summary?.headline, "2 people to reach out to")
+        XCTAssertEqual(vm.summary?.headline, "Say hello to 2 people.")
     }
 
     func testSummary_nextUpPicksSoonestOnTrackPerson() {

@@ -63,19 +63,19 @@ struct TimelineEntryView: View {
     }
 
     private var titleText: some View {
-        Text("\(event.method.displayName)\(event.timeOfDay.map { " \u{00B7} \($0.rawValue)" } ?? "")")
+        Text("\(event.method.displayName)\(event.timeOfDay.map { ", \($0.rawValue.lowercased())" } ?? "")")
             .font(DS.Typography.ledgerMethod)
     }
 
     private var dateText: some View {
-        Text(event.at.formatted(date: .abbreviated, time: .omitted))
+        Text(event.at.shortDisplay())
             .font(DS.Typography.ledgerDate)
             .foregroundStyle(DS.Colors.secondaryText)
     }
 
     private var accessibilityDescription: String {
         let method = event.method.displayName
-        let date = event.at.formatted(date: .abbreviated, time: .omitted)
+        let date = event.at.shortDisplay()
         let timeOfDay = event.timeOfDay.map { ", \($0.rawValue)" } ?? ""
         let notes = event.notes.map { ", \($0)" } ?? ""
         return "\(method)\(timeOfDay) on \(date)\(notes)"
