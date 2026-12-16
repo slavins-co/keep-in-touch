@@ -391,7 +391,7 @@ Source: `AppIntents/LogTouchIntent.swift:13-70`, `AppIntents/IntentActions.swift
 - Both use the shared status logic (`IntentActions.overdueContacts` / `dueSoonContacts` over `PersonStatusService`), non-paused tracked people only, in Home's order. Fixed in #438: Overdue had used a separate database query that ignored custom due dates.
 - Open Contact opens the app on that person's detail and returns the "no longer in Keep In Touch" error for a deleted contact.
 
-Source: `AppIntents/GetOverdueContactsIntent.swift:19-44`, `AppIntents/IntentActions.swift` (Queries), `AppIntents/GetDueSoonContactsIntent.swift:16-40`, `AppIntents/OpenPersonIntent.swift:13-50`.
+Source: `AppIntents/GetOverdueContactsIntent.swift:19-42`, `AppIntents/IntentActions.swift` (Queries), `AppIntents/GetDueSoonContactsIntent.swift:16-40`, `AppIntents/OpenPersonIntent.swift:13-50`.
 
 **I45. The Contact entity Siri and Shortcuts see.**
 - It exposes only id, display name, nickname and last touch, with no phone or email.

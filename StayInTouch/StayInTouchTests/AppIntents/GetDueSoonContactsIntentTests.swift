@@ -45,7 +45,7 @@ final class GetDueSoonContactsIntentTests: XCTestCase {
 
     /// #438: the Due-Soon intent shares the Overdue intent's query path, so a
     /// custom due date two days out puts someone in Due Soon as it does on Home.
-    func testDueSoonContactsHonorsCustomDueDateLikeHome() async throws {
+    func testDueSoonContactsHonorsCustomDueDateLikeHome() throws {
         let context = CoreDataTestStack().container.viewContext
         let deps = AppDependencies(context: context)
         let now = Date()
@@ -63,7 +63,7 @@ final class GetDueSoonContactsIntentTests: XCTestCase {
         let home = PersonStatusService(referenceDate: now).dueSoonPeople([person], cadences: [cadence])
         XCTAssertEqual(home.map(\.displayName), ["CustomDueSoon"], "precondition: Home counts this person as due soon")
 
-        let intent = await IntentActions(dependencies: deps).dueSoonContacts(referenceDate: now)
+        let intent = IntentActions(dependencies: deps).dueSoonContacts(referenceDate: now)
         XCTAssertEqual(intent.map(\.displayName), ["CustomDueSoon"])
     }
 }

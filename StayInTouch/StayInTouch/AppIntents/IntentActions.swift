@@ -102,24 +102,21 @@ struct IntentActions {
     /// The people Home lists as overdue, in Home's order. Classified by
     /// `PersonStatusService` like Home, so custom due dates, snoozes and
     /// calendar-day math agree (#438).
-    func overdueContacts(referenceDate: Date = Date()) async -> [Person] {
-        let (people, cadences) = await trackedPeopleAndCadences()
+    func overdueContacts(referenceDate: Date = Date()) -> [Person] {
+        let (people, cadences) = trackedPeopleAndCadences()
         return PersonStatusService(referenceDate: referenceDate).overduePeople(people, cadences: cadences)
     }
 
     /// The people Home lists as due soon, in Home's order.
-    func dueSoonContacts(referenceDate: Date = Date()) async -> [Person] {
-        let (people, cadences) = await trackedPeopleAndCadences()
+    func dueSoonContacts(referenceDate: Date = Date()) -> [Person] {
+        let (people, cadences) = trackedPeopleAndCadences()
         return PersonStatusService(referenceDate: referenceDate).dueSoonPeople(people, cadences: cadences)
     }
 
-    /// Both fetches hit Core Data independently. Overlap them so cold Siri
-    /// launches don't pay the latency twice.
-    private func trackedPeopleAndCadences() async -> (people: [Person], cadences: [Cadence]) {
-        let deps = dependencies
-        async let people = Task { deps.personRepository.fetchTracked(includePaused: false) }.value
-        async let cadences = Task { deps.cadenceRepository.fetchAll() }.value
-        return await (people, cadences)
+    /// Home's inputs: tracked, non-paused people and every cadence. Both
+    /// repositories share one main-queue context, so the fetches run in turn.
+    private func trackedPeopleAndCadences() -> (people: [Person], cadences: [Cadence]) {
+        (dependencies.personRepository.fetchTracked(includePaused: false), dependencies.cadenceRepository.fetchAll())
     }
 }
 

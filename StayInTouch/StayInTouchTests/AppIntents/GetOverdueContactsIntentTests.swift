@@ -50,28 +50,28 @@ final class GetOverdueContactsIntentTests: XCTestCase {
 
     // MARK: - Query (agrees with Home)
 
-    func testOverdueContactsReturnsPeoplePastCadence() async throws {
+    func testOverdueContactsReturnsPeoplePastCadence() throws {
         try saveCadence(frequencyDays: 7)
         try save(TestFactory.makePerson(name: "Overdue", cadenceId: cadenceId, lastTouchAt: daysAgo(10)))
         try save(TestFactory.makePerson(name: "Recent", cadenceId: cadenceId, lastTouchAt: daysAgo(2)))
 
-        let overdue = await IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
+        let overdue = IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
         XCTAssertEqual(overdue.map(\.displayName), ["Overdue"])
     }
 
-    func testOverdueContactsExcludesPausedSnoozedAndUntracked() async throws {
+    func testOverdueContactsExcludesPausedSnoozedAndUntracked() throws {
         try saveCadence(frequencyDays: 7)
         try save(TestFactory.makePerson(name: "Paused", cadenceId: cadenceId, lastTouchAt: daysAgo(10), isPaused: true))
         try save(TestFactory.makePerson(name: "Untracked", cadenceId: cadenceId, lastTouchAt: daysAgo(10), isTracked: false))
         try save(TestFactory.makePerson(name: "Snoozed", cadenceId: cadenceId, lastTouchAt: daysAgo(10), snoozedUntil: daysAgo(-3)))
 
-        let overdue = await IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
+        let overdue = IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
         XCTAssertTrue(overdue.isEmpty, "Got \(overdue.map(\.displayName))")
     }
 
     /// #438 (I44): a custom due date replaces the cadence on Home. The intent used a Core Data
     /// predicate on `lastTouchAt` that never read `customDueDate`, so it missed this person.
-    func testOverdueContactsHonorsCustomDueDateLikeHome() async throws {
+    func testOverdueContactsHonorsCustomDueDateLikeHome() throws {
         let cadence = try saveCadence(frequencyDays: 30)
         let person = TestFactory.makePerson(
             name: "CustomDueYesterdayTouch",
@@ -84,20 +84,20 @@ final class GetOverdueContactsIntentTests: XCTestCase {
         let homeOverdue = PersonStatusService(referenceDate: now).overduePeople([person], cadences: [cadence])
         XCTAssertEqual(homeOverdue.map(\.displayName), ["CustomDueYesterdayTouch"], "precondition: Home counts this person as overdue")
 
-        let intentOverdue = await IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
+        let intentOverdue = IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
         XCTAssertEqual(intentOverdue.map(\.displayName), ["CustomDueYesterdayTouch"], "the Overdue intent should agree with Home")
     }
 
     /// The inverse: a future custom due date keeps someone off the list even when the cadence has lapsed.
-    func testOverdueContactsHonorsFutureCustomDueDate() async throws {
+    func testOverdueContactsHonorsFutureCustomDueDate() throws {
         try saveCadence(frequencyDays: 7)
         try save(TestFactory.makePerson(name: "Rescheduled", cadenceId: cadenceId, lastTouchAt: daysAgo(30), customDueDate: daysAgo(-5)))
 
-        let overdue = await IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
+        let overdue = IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
         XCTAssertTrue(overdue.isEmpty, "Got \(overdue.map(\.displayName))")
     }
 
-    func testOverdueContactsSortedLikeHome() async throws {
+    func testOverdueContactsSortedLikeHome() throws {
         let cadence = try saveCadence(frequencyDays: 7)
         let mild = TestFactory.makePerson(name: "Mild", cadenceId: cadenceId, lastTouchAt: daysAgo(9))
         let severe = TestFactory.makePerson(name: "Severe", cadenceId: cadenceId, lastTouchAt: daysAgo(40))
@@ -105,7 +105,7 @@ final class GetOverdueContactsIntentTests: XCTestCase {
         try save(severe)
 
         let home = PersonStatusService(referenceDate: now).partition([mild, severe], cadences: [cadence]).overdue
-        let intent = await IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
+        let intent = IntentActions(dependencies: deps).overdueContacts(referenceDate: now)
         XCTAssertEqual(intent.map(\.displayName), home.map(\.displayName))
         XCTAssertEqual(intent.map(\.displayName), ["Severe", "Mild"])
     }
