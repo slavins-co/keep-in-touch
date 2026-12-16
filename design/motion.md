@@ -1,6 +1,6 @@
 # Keep In Touch motion
 
-Rules for anything that moves. Linked from `design/DESIGN.md`. The tokens live in `Motion` in `StayInTouch/StayInTouch/UI/Motion.swift`, next to today's `MotionPolicy` and `.motion(value:)` helper, which become wrappers over the tokens. `DS.Motion` (bare durations used with `.easeInOut`) retires as its call sites move to the tokens. The widget doesn't animate, so it has no `Motion`.
+Rules for anything that moves. Linked from `design/DESIGN.md`. The tokens live in `Motion` in `StayInTouch/StayInTouch/UI/Motion.swift`, next to `MotionPolicy` and the `.motion(_:value:fadeWhenReduced:)` helper, which take a token and apply the Reduce Motion rule (#448). `DS.Motion` (bare durations used with `.easeInOut`) is retired. The widget doesn't animate, so it has no `Motion`.
 
 Deployment target: iOS 26 (R1.1, since #445). Nothing below needs a fallback, glass included.
 
@@ -23,20 +23,20 @@ enum Motion {
 }
 ```
 
-`Animation.smooth(duration:)` is a spring with no bounce (`extraBounce` defaults to 0); `Animation.spring(duration:bounce:)` takes bounce 0 explicitly. Both signatures are checked against the iOS 27.2 SDK's SwiftUICore interface. Proposed, Round 2: the names and values follow H4 and the template; today's code has none of them.
+`Animation.smooth(duration:)` is a spring with no bounce (`extraBounce` defaults to 0); `Animation.spring(duration:bounce:)` takes bounce 0 explicitly. Both signatures are checked against the iOS 27.2 SDK's SwiftUICore interface. The names and values follow H4 and the template; shipped in #448, and `MotionPolicyTests` pins them.
 
 ## Rules
 
 1. **Purpose gate.** Every animation names its job: continuity, feedback, or the one signature moment. If it has no job, it doesn't animate. Frequent actions get no motion. The signature moment is the one exception: logging is the app's most frequent action, but the landing plays only when logging from person detail, lasts about 0.3 s and never blocks input (H4).
 2. **Tokens, not numbers.** Use `Motion.quick`, `.standard`, `.sheet`, `.postmark` and `.fade`. Never inline a duration. Don't use `.snappy` as a token: it carries a small bounce (0.15).
-3. **Springs for anything touched, with bounce 0.** Bounce 0.15-0.3 only on the release of a flick or throw, never above 0.4. Linear timing is for spinners only. `.easeOut` is only for fades nobody triggers directly (`Motion.fade`). Today's `.easeInOut(duration:)` calls (select-mode bar, settings expand, toasts, tour, Stats) move to the springs.
-4. **Always interruptible.** Don't sequence with `DispatchQueue.asyncAfter` (the app has none in UI code today); use `withAnimation(_:completionCriteria:_:completion:)`, `PhaseAnimator` or `KeyframeAnimator`. Never block input during a transition.
+3. **Springs for anything touched, with bounce 0.** Bounce 0.15-0.3 only on the release of a flick or throw, never above 0.4. Linear timing is for spinners only. `.easeOut` is only for fades nobody triggers directly (`Motion.fade`). The old `.easeInOut(duration:)` calls (select-mode bar, settings expand, toasts, tour, Stats) moved to the springs in #448.
+4. **Always interruptible.** Don't sequence with `DispatchQueue.asyncAfter` or a `Task.sleep` sized to an animation (the onboarding finish did until #448); use `withAnimation(_:completionCriteria:_:completion:)`, `PhaseAnimator` or `KeyframeAnimator`. Never block input during a transition.
 5. **Gestures track the finger 1:1** (`.interactiveSpring` while dragging), then hand their velocity to a spring on release. Home's swipe to log is the system's and already does this.
 6. **Spatial continuity.** Person detail is a sheet, so it opens and closes as a system sheet. No zoom from the row is proposed. For in-screen morphs, use `matchedGeometryEffect` with one visible source per id. Exit the way you entered.
 7. **Change in place.** Numbers use `.contentTransition(.numericText())` with `Motion.quick`: the days column after a log, the detail status lines (today), the contact picker count (today). Symbols use `.contentTransition(.symbolEffect(.replace))`.
 8. **Liquid Glass (iOS 26+):** system components first: toolbars, sheets, the tab bar and the scroll-edge effect under `safeAreaBar`. The app adds no custom glass in this spec.
 9. **Haptics** fire at the moment that causes them, never on their own, and only after the write succeeds (I2). `sensoryFeedback`: `.selection` for ticks, `.impact` for a snap or commit, `.success` or `.error` for an outcome. On person detail the postmark's `.impact(weight: .medium)` replaces today's `Haptics.success()` in the log path, so one log gives one haptic.
-10. **Reduce Motion ships in the same change.** Large motion becomes a `Motion.fade` cross-fade or nothing, and symbol effects use `.symbolEffectsRemoved(reduceMotion)`. Since #444, the toasts, the select-mode bar and contact settings expand fade (opacity only) with Reduce Motion on, through `MotionPolicy.transition(edge:reduceMotion:)` and `.motion(_:value:fadeWhenReduced:)`; the quick-action Undo and import banners don't animate at all then (`.motion(value:)`) and get their fade with the tokens. Check system transitions with Reduce Motion on; don't assume.
+10. **Reduce Motion ships in the same change.** Large motion becomes a `Motion.fade` cross-fade or nothing, and symbol effects use `.symbolEffectsRemoved(reduceMotion)`. The toasts, the select-mode bar, contact settings expand and (since #448) the quick-action Undo and import banners fade (opacity only, `Motion.fade`) with Reduce Motion on, through `MotionPolicy.transition(edge:reduceMotion:)` and `.motion(_:value:fadeWhenReduced: true)`; without `fadeWhenReduced` a change simply appears. System sheets, the navigation push and swipe actions keep their system timing with Reduce Motion on (stock, not ours to change). Check system transitions with Reduce Motion on; don't assume.
 11. **One entrance per screen**, at most 250 ms as perceived. Working screens get no staggered chains. None is proposed.
 12. **Done means recorded.** Record the flow, take frames at its start, middle and end, record one more run with a tap mid-transition, then repeat with Reduce Motion on (recipe below). Frame review is a smoke test for broken or jumpy motion. It doesn't judge feel.
 
@@ -62,24 +62,26 @@ Proposed, Round 2: everything in this table beyond H4's sentence. The phase A pr
 | Flow | Motion | Job | Token | Reduce Motion | Status |
 |---|---|---|---|---|---|
 | Log from person detail | Log sheet closes, then the postmark lands; impact haptic at contact | Signature, feedback | `Motion.postmark` | Cross-fade, haptic stays | Proposed (today: success haptic, status lines change in place with a 0.2 s ease-out) |
-| Detail status lines after a log | Text changes in place, `numericText` | Feedback | `Motion.quick` | No animation | Today, token proposed |
-| Quick action (Message, Call, FaceTime, Email) | Undo banner arrives from the top; the postmark is in place on return | Feedback | `Motion.standard` | Opacity only | Today, token and Reduce Motion proposed |
+| Detail status lines after a log | Text changes in place, `numericText` | Feedback | `Motion.quick` | No animation | Today (#448) |
+| Quick action (Message, Call, FaceTime, Email) | Undo banner arrives from the top; the postmark is in place on return | Feedback | `Motion.standard` | Opacity only | Today (#448) |
 | Undo or delete the latest touch | Postmark swaps back | Continuity | `Motion.fade` | Same | Proposed |
 | Log from Home (swipe, context menu, VoiceOver action) | System swipe, log sheet, success haptic, toast; the row moves between sections; the days number changes in place | Feedback | System; `Motion.quick` for the number | System; number not animated | Today, number change proposed |
 | Bulk log commit | Sheet closes, success haptic, toast | Feedback | System | System | Today |
-| Enter and leave select mode | Action bar from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (`.easeInOut` 0.25, Reduce Motion since #444), token proposed |
-| Open and close person detail | System sheet | Continuity | System | System | Today |
-| Contact settings expand | Opacity and slide | Continuity | `Motion.quick` | Opacity only | Today (`.easeInOut` 0.25, Reduce Motion since #444), token proposed |
-| Success and error toasts | From the top with opacity | Feedback | `Motion.standard` | Opacity only | Today (`.easeInOut` 0.3, Reduce Motion since #444), token proposed |
-| Onboarding step to step | Cross-fade | Continuity | `Motion.fade` | Same | Today |
-| Onboarding to Home | Cross-fade | Continuity | `Motion.standard` | Opacity | Today (`.easeInOut` 0.3), token proposed |
+| Enter and leave select mode | Action bar from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (#444, #448) |
+| Open and close person detail | System sheet | Continuity | System | System: same timing with Reduce Motion on | Today |
+| Contact settings expand | Opacity and slide | Continuity | `Motion.quick` | Opacity only | Today (#444, #448) |
+| Success and error toasts | From the top with opacity | Feedback | `Motion.standard` | Opacity only | Today (#444, #448); placement is P7 |
+| Onboarding step to step | System navigation push under one progress bar, which sits over the stack and fills in place | Continuity | System push; `Motion.quick` for the bar | System push; the bar jumps | Today (#448) |
+| Onboarding root swap after import | The stack is rebuilt with notifications as its root: cross-fade | Continuity | `Motion.fade` | Same | Today |
+| Onboarding to Home | The bar fills, then the root cross-fades to Home once `withAnimation(Motion.standard, completionCriteria: .logicallyComplete)` completes | Continuity | `Motion.standard` | `Motion.fade` | Today (#448; before, a 0.2 s ease-out after a `Task.sleep`) |
 | Onboarding finish | Success haptic, symbol replace | Feedback | System | `.symbolEffectsRemoved(reduceMotion)` | Today |
 | Paywall purchase | Success haptic when Pro turns on | Feedback | none | none | Today |
 | Pull to refresh | System `refreshable` | Feedback | System | System | Today |
 | Swipe actions, context menus | System | Feedback | System | System | Today |
 | Fresh start | System full-screen cover | Continuity | System | System | Today |
-| Tour steps | Cross-fade | Continuity | `Motion.standard` | Opacity | Today (`.easeInOut` 0.3, Reduce Motion since #444), token proposed |
-| Stats reveal | Animated reveal | Continuity | `Motion.sheet` | No animation | Today (`.easeInOut` 0.35, Reduce Motion since #444), token proposed |
+| Tour steps | Cross-fade; the step card's progress fills with the step | Continuity | `Motion.standard` | Opacity; progress jumps | Today (#444, #448) |
+| Stats reveal | Animated reveal | Continuity | `Motion.sheet` | No animation | Today (#444, #448) |
+| Section index scroll (Contacts, Add Contacts) | Scroll to the letter | Continuity | `Motion.quick` | No animation | Today (#448) |
 | Contact picker selection | Count changes in place, selection haptic | Feedback | `Motion.quick` | No animation | Today |
 
 Not proposed: a zoom from a Home row into person detail (detail is a sheet; rule 6), any entrance animation on Home, motion on the onboarding stamps.
