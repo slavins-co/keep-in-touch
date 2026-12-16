@@ -3,7 +3,7 @@ type: plan
 created: 2026-12-14
 updated: 2026-12-15
 status: approved
-phase: round 2 ready for Brad (overnight run done 2026-12-15 04:50)
+phase: round 2 ruled; implementation planned in tasks/plans/2026-12-15-redesign-implementation.md
 owner: Brad
 runbook: ~/.claude/skills/ios-design-pass (audit mode, extended from polish to redesign)
 prompt: vault _System/Prompts/2026-12-14-KIT-Bespoke-Design-Audit-Session-Prompt.md
@@ -54,17 +54,17 @@ Nothing outside `DesignLab` prototypes changes screens until Brad decides Round 
 | P6 Plan review | A HOLD pass by the `plan-reviewer` agent on this plan as step 0 of the run, applying only fixes that keep scope; the rest listed for Brad. | Run in prep instead (2026-12-15). Verdict: approve with changes. Its 15 fixes that keep scope are applied throughout this section; its two items for Brad became P7 and P8. |
 | P7 Run length | The run needs about 125-215 points of the 5-hour window, so 2-3 windows with 1-2 waits; the pages may land after 09:00 and share a window with Brad's daytime use (the 80% gate leaves him 20%). Accept it. | Approved (2026-12-15): OK to run past 09:00; Brad pauses or steers it if needed. |
 | P8 Updating `design-lab` | `git merge feature/design-audit` into `design-lab` instead of a rebase: same result for a branch that never merges, and no history rewrite. | Approved (2026-12-15) |
-| **Round 2 proposals (2026-12-15; `design/audits/2026-12-15-proposals.md`, pages below; bugs B1-B13 and DESIGN.md's open questions are on the visual page)** | | |
+| **Round 2 proposals (2026-12-15; `design/audits/2026-12-15-proposals.md`, pages below; bugs B1-B13 and DESIGN.md's open questions are on the visual page)** | | Ruled 2026-12-15 (read from both pages' `rulings`): every saved ruling matches the recommendation. B1-B12 file, B13 doesn't; Q1-Q7 as recommended. P2-P6, P10, P11, P15, P17-P19, P23, P25, P29 and P31-P39 have no saved ruling and are treated as accepted, pending Brad's confirmation (Decision 3 in `tasks/plans/2026-12-15-redesign-implementation.md`). |
 | P1 Color tokens and contrast | Accept (visual only) | |
 | P2 Type roles | Accept (visual only) | |
 | P3 Voice and copy pass (in-app strings) | Accept (visual only) | |
-| P4 The stamp component | Accept (visual only) | |
+| P4 The stamp component | Accept (visual only) | Stamps go beyond H2's surfaces (Q6), with a note: "The spacing on the stamps looks awful. If we use stamps, we must fix spacing." The X that removes a stamp goes on the stamp's top corner, like a standard avatar, not beside it. Spacing is signed off in the stamp PR (implementation plan, Decision 5). |
 | P5 The postmark component | Accept (visual only) | |
 | P6 iOS 26 target, API cleanup and the app shell | Accept (visual only) | |
 | P7 Toasts and banners | Accept (behavior or flow, strong recommendation) | |
 | P8 Dialogs and confirmations | Accept (behavior or flow, strong recommendation) | |
 | P9 Home top: the headline, caught up and the filter line | Accept (behavior or flow, strong recommendation) | |
-| P10 Home register rows | Accept (visual only) | |
+| P10 Home register rows | Accept (visual only) | Days column in `secondaryText` (Q7), with a note: Brad doesn't love the "Your turn" phrasing and wants alternatives (implementation plan, Decision 1). |
 | P11 Home empty states | Accept (visual only) | |
 | P12 Select mode and the bulk bar | Close call: keep the tab bar while selecting (I6) | |
 | P13 Fresh start | Close call: keep the full-screen cover | |
@@ -78,7 +78,7 @@ Nothing outside `DesignLab` prototypes changes screens until Brad decides Round 
 | P21 Remove person: keep the confirmation | Close call: keep the Remove confirmation (I17) | |
 | P22 Onboarding step layout and copy | Accept (behavior or flow, strong recommendation) | |
 | P23 Onboarding picker and choice steps | Accept (visual only) | |
-| P24 Paywall | Close call: pin the purchase block at AX sizes (it takes about 55% of the screen at AX 5) | |
+| P24 Paywall | Close call: pin the purchase block at AX sizes (it takes about 55% of the screen at AX 5) | Pin (2026-12-15) |
 | P25 Settings restyle: root, Notifications, Data & Privacy, Import | Accept (visual only) | |
 | P26 Settings: "Reset last contact dates" gets its own section | Accept (behavior or flow, strong recommendation) | |
 | P27 Keep the in-app Appearance setting | Close call: keep the in-app Appearance setting | |
@@ -254,6 +254,7 @@ The run finished every phase in one 5-hour window (66% used, 9% weekly), with no
 |---|---|---|---|---|---|---|---|
 
 ### After Round 2 (attended, after Brad's decisions)
+These steps now run as Stage A of `tasks/plans/2026-12-15-redesign-implementation.md` (A4 audit PR, A5 issues, A6 launch plan); tick them here as they land there.
 - [ ] File accepted and steered proposals as issues in order: foundation (iOS 26 target, tokens, type, color, stamp and postmark components, icon set), then components, then screens, then motion and the signature moment, then the app icon. Each implementable through `/implement`, with before and after renders in its PR body and `motion.md` rule 12 recordings for any motion change.
 - [ ] Update the launch plan: the redesign becomes its first phase, ahead of the remaining launch work; App Store screenshots (#65) and the icon (#389) depend on it.
 - [ ] Audit PR from `feature/design-audit`: spec docs, previews, inventory, contact sheets, prototype renders. Full suite green on every commit. `/code-review` in the main session (KIT CLAUDE.md: review skills run directly, not nested); `/security-review` likewise, attended, since inline it ends the turn. Stop at the merge gate.
