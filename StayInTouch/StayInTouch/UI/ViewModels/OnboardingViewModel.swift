@@ -569,7 +569,13 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         // Fill the progress view, then hand off to Home (ContentView
         // cross-fades). SwiftUI fires the completion exactly once, right
         // away when nothing animates, so I22's flag is always set (#448).
-        withAnimation(Motion.standard, completionCriteria: .logicallyComplete) {
+        // With Reduce Motion on it's the `Motion.fade` cross-fade instead.
+        let animation = MotionPolicy.animation(
+            Motion.standard,
+            reduceMotion: UIAccessibility.isReduceMotionEnabled,
+            fadeWhenReduced: true
+        )
+        withAnimation(animation, completionCriteria: .logicallyComplete) {
             isCompleting = true
         } completion: { [weak self] in
             self?.isOnboardingCompleted = true
