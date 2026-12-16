@@ -77,7 +77,7 @@ struct ErrorToastModifier: ViewModifier {
                         } label: {
                             Image(systemName: "xmark")
                                 .foregroundStyle(.white.opacity(0.7))
-                                .frame(minWidth: 44, minHeight: 44)
+                                .frame(minWidth: DS.Spacing.tapTarget, minHeight: DS.Spacing.tapTarget)
                                 .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Dismiss")

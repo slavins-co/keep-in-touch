@@ -46,6 +46,7 @@ struct PersonTouchHistorySection: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .accessibilityHint("Opens editor with additional options")
                         .contextMenu {
                             Button {
                                 onEditTouch(event)
