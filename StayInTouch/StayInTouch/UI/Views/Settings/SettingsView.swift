@@ -10,6 +10,7 @@ import SwiftUI
 struct SettingsView: View {
     @StateObject private var viewModel = SettingsViewModel()
     @EnvironmentObject private var purchaseManager: PurchaseManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var paywallTrigger: PaywallTrigger?
     @State private var showNoNewContactsAlert = false
@@ -32,10 +33,10 @@ struct SettingsView: View {
         .overlay(alignment: .top) {
             if showImportSuccessBanner {
                 importSuccessBanner
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(MotionPolicy.transition(edge: .top, reduceMotion: reduceMotion))
             }
         }
-        .motion(value: showImportSuccessBanner)
+        .motion(Motion.standard, value: showImportSuccessBanner, fadeWhenReduced: true)
         .listStyle(.insetGrouped)
         .navigationTitle("Settings")
         .contactAccessAlerts(

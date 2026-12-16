@@ -91,7 +91,7 @@ struct ErrorToastModifier: ViewModifier {
                 }
             }
             // On the container, not inside the `if let`, so the exit animates too.
-            .motion(.easeInOut(duration: 0.3), value: manager.currentError?.id, fadeWhenReduced: true)
+            .motion(Motion.standard, value: manager.currentError?.id, fadeWhenReduced: true)
     }
 }
 

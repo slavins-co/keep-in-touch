@@ -8,10 +8,11 @@
 import SwiftUI
 
 /// Onboarding as a native `NavigationStack`: system back button and
-/// swipe-back, with a thin progress view in the principal toolbar slot.
-/// When contacts are imported the view model makes notifications the new
-/// root; the stack is rebuilt (cross-fade) so back cannot reach the
-/// pre-import steps.
+/// swipe-back. One progress bar sits over the stack, in the navigation bar's
+/// middle, rather than in each page's toolbar, so a push slides the pages
+/// under a single bar that fills in place (#448). When contacts are imported
+/// the view model makes notifications the new root; the stack is rebuilt
+/// (cross-fade) so back cannot reach the pre-import steps.
 struct OnboardingFlowView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
@@ -26,7 +27,15 @@ struct OnboardingFlowView: View {
             .id(viewModel.rootStep)
             .transition(.opacity)
         }
-        .motion(value: viewModel.rootStep)
+        .motion(Motion.fade, value: viewModel.rootStep, fadeWhenReduced: true)
+        .overlay(alignment: .top) {
+            OnboardingProgressView(fraction: viewModel.progressFraction)
+                .frame(height: OnboardingProgressView.barRowHeight)
+                .opacity(viewModel.showsProgress ? 1 : 0)
+                .motion(Motion.quick, value: viewModel.showsProgress, fadeWhenReduced: true)
+                .allowsHitTesting(false)
+                .accessibilityHidden(!viewModel.showsProgress)
+        }
     }
 
     private var pathBinding: Binding<[OnboardingViewModel.Step]> {
@@ -75,21 +84,32 @@ private struct OnboardingStepChrome: ViewModifier {
             .toolbarVisibility(step == .welcome ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
                 if step != .welcome {
+                    // Holds the middle of the bar for the one progress view
+                    // drawn over the stack, so no inline title shows under it.
                     ToolbarItem(placement: .principal) {
-                        OnboardingProgressView(fraction: viewModel.progressFraction)
+                        Color.clear
+                            .frame(width: OnboardingProgressView.barWidth, height: 1)
+                            .accessibilityHidden(true)
                     }
                 }
             }
     }
 }
 
+/// The one setup progress bar. It fills in place with `Motion.quick`, and
+/// jumps with Reduce Motion on.
 private struct OnboardingProgressView: View {
+    /// The inline navigation bar's row, so the bar sits level with the back
+    /// button, where the principal toolbar item used to put it.
+    static let barRowHeight: CGFloat = 44
+    static let barWidth: CGFloat = 140
+
     let fraction: Double
 
     var body: some View {
         ProgressView(value: fraction)
-            .frame(width: 140)
-            .motion(value: fraction)
+            .frame(width: Self.barWidth)
+            .motion(Motion.quick, value: fraction)
             .accessibilityLabel("Setup progress")
     }
 }

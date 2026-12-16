@@ -137,7 +137,7 @@ struct ContactPickerView: View {
                 .transition(.opacity)
             }
         }
-        .motion(value: viewModel.showsCapNotice)
+        .motion(Motion.standard, value: viewModel.showsCapNotice, fadeWhenReduced: true)
     }
 
     /// Routes List selection through the view model, which enforces the free cap.
@@ -193,7 +193,7 @@ private struct SelectionCountLabel: View {
             .monospacedDigit()
             .lineLimit(2)
             .contentTransition(.numericText())
-            .motion(value: count)
+            .motion(Motion.quick, value: count)
     }
 }
 

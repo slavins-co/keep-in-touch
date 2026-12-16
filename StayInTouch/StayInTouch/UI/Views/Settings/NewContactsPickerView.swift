@@ -69,7 +69,7 @@ struct NewContactsPickerView: View {
                         .listStyle(.plain)
 
                         SectionIndexView(sections: groupedContacts.map { $0.0 }) { section in
-                            MotionPolicy.withMotion(.easeInOut(duration: 0.3), reduceMotion: reduceMotion) {
+                            MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) {
                                 proxy.scrollTo(section, anchor: .top)
                             }
                         }

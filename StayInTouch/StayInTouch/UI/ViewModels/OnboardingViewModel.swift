@@ -9,6 +9,7 @@ import Combine
 import Contacts
 import CoreData
 import Foundation
+import SwiftUI
 import UIKit
 import UserNotifications
 
@@ -565,11 +566,19 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         // tour already marked as seen.
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
 
-        // Fill the progress view, then hand off to Home (ContentView cross-fades).
-        isCompleting = true
-        Task {
-            try? await Task.sleep(for: .milliseconds(Int(MotionPolicy.duration * 1000)))
-            isOnboardingCompleted = true
+        // Fill the progress view, then hand off to Home (ContentView
+        // cross-fades). SwiftUI fires the completion exactly once, right
+        // away when nothing animates, so I22's flag is always set (#448).
+        // With Reduce Motion on it's the `Motion.fade` cross-fade instead.
+        let animation = MotionPolicy.animation(
+            Motion.standard,
+            reduceMotion: UIAccessibility.isReduceMotionEnabled,
+            fadeWhenReduced: true
+        )
+        withAnimation(animation, completionCriteria: .logicallyComplete) {
+            isCompleting = true
+        } completion: { [weak self] in
+            self?.isOnboardingCompleted = true
         }
     }
 }

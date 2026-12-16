@@ -2,59 +2,54 @@
 //  Motion.swift
 //  KeepInTouch
 //
-//  Reduce-motion-aware animation helper (issue #403, I1). One rule: state
-//  changes ease out over 0.2s, and with Reduce Motion on they do not animate
-//  (the new state simply appears). Read `@Environment(\.accessibilityReduceMotion)`
-//  in the view, then either:
-//    - declaratively: `.motion(value: isExpanded)`
-//    - imperatively:  `MotionPolicy.withMotion(reduceMotion: reduceMotion) { isExpanded.toggle() }`
-//  Symbol effects (`.bounce`, `.replace`) already honor Reduce Motion in the
-//  system and do not need this helper. Existing `DS.Motion` durations are
-//  unrelated and untouched.
+//  Motion tokens and the Reduce Motion policy (design/motion.md; #403,
+//  #444, #448). Every animation in the app names a token; never inline a
+//  curve or a duration. Read `@Environment(\.accessibilityReduceMotion)` in
+//  the view, then either:
+//    - declaratively: `.motion(Motion.quick, value: isExpanded)`
+//    - imperatively:  `MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) { isExpanded.toggle() }`
+//  With Reduce Motion on, a call either doesn't animate (the new state
+//  simply appears) or, with `fadeWhenReduced`, uses `Motion.fade` for an
+//  opacity-only change. Pair an edge move with
+//  `MotionPolicy.transition(edge:reduceMotion:)` so it becomes opacity.
+//  System sheets, swipe actions and symbol effects keep system timing.
 //
 
 import SwiftUI
 
+enum Motion {
+    /// Toggles, expand and collapse, the select-mode bar, text changing in place.
+    static let quick = Animation.smooth(duration: 0.25)
+    /// Banners, toasts, the onboarding-to-Home switch, tour steps.
+    static let standard = Animation.smooth(duration: 0.3)
+    /// Larger reveals: Stats, custom panels. System sheets keep system timing.
+    static let sheet = Animation.smooth(duration: 0.35)
+    /// The signature moment: the postmark landing on the stamp.
+    static let postmark = Animation.spring(duration: 0.3, bounce: 0)
+    /// Fades nobody triggers directly, and every Reduce Motion cross-fade.
+    static let fade = Animation.easeOut(duration: 0.2)
+}
+
 enum MotionPolicy {
-    /// Seconds for the standard ease-out.
-    static let duration: TimeInterval = 0.2
-
-    /// The animation to use: ease-out normally, nil when Reduce Motion is on.
-    static func animation(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeOut(duration: duration)
-    }
-
-    /// `withAnimation` that respects Reduce Motion.
-    static func withMotion<Result>(
-        reduceMotion: Bool,
-        _ body: () throws -> Result
-    ) rethrows -> Result {
-        try withAnimation(animation(reduceMotion: reduceMotion), body)
-    }
-
-    // MARK: Sites that keep their own timing (#444)
-    // Until the motion tokens land (P36), these keep each call site's current
-    // animation and only add the Reduce Motion behavior from motion.md rule 10.
-
-    /// `base` normally. With Reduce Motion on: the standard fade when
-    /// `fadeWhenReduced` (for opacity-only transitions), otherwise nil.
+    /// `token` normally. With Reduce Motion on: `Motion.fade` when
+    /// `fadeWhenReduced` (for opacity-only changes), otherwise nil.
     static func animation(
-        _ base: Animation,
+        _ token: Animation,
         reduceMotion: Bool,
         fadeWhenReduced: Bool = false
     ) -> Animation? {
-        guard reduceMotion else { return base }
-        return fadeWhenReduced ? animation(reduceMotion: false) : nil
+        guard reduceMotion else { return token }
+        return fadeWhenReduced ? Motion.fade : nil
     }
 
-    /// `withAnimation(base)` that respects Reduce Motion.
+    /// `withAnimation(token)` that respects Reduce Motion.
     static func withMotion<Result>(
-        _ base: Animation,
+        _ token: Animation,
         reduceMotion: Bool,
         fadeWhenReduced: Bool = false,
         _ body: () throws -> Result
     ) rethrows -> Result {
-        try withAnimation(animation(base, reduceMotion: reduceMotion, fadeWhenReduced: fadeWhenReduced), body)
+        try withAnimation(animation(token, reduceMotion: reduceMotion, fadeWhenReduced: fadeWhenReduced), body)
     }
 
     /// Whether an entering or leaving view may move an edge. With Reduce
@@ -74,30 +69,23 @@ enum MotionPolicy {
 
 private struct MotionModifier<V: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let token: Animation
     let value: V
-    var base: Animation?
-    var fadeWhenReduced = false
+    let fadeWhenReduced: Bool
 
     func body(content: Content) -> some View {
-        content.animation(resolved, value: value)
-    }
-
-    private var resolved: Animation? {
-        guard let base else { return MotionPolicy.animation(reduceMotion: reduceMotion) }
-        return MotionPolicy.animation(base, reduceMotion: reduceMotion, fadeWhenReduced: fadeWhenReduced)
+        content.animation(
+            MotionPolicy.animation(token, reduceMotion: reduceMotion, fadeWhenReduced: fadeWhenReduced),
+            value: value
+        )
     }
 }
 
 extension View {
-    /// Animates changes to `value` with the standard ease-out, or not at all
-    /// when Reduce Motion is on.
-    func motion<V: Equatable>(value: V) -> some View {
-        modifier(MotionModifier(value: value))
-    }
-
-    /// Animates changes to `value` with `base`. With Reduce Motion on, fades
-    /// when `fadeWhenReduced`, otherwise doesn't animate.
-    func motion<V: Equatable>(_ base: Animation, value: V, fadeWhenReduced: Bool = false) -> some View {
-        modifier(MotionModifier(value: value, base: base, fadeWhenReduced: fadeWhenReduced))
+    /// Animates changes to `value` with `token`. With Reduce Motion on,
+    /// fades with `Motion.fade` when `fadeWhenReduced`, otherwise doesn't
+    /// animate.
+    func motion<V: Equatable>(_ token: Animation, value: V, fadeWhenReduced: Bool = false) -> some View {
+        modifier(MotionModifier(token: token, value: value, fadeWhenReduced: fadeWhenReduced))
     }
 }

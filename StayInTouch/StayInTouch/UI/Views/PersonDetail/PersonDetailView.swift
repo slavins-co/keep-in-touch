@@ -146,7 +146,7 @@ struct PersonDetailView: View {
             .background(DS.Colors.paper)
             .onReceive(NotificationCenter.default.publisher(for: .tutorialScrollToAnchor)) { note in
                 guard viewModel.isPreview, let anchor = note.object as? String else { return }
-                MotionPolicy.withMotion(.easeInOut(duration: DS.Motion.emphasized), reduceMotion: reduceMotion) {
+                MotionPolicy.withMotion(Motion.sheet, reduceMotion: reduceMotion) {
                     scrollProxy.scrollTo(anchor, anchor: .center)
                 }
             }
@@ -195,10 +195,10 @@ struct PersonDetailView: View {
         .overlay(alignment: .top) {
             if showQuickActionUndo, let method = pendingQuickActionMethod {
                 quickActionUndoBanner(method: method)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(MotionPolicy.transition(edge: .top, reduceMotion: reduceMotion))
             }
         }
-        .motion(value: showQuickActionUndo)
+        .motion(Motion.standard, value: showQuickActionUndo, fadeWhenReduced: true)
         .onAppear {
             viewModel.load()
         }

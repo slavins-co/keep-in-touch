@@ -62,7 +62,7 @@ struct MainTabView: View {
                 .transition(MotionPolicy.transition(edge: .bottom, reduceMotion: reduceMotion))
             }
         }
-        .motion(.easeInOut(duration: 0.25), value: selectionCoordinator.isSelectMode, fadeWhenReduced: true)
+        .motion(Motion.quick, value: selectionCoordinator.isSelectMode, fadeWhenReduced: true)
         .onChange(of: selectionCoordinator.isSelectMode) { _, isOn in
             // Any path that exits select mode — action-bar Cancel, the
             // Home "Selecting" chip toggle, the Contacts "Select" header

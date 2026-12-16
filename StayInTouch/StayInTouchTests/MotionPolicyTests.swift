@@ -8,30 +8,31 @@ import SwiftUI
 @testable import StayInTouch
 
 final class MotionPolicyTests: XCTestCase {
-    func test_animation_isNilWhenReduceMotionOn() {
-        XCTAssertNil(MotionPolicy.animation(reduceMotion: true))
+    // MARK: Tokens (#448, design/motion.md)
+
+    func test_tokens_matchMotionSpec() {
+        XCTAssertEqual(Motion.quick, .smooth(duration: 0.25))
+        XCTAssertEqual(Motion.standard, .smooth(duration: 0.3))
+        XCTAssertEqual(Motion.sheet, .smooth(duration: 0.35))
+        XCTAssertEqual(Motion.postmark, .spring(duration: 0.3, bounce: 0))
+        XCTAssertEqual(Motion.fade, .easeOut(duration: 0.2))
     }
 
-    func test_animation_isEaseOutWhenReduceMotionOff() {
-        XCTAssertEqual(MotionPolicy.animation(reduceMotion: false), .easeOut(duration: MotionPolicy.duration))
+    // MARK: Reduce Motion (#444, rule 10)
+
+    func test_token_isKeptWhenReduceMotionOff() {
+        XCTAssertEqual(MotionPolicy.animation(Motion.standard, reduceMotion: false), Motion.standard)
+        XCTAssertEqual(MotionPolicy.animation(Motion.quick, reduceMotion: false, fadeWhenReduced: true), Motion.quick)
     }
 
-    // #444 (B10): sites that keep their own timing still honor Reduce Motion.
-
-    func test_baseAnimation_isKeptWhenReduceMotionOff() {
-        let base = Animation.easeInOut(duration: 0.3)
-        XCTAssertEqual(MotionPolicy.animation(base, reduceMotion: false), base)
-        XCTAssertEqual(MotionPolicy.animation(base, reduceMotion: false, fadeWhenReduced: true), base)
+    func test_token_isNilWhenReduceMotionOn() {
+        XCTAssertNil(MotionPolicy.animation(Motion.sheet, reduceMotion: true))
     }
 
-    func test_baseAnimation_isNilWhenReduceMotionOn() {
-        XCTAssertNil(MotionPolicy.animation(.easeInOut(duration: 0.35), reduceMotion: true))
-    }
-
-    func test_baseAnimation_fadesWhenReduceMotionOnAndFadeRequested() {
+    func test_token_fadesWhenReduceMotionOnAndFadeRequested() {
         XCTAssertEqual(
-            MotionPolicy.animation(.easeInOut(duration: 0.3), reduceMotion: true, fadeWhenReduced: true),
-            .easeOut(duration: MotionPolicy.duration)
+            MotionPolicy.animation(Motion.standard, reduceMotion: true, fadeWhenReduced: true),
+            Motion.fade
         )
     }
 
@@ -42,7 +43,7 @@ final class MotionPolicyTests: XCTestCase {
 
     @MainActor
     func test_withMotion_returnsBodyResult() {
-        XCTAssertEqual(MotionPolicy.withMotion(reduceMotion: true) { 7 }, 7)
-        XCTAssertEqual(MotionPolicy.withMotion(reduceMotion: false) { 8 }, 8)
+        XCTAssertEqual(MotionPolicy.withMotion(Motion.quick, reduceMotion: true) { 7 }, 7)
+        XCTAssertEqual(MotionPolicy.withMotion(Motion.quick, reduceMotion: false) { 8 }, 8)
     }
 }

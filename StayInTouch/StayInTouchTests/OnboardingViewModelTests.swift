@@ -73,11 +73,12 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(sut.step, .notificationsPermission)
     }
 
-    func testSkipNotificationsCompletesOnboarding() async throws {
+    func testSkipNotificationsCompletesOnboarding() {
         sut.skipNotifications()
         XCTAssertTrue(sut.isCompleting)
         XCTAssertTrue(settingsRepo.settings?.onboardingCompleted == true)
-        try await Task.sleep(for: .milliseconds(700))
+        // I22 (#448): no fixed sleep. With no view attached nothing animates,
+        // so SwiftUI runs the finish animation's completion right away.
         XCTAssertTrue(sut.isOnboardingCompleted)
     }
 
@@ -153,7 +154,7 @@ final class OnboardingViewModelTests: XCTestCase {
 
     // MARK: - Onboarding Completion
 
-    func testCompleteOnboardingSavesSettings() async throws {
+    func testCompleteOnboardingSavesSettings() {
         sut.skipNotifications()
 
         // Settings saved immediately (before animation delay)
@@ -161,10 +162,10 @@ final class OnboardingViewModelTests: XCTestCase {
         // #402: tour stamped in the same save so it never flashes after onboarding
         XCTAssertEqual(settingsRepo.settings?.tutorialCompleted, true)
         XCTAssertEqual(settingsRepo.settings?.tutorialVersion, WalkthroughCoordinator.currentVersion)
-        // isOnboardingCompleted set after delay
-        try await Task.sleep(for: .milliseconds(700))
+        // The hand-off to Home runs in the finish animation's completion.
         XCTAssertTrue(sut.isOnboardingCompleted)
     }
+
 
     func testDemoDataPathEnablesDemoMode() {
         sut.useDemoData = true
@@ -1013,17 +1014,24 @@ final class OnboardingViewModelTests: XCTestCase {
 
     func testCompletionAnnouncesSettingsChangeBeforeHomeIsBuilt() {
         var onboardingWasDone: Bool?
+        var handedOffAtAnnouncement: Bool?
         let repo = settingsRepo!
+        let vm = sut!
         let token = NotificationCenter.default.addObserver(forName: .settingsDidChange, object: nil, queue: nil) { _ in
-            MainActor.assumeIsolated { onboardingWasDone = repo.settings?.tutorialCompleted }
+            MainActor.assumeIsolated {
+                onboardingWasDone = repo.settings?.tutorialCompleted
+                handedOffAtAnnouncement = vm.isOnboardingCompleted
+            }
         }
         defer { NotificationCenter.default.removeObserver(token) }
 
         sut.skipNotifications()
 
         XCTAssertEqual(onboardingWasDone, true, "ContentView reloads before it first builds the main tabs")
-        XCTAssertFalse(sut.isOnboardingCompleted)
+        XCTAssertEqual(handedOffAtAnnouncement, false, "The announcement comes before the switch to Home")
+        XCTAssertTrue(sut.isOnboardingCompleted)
     }
+
 }
 
 /// Mutable Contacts status for tests that change it mid-flow.

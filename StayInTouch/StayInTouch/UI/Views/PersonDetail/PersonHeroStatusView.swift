@@ -29,7 +29,7 @@ struct PersonHeroStatusView: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .contentTransition(.numericText())
-        .motion(value: lines)
+        .motion(Motion.quick, value: lines)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lines.accessibilityText)
     }
