@@ -1,6 +1,6 @@
 ---
 title: Keep In Touch - App Store Launch Plan
-status: in-progress  # 2026-12-14 run: 21 PRs built, see review page
+status: in-progress  # 2026-12-15: phases 1-2 merged; the bespoke redesign runs before phase 3
 created: 2026-12-14
 owner: Brad
 ---
@@ -10,6 +10,8 @@ owner: Brad
 ## Summary
 
 Get Keep In Touch from a paused TestFlight build to a polished v1.0 live on the App Store. The 2026-12-14 audit found the app builds clean on Xcode 27.2 and passes its suite, with no crashes and no rejection-grade code beyond a short list. Ten launch-blocker findings remain: the TestFlight Pro grant would hide the paywall from App Review, false "Today / All good" data after onboarding, duplicate imports, a contacts-sync failure mode, the analytics opt-out leak, an out-of-date privacy policy and no support contact, store settings (iPhone-only, purpose string, encryption key), the privacy manifest, and the App Store Connect steps. The polish work is a redesign of onboarding (Brad's top priority), iconography, Home, person detail and the paywall, plus dark-mode contrast. Brad merges in order, does the App Store Connect steps, and submits.
+
+**2026-12-15:** every phase 1 and 2 PR is merged (`origin/main` at `bd4f80d`; no open PRs). The bespoke redesign (`tasks/plans/2026-12-15-redesign-implementation.md`, 29 PRs) is now phase 2.5 and runs before the release path. App Store screenshots (#65) and the app icon (#389, the redesign's P35) wait for it.
 
 Rough range to live: 1 to 3 weeks of calendar time. The code side depends on how many polish PRs land before submission. App Review typically takes 1 to 3 days [ASSUMPTION: typical recent turnaround, not measured for this app].
 
@@ -46,24 +48,28 @@ Context for a fresh session: repo `slavins-co/keep-in-touch`, local checkout `~/
 ### Phase 2 - Design and polish (code, stacked on feature/366)
 80% set, in order (shipping-editor ruling, trims recorded in each issue):
 - [x] C1 + I1 foundations (#404, #403): PR #416, ready (dark-mode button label contrast is an open call)
-- [ ] O1 Onboarding shell, picker, limited access, cap (#401): PR #420, draft (round 2: one device check)
-- [ ] O2 + O3 Onboarding screens, lists, signature moment (#401): PR #423, draft (round 2: one small fix)
-- [ ] O4 Tour pile-up removal (#402): PR #418, draft (round 2 findings)
-- [ ] H1 Home shell (#382, #34): PR #421, review fixes in progress
-- [ ] H2 Home rows and states (#405): PR #424, review fixes in progress
-- [ ] D1 Person detail as a system sheet (#406): PR #419, draft (round 2 findings)
-- [ ] D2 Person detail content (#407): PR #426, review fixes in progress
-- [ ] PW Paywall (#410): PR #422, draft (round 2: timeout can clear Pro)
-- [ ] I2 App icon, conditional (#389): not built, needs Brad's art
+- [x] O1 Onboarding shell, picker, limited access, cap (#401): PR #420, merged
+- [x] O2 + O3 Onboarding screens, lists, signature moment (#401): PR #423, merged
+- [x] O4 Tour pile-up removal (#402): PR #418, merged
+- [x] H1 Home shell (#382, #34): PR #421, merged
+- [x] H2 Home rows and states (#405): PR #424, merged
+- [x] D1 Person detail as a system sheet (#406): PR #419, merged
+- [x] D2 Person detail content (#407): PR #426, merged
+- [x] PW Paywall (#410): PR #422, merged
+- [ ] I2 App icon (#389): moved into the redesign (P35, its PR-28)
 Remaining 20%, correctness first:
-- [ ] PL-A + S2 Notification correctness (#370, #409): PR #425, review fixes in progress
-- [ ] D3 Log sheet + bulk (#369): PR #429, review fixes in progress (stacked on #426)
+- [x] PL-A + S2 Notification correctness (#370, #409): PR #425, merged
+- [x] D3 Log sheet + bulk (#369): PR #429, merged
 - [x] S1 Settings structure (#408): PR #427, ready
 - [x] PL-B Intents auth + grammar (#384) and widget truth (#395 follow-up): PR #428, ready
 - [ ] Duo 30-minute smoke check (#372) once a Duo runtime is installed; fix only what clips or letterboxes
 
+### Phase 2.5 - Bespoke redesign (code; blocks phase 3)
+- [ ] Run `tasks/plans/2026-12-15-redesign-implementation.md`: the audit PR, then 37 issues in 28 PRs (fixes and platform, foundation, components, screens, motion and the icon). Claude merges under Brad's grant; Brad device-checks after merges.
+- [ ] Its stage G closes this phase: every screen reviewed in light, dark and AX 5, and the device-check follow-ups closed.
+
 ### Phase 3 - Release path (Brad)
-- [ ] Merge PRs in the order on the morning review page; CI green on each (`Build & Unit Test`)
+- [x] Merge PRs in the order on the morning review page; CI green on each (`Build & Unit Test`)
 - [ ] #350 Cloudflare forwarding for the support address (needed by #399's Contact Support row)
 - [ ] Support URL page and Privacy Policy URL live (GitHub Pages), dated
 - [ ] App Store Connect: Paid Apps agreement, tax and banking, IAP product ready and attached to the version (#376 comment has the verified list)

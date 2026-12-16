@@ -54,7 +54,7 @@ Nothing outside `DesignLab` prototypes changes screens until Brad decides Round 
 | P6 Plan review | A HOLD pass by the `plan-reviewer` agent on this plan as step 0 of the run, applying only fixes that keep scope; the rest listed for Brad. | Run in prep instead (2026-12-15). Verdict: approve with changes. Its 15 fixes that keep scope are applied throughout this section; its two items for Brad became P7 and P8. |
 | P7 Run length | The run needs about 125-215 points of the 5-hour window, so 2-3 windows with 1-2 waits; the pages may land after 09:00 and share a window with Brad's daytime use (the 80% gate leaves him 20%). Accept it. | Approved (2026-12-15): OK to run past 09:00; Brad pauses or steers it if needed. |
 | P8 Updating `design-lab` | `git merge feature/design-audit` into `design-lab` instead of a rebase: same result for a branch that never merges, and no history rewrite. | Approved (2026-12-15) |
-| **Round 2 proposals (2026-12-15; `design/audits/2026-12-15-proposals.md`, pages below; bugs B1-B13 and DESIGN.md's open questions are on the visual page)** | | Ruled 2026-12-15 (read from both pages' `rulings`): every saved ruling matches the recommendation. B1-B12 file, B13 doesn't; Q1-Q7 as recommended. P2-P6, P10, P11, P15, P17-P19, P23, P25, P29 and P31-P39 have no saved ruling and are treated as accepted, pending Brad's confirmation (Decision 3 in `tasks/plans/2026-12-15-redesign-implementation.md`). |
+| **Round 2 proposals (2026-12-15; `design/audits/2026-12-15-proposals.md`, pages below; bugs B1-B13 and DESIGN.md's open questions are on the visual page)** | | Ruled 2026-12-15 (read from both pages' `rulings`): every saved ruling matches the recommendation. B1-B12 file, B13 doesn't; Q1-Q7 as recommended. P2-P6, P10, P11, P15, P17-P19, P23, P25, P29 and P31-P39 have no saved ruling and are accepted (Brad, 2026-12-15: "accepted unless otherwise indicated"). "Say hello" replaces "Your turn" (Decision 1 in `tasks/plans/2026-12-15-redesign-implementation.md`). |
 | P1 Color tokens and contrast | Accept (visual only) | |
 | P2 Type roles | Accept (visual only) | |
 | P3 Voice and copy pass (in-app strings) | Accept (visual only) | |
@@ -64,7 +64,7 @@ Nothing outside `DesignLab` prototypes changes screens until Brad decides Round 
 | P7 Toasts and banners | Accept (behavior or flow, strong recommendation) | |
 | P8 Dialogs and confirmations | Accept (behavior or flow, strong recommendation) | |
 | P9 Home top: the headline, caught up and the filter line | Accept (behavior or flow, strong recommendation) | |
-| P10 Home register rows | Accept (visual only) | Days column in `secondaryText` (Q7), with a note: Brad doesn't love the "Your turn" phrasing and wants alternatives (implementation plan, Decision 1). |
+| P10 Home register rows | Accept (visual only) | Days column in `secondaryText` (Q7), with a note: Brad doesn't love the "Your turn" phrasing and wants alternatives; he chose "Say hello" (implementation plan, Decision 1). |
 | P11 Home empty states | Accept (visual only) | |
 | P12 Select mode and the bulk bar | Close call: keep the tab bar while selecting (I6) | |
 | P13 Fresh start | Close call: keep the full-screen cover | |

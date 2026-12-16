@@ -20,6 +20,15 @@ The tour card after onboarding (G3) is not a production bug: the recording ran u
 - After-render "before" files: `M/` is `/private/tmp/claude-501/s/907370551534/scratchpad/renders/r2/matrix/`, with variants `light`, `dark`, `ax3-light`, `ax5-dark`, `contrast-light`. Paywall and widgets have no matrix folder, so they pair with rebuilt sheet tiles.
 - Contrast figures are computed from token hex values with DESIGN.md's formula.
 
+## Rulings (2026-12-15)
+
+Brad ruled on 2026-12-15. Where this block and a section below disagree, this block wins.
+- All 39 proposals are accepted as recommended. Close calls: P12 keeps the tab bar while selecting, P13 keeps the full-screen cover, P21 keeps the Remove confirmation, P24 pins the purchase block at accessibility sizes (about 55% of the screen at AX 5, accepted), P27 keeps the Appearance setting.
+- Bugs: B1-B12 filed; B13 not filed (the haptics device check covers it).
+- Q1-Q7 as recommended: DESIGN.md's six open questions, plus the days-column weight (the number in `secondaryText`).
+- "Say hello" replaces "Your turn" everywhere in these proposals: the section "Say hello", the Home headline "Say hello to 3 people.", the detail headline "Time to say hello.", the notification title "Say hello". Rows and widgets drop the section word ("11 days past due", "5 days past due"); VoiceOver keeps it. DESIGN.md's Voice table is the source of truth and overrides any "Your turn" string below.
+- Stamp spacing, the initials' size and the remove X as a badge on the stamp's top-trailing corner follow DESIGN.md's Stamp spacing section, which overrides the stamp and chip details in P4, P12(e) and P15.
+
 ## Decisions for Brad
 
 Behavior and flow changes, strong recommendations first (accept all, or pick):
