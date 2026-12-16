@@ -11,6 +11,7 @@ struct PersonDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dependencies) private var dependencies
     @EnvironmentObject private var purchaseManager: PurchaseManager
 
@@ -144,7 +145,7 @@ struct PersonDetailView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .tutorialScrollToAnchor)) { note in
                 guard viewModel.isPreview, let anchor = note.object as? String else { return }
-                withAnimation(.easeInOut(duration: DS.Motion.emphasized)) {
+                MotionPolicy.withMotion(.easeInOut(duration: DS.Motion.emphasized), reduceMotion: reduceMotion) {
                     scrollProxy.scrollTo(anchor, anchor: .center)
                 }
             }

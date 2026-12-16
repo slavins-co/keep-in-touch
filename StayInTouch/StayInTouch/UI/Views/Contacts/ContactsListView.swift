@@ -15,6 +15,7 @@ struct ContactsListView: View {
     // the view model so it only recomputes when its inputs (allPeople,
     // searchText) actually change — not on every body render (audit E2, #317).
     @StateObject private var listViewModel = ContactsListViewModel()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Body
 
@@ -159,7 +160,7 @@ struct ContactsListView: View {
             .overlay(alignment: .trailing) {
                 if !selectionCoordinator.isSelectMode {
                     SectionIndexView(sections: listViewModel.sectionLetters) { letter in
-                        withAnimation {
+                        MotionPolicy.withMotion(.default, reduceMotion: reduceMotion) {
                             proxy.scrollTo(letter, anchor: .top)
                         }
                     }

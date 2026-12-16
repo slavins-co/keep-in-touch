@@ -28,7 +28,7 @@ struct WalkthroughOverlayView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.easeInOut(duration: 0.3), value: coordinator.currentStep)
+            .motion(.easeInOut(duration: 0.3), value: coordinator.currentStep, fadeWhenReduced: true)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(named: Text("Continue")) { coordinator.advance() }

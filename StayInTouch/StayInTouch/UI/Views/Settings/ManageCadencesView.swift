@@ -78,7 +78,7 @@ struct ManageCadencesView: View {
                         paywallTrigger = PaywallTrigger(source: "custom_cadence")
                     }
                 } label: {
-                    Image(systemName: "plus.circle.fill")
+                    Label("Add frequency", systemImage: "plus.circle.fill")
                 }
             }
         }

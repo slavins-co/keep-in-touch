@@ -9,6 +9,7 @@ struct MainTabView: View {
     @StateObject private var viewModel = HomeViewModel()
     @ObservedObject private var deepLinkRouter = DeepLinkRouter.shared
     @StateObject private var selectionCoordinator = SelectionCoordinator()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedPerson: Person?
     @State private var freshStartReason: FreshStartDetector.Reason?
     @State private var bulkLogState: BulkLogPresentation?
@@ -64,10 +65,10 @@ struct MainTabView: View {
                     onCancel: { selectionCoordinator.exit() },
                     onCommit: { commitBulkLog() }
                 )
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(MotionPolicy.transition(edge: .bottom, reduceMotion: reduceMotion))
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: selectionCoordinator.isSelectMode)
+        .motion(.easeInOut(duration: 0.25), value: selectionCoordinator.isSelectMode, fadeWhenReduced: true)
         .onChange(of: selectionCoordinator.isSelectMode) { _, isOn in
             // Any path that exits select mode — action-bar Cancel, the
             // Home "Selecting" chip toggle, the Contacts "Select" header

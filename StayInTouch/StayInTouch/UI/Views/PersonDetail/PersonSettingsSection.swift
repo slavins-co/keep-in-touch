@@ -14,6 +14,7 @@ struct PersonSettingsSection: View {
     /// Remove row because Remove lives in the detail toolbar's menu.
     var collapsible: Bool = true
     @Environment(\.dependencies) private var dependencies
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var purchaseManager: PurchaseManager
 
     var body: some View {
@@ -28,7 +29,11 @@ struct PersonSettingsSection: View {
         VStack(alignment: .leading, spacing: 0) {
             // Collapsible header
             Button {
-                withAnimation(.easeInOut(duration: DS.Motion.standard)) {
+                MotionPolicy.withMotion(
+                    .easeInOut(duration: DS.Motion.standard),
+                    reduceMotion: reduceMotion,
+                    fadeWhenReduced: true
+                ) {
                     settingsExpanded.toggle()
                 }
             } label: {
@@ -43,7 +48,7 @@ struct PersonSettingsSection: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(DS.Colors.settingsChevron)
                         .rotationEffect(.degrees(settingsExpanded ? 0 : -90))
-                        .animation(.easeInOut(duration: DS.Motion.standard), value: settingsExpanded)
+                        .motion(.easeInOut(duration: DS.Motion.standard), value: settingsExpanded)
                 }
                 .padding(.vertical, DS.Spacing.md)
                 .contentShape(Rectangle())
@@ -56,7 +61,7 @@ struct PersonSettingsSection: View {
 
             if settingsExpanded {
                 settingsContent
-                    .transition(.opacity.combined(with: .slide))
+                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .slide))
             }
         }
         .padding(.vertical, DS.Spacing.md)

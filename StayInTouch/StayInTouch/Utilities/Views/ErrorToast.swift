@@ -14,10 +14,21 @@ final class ErrorToastManager: ObservableObject {
 
     @Published var currentError: AppError?
 
+    /// Speaks the error to VoiceOver. Replaced in tests.
+    var announce: @MainActor (String) -> Void = AccessibilityAnnouncer.post
+
+    /// How long the error stays up. VoiceOver users need time to hear it and
+    /// reach the dismiss button.
+    static func displayDuration(voiceOverRunning: Bool) -> TimeInterval {
+        voiceOverRunning ? 10 : DS.Timing.errorToastSeconds
+    }
+
     func show(_ error: AppError) {
         currentError = error
+        announce(error.message)
+        let duration = Self.displayDuration(voiceOverRunning: UIAccessibility.isVoiceOverRunning)
         Task {
-            try? await Task.sleep(nanoseconds: DS.nanoseconds(DS.Timing.errorToastSeconds))
+            try? await Task.sleep(for: .seconds(duration))
             if currentError?.id == error.id {
                 currentError = nil
             }
@@ -48,6 +59,7 @@ struct AppError: Identifiable {
 
 struct ErrorToastModifier: ViewModifier {
     @ObservedObject var manager = ErrorToastManager.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -65,17 +77,21 @@ struct ErrorToastModifier: ViewModifier {
                         } label: {
                             Image(systemName: "xmark")
                                 .foregroundStyle(.white.opacity(0.7))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
+                        .accessibilityLabel("Dismiss")
                     }
                     .padding(DS.Spacing.md)
                     .background(DS.Colors.destructive)
                     .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
                     .padding(.horizontal, DS.Spacing.lg)
                     .padding(.top, DS.Spacing.sm)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .animation(.easeInOut(duration: 0.3), value: manager.currentError?.id)
+                    .transition(MotionPolicy.transition(edge: .top, reduceMotion: reduceMotion))
                 }
             }
+            // On the container, not inside the `if let`, so the exit animates too.
+            .motion(.easeInOut(duration: 0.3), value: manager.currentError?.id, fadeWhenReduced: true)
     }
 }
 

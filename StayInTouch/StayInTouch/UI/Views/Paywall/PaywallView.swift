@@ -142,6 +142,9 @@ struct PaywallView: View {
         }
         .motion(value: purchaseManager.productState)
         .motion(value: purchaseManager.statusMessage)
+        .onChange(of: purchaseManager.statusMessage) { _, message in
+            if let message { AccessibilityAnnouncer.post(message) }
+        }
     }
 
     @ViewBuilder
