@@ -14,7 +14,6 @@ protocol PersonRepository: Sendable {
     func fetchByCadence(id: UUID, includePaused: Bool) -> [Person]
     func fetchByGroup(id: UUID, includePaused: Bool) -> [Person]
     func searchByName(_ query: String, includePaused: Bool) -> [Person]
-    func fetchOverdue(referenceDate: Date) -> [Person]
     func save(_ person: Person) throws
     func batchSave(_ persons: [Person]) throws
     func delete(id: UUID) throws

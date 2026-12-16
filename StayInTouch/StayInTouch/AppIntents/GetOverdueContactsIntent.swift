@@ -36,8 +36,7 @@ struct GetOverdueContactsIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[PersonAppEntity]> {
-        let repository = IntentContainer.current.dependencies.personRepository
-        let people = repository.fetchOverdue(referenceDate: Date())
+        let people = IntentActions().overdueContacts()
         let entities = people.map(PersonAppEntity.init(person:))
         return .result(value: entities)
     }

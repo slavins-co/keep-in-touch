@@ -135,47 +135,6 @@ final class CoreDataPersonRepositoryTests: XCTestCase {
         XCTAssertEqual(repo.fetchAll().count, 3)
     }
 
-    // MARK: - Overdue
-
-    func testFetchOverdueReturnsPeoplePastSLA() throws {
-        let cadenceId = UUID()
-        let cadenceRepo = CoreDataCadenceRepository(context: context)
-        let cadence = TestFactory.makeCadence(id: cadenceId, name: "Weekly", frequencyDays: 7)
-        try cadenceRepo.save(cadence)
-
-        let overduePerson = makePerson(
-            name: "Overdue",
-            cadenceId: cadenceId,
-            isPaused: false,
-            isTracked: true,
-            lastTouchAt: Calendar.current.date(byAdding: .day, value: -10, to: Date())!
-        )
-        try repo.save(overduePerson)
-
-        let results = repo.fetchOverdue(referenceDate: Date())
-        XCTAssertEqual(results.count, 1)
-        XCTAssertEqual(results.first?.displayName, "Overdue")
-    }
-
-    func testFetchOverdueExcludesPausedPeople() throws {
-        let cadenceId = UUID()
-        let cadenceRepo = CoreDataCadenceRepository(context: context)
-        let cadence = TestFactory.makeCadence(id: cadenceId, name: "Weekly", frequencyDays: 7)
-        try cadenceRepo.save(cadence)
-
-        let pausedOverdue = makePerson(
-            name: "PausedOverdue",
-            cadenceId: cadenceId,
-            isPaused: true,
-            isTracked: true,
-            lastTouchAt: Calendar.current.date(byAdding: .day, value: -10, to: Date())!
-        )
-        try repo.save(pausedOverdue)
-
-        let results = repo.fetchOverdue(referenceDate: Date())
-        XCTAssertTrue(results.isEmpty)
-    }
-
     // MARK: - snoozedCount (#334)
 
     func testSnoozedCountCountsOnlyActiveSnoozes() throws {

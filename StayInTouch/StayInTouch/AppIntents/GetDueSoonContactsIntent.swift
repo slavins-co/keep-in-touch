@@ -33,14 +33,7 @@ struct GetDueSoonContactsIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[PersonAppEntity]> {
-        let deps = IntentContainer.current.dependencies
-        // Both fetches hit Core Data independently — overlap them so cold
-        // Siri launches don't pay the latency twice.
-        async let peopleTask = Task { deps.personRepository.fetchTracked(includePaused: false) }.value
-        async let cadencesTask = Task { deps.cadenceRepository.fetchAll() }.value
-        let people = await peopleTask
-        let cadences = await cadencesTask
-        let dueSoon = PersonStatusService().dueSoonPeople(people, cadences: cadences)
+        let dueSoon = IntentActions().dueSoonContacts()
         let entities = dueSoon.map(PersonAppEntity.init(person:))
         return .result(value: entities)
     }

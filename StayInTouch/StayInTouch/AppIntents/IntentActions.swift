@@ -96,6 +96,28 @@ struct IntentActions {
         NotificationCenter.default.post(name: .personDidChange, object: updated.id)
         return updated
     }
+
+    // MARK: - Queries
+
+    /// The people Home lists as overdue, in Home's order. Classified by
+    /// `PersonStatusService` like Home, so custom due dates, snoozes and
+    /// calendar-day math agree (#438).
+    func overdueContacts(referenceDate: Date = Date()) -> [Person] {
+        let (people, cadences) = trackedPeopleAndCadences()
+        return PersonStatusService(referenceDate: referenceDate).overduePeople(people, cadences: cadences)
+    }
+
+    /// The people Home lists as due soon, in Home's order.
+    func dueSoonContacts(referenceDate: Date = Date()) -> [Person] {
+        let (people, cadences) = trackedPeopleAndCadences()
+        return PersonStatusService(referenceDate: referenceDate).dueSoonPeople(people, cadences: cadences)
+    }
+
+    /// Home's inputs: tracked, non-paused people and every cadence. Both
+    /// repositories share one main-queue context, so the fetches run in turn.
+    private func trackedPeopleAndCadences() -> (people: [Person], cadences: [Cadence]) {
+        (dependencies.personRepository.fetchTracked(includePaused: false), dependencies.cadenceRepository.fetchAll())
+    }
 }
 
 private extension String {

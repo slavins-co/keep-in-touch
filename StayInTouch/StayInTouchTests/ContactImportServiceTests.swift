@@ -165,16 +165,19 @@ final class ContactImportServiceTests: XCTestCase {
             XCTAssertNotEqual(calc.status(for: person, in: [cadence]), .overdue)
             XCTAssertEqual(calc.daysOverdue(for: person, in: [cadence]), 0)
         }
-        XCTAssertTrue(personRepo.fetchOverdue(referenceDate: now).isEmpty, "Core Data overdue predicate must agree on day 0")
+        let overdueList = PersonStatusService(referenceDate: now)
+            .overduePeople(personRepo.fetchTracked(includePaused: false), cadences: cadenceRepo.fetchAll())
+        XCTAssertTrue(overdueList.isEmpty, "The overdue list (Home and the Overdue intent) must agree on day 0")
     }
 
-    func testImportSelectedContacts_stagger_overduePredicateFlipsOnlyAfterDueDate() async {
+    func testImportSelectedContacts_stagger_overdueListFlipsOnlyAfterDueDate() async {
         let summaries = (0..<2).map { ContactSummary(identifier: "flip-\($0)", displayName: "P\($0) Sample", initials: "P\($0)") }
         let now = Date()
         await sut.importSelectedContacts(summaries, lastTouchSelections: [:])
         // Offsets are 1 and 16. Two days out the first is overdue, the second is not.
         let later = Calendar.current.date(byAdding: .day, value: 2, to: now)!
-        let overdue = personRepo.fetchOverdue(referenceDate: later)
+        let overdue = PersonStatusService(referenceDate: later)
+            .overduePeople(personRepo.fetchTracked(includePaused: false), cadences: cadenceRepo.fetchAll())
         XCTAssertEqual(overdue.map(\.displayName), ["P0 Sample"])
     }
 
