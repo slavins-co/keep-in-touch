@@ -21,7 +21,7 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 
 | State | Headline | Primary info | Secondary info | Status color |
 |---|---|---|---|---|
-| Someone past due | "Say hello to 3 people."; one person: "Say hello to Kate." (the nickname when one is set, otherwise the first name; since #449) | "Say hello" rows: "11 days past due" or "Due today", with no section word on the row; each row's VoiceOver label keeps "Say hello" | Subline "2 more coming up soon" (today) | Brick on each past-due row's status line, "Due today" included. Not on the headline. |
+| Someone past due | "3 people to reach out to"; one person: "Reach out to Kate." (the nickname when one is set, otherwise the first name; since #449; "reach out" since #487) | "Reach out" rows: "11 days past due" or "Due today", with no section word on the row; each row's VoiceOver label keeps "reach out" | Subline "2 more coming up soon" (today) | Brick on each past-due row's status line, "Due today" included. Not on the headline. |
 | Due soon only | "2 people coming up soon" (today) | "Coming up" rows: "Due tomorrow", "Due in 3 days" | none | no |
 | Nobody due | "Next up: Kate Bell, in 4 days" (today) | "Later" rows: "Due in 12 days", "Snoozed" | none | no |
 | Caught up | "All caught up." (today) | "No one needs a nudge today." | "Later" rows | no |
@@ -37,7 +37,7 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 | Row: nothing logged | days column "–" | | | no |
 
 - Caught up shows only when nobody is due, someone has a logged touch, no search or filter is on, and there is no Next up line, which in practice means everyone left is snoozed (`HomeViewModel.showsAllCaughtUpBanner`). It never claims the user reached out to anyone (I27).
-- Sections: "Say hello" (since #449), "Coming up", "Later". The section names the bucket, so its rows say only "11 days past due" or "Due today". The prototype's "This week" is out: due soon comes from each cadence's `warningDays` (Quarterly warns 10 days ahead, and a custom cadence up to its frequency minus 1), so "this week" can be false.
+- Sections: "Reach out" (since #487), "Coming up", "Later". The section names the bucket, so its rows say only "11 days past due" or "Due today". The prototype's "This week" is out: due soon comes from each cadence's `warningDays` (Quarterly warns 10 days ahead, and a custom cadence up to its frequency minus 1), so "this week" can be false.
 - The days column counts calendar days since `lastTouchAt` only, never the cadence anchor (I27).
 - Paused people are not on Home (I12). On the Contacts tab their row says "Paused".
 
@@ -45,8 +45,8 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 
 | State | Headline (New York) | Body (SF Pro, secondary) | Stamp | Status color |
 |---|---|---|---|---|
-| Past due | "Time to say hello." (today "Overdue by 9 days" in red) | "9 days past due. Last in touch 3 weeks ago, by text." | cancelled by the latest postmark | Brick on the headline |
-| Due today | "Time to say hello." (today "Due today" in red) | "Due today. Last in touch 2 weeks ago, by phone." | cancelled | Brick on the headline |
+| Past due | "Time to reach out." (today "Overdue by 9 days" in red) | "9 days past due. Last in touch 3 weeks ago, by text." | cancelled by the latest postmark | Brick on the headline |
+| Due today | "Time to reach out." (today "Due today" in red) | "Due today. Last in touch 2 weeks ago, by phone." | cancelled | Brick on the headline |
 | Due soon or on track | "Next due Jan 13." (today's words) | "Last in touch 5 days ago, by email." | cancelled | no |
 | Nothing logged | "Next due Jan 13." | "Not logged yet." (today) | not cancelled: no postmark | no |
 | Paused | "Tracking paused." (today: a "Paused" line plus a gray "Tracking paused" banner) | Resume, in ink | cancelled | no |
@@ -82,7 +82,7 @@ System faces only (P4): New York, Apple's serif, through `Font.Design.serif`, an
 |---|---|---|---|---|---|
 | Home headline | New York | 34 bold | largeTitle | 60 | One sentence with a period. Hidden while searching or filtering. |
 | Person name on detail, onboarding title | New York | 34 bold | largeTitle | 60 | |
-| Detail status headline | New York | 22 semibold | title2 | 56 | "Time to say hello." in brick when past due or due today. |
+| Detail status headline | New York | 22 semibold | title2 | 56 | "Time to reach out." in brick when past due or due today. |
 | Row name | New York | 20 semibold | title3 | 55 | Up to 2 lines; wraps, never truncates to "(…". |
 | Days column number | New York | 22 regular, `monospacedDigit()`, `secondaryText` | title2 | 56 | "days" sits under it. Secondary, so the brick status line leads (Q7). |
 | Ledger date | New York | 17 regular, `monospacedDigit()`, secondary | body | 53 | "Nov 21" in a 64 pt column. |
@@ -113,7 +113,7 @@ Neutrals carry the page, ink is the one accent, brick is the only status color. 
 | Token | Light | Dark | Job | Contrast (light / dark) |
 |---|---|---|---|---|
 | `ink` (`AccentColor`) | `#1F3B63` | `#93B4E3` | Everything tappable: tint, quick action labels, the Log button fill, links, toggles. Also the postmark, the app name on onboarding and the P.S. mark. Nothing else. | 10.8 / 9.0 on paper; 11.3 / 8.0 on sheets |
-| `pastDue` (brick) | `#A8321F` | `#FF8C73` | Past-due lines only, due today included (Q5): a "Say hello" row's status line, the detail headline "Time to say hello.", past-due words in widgets. Never on a count, a section label or a symbol on its own. | 6.4 / 8.4 on paper; 6.7 / 7.5 on sheets |
+| `pastDue` (brick) | `#A8321F` | `#FF8C73` | Past-due lines only, due today included (Q5): a "Reach out" row's status line, the detail headline "Time to reach out.", past-due words in widgets. Never on a count, a section label or a symbol on its own. | 6.4 / 8.4 on paper; 6.7 / 7.5 on sheets |
 | `paper` | `#FAFAFB` | `#0E1014` | The page on Home, Contacts, person detail and onboarding; the widget background. Sheets, Settings and the paywall keep system backgrounds. | the ground |
 | `text` | system `label` | system `label` | Names, headlines, values | 20.1 / 19.0 on paper |
 | `secondaryText` | `#5C6170` | `#A0A7B4` | Status lines that aren't past due, nicknames, section labels, the days column (number and "days"), ledger dates, the subline, descriptions. Replaces `.secondary` on paper. | 5.9 / 7.9 on paper; 6.2 / 7.0 on sheets |
@@ -265,7 +265,7 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 
 | Meaning | Words | Not |
 |---|---|---|
-| Overdue bucket, due today included (I23) | Section "Say hello"; Home headline "Say hello to 3 people." or "Say hello to Kate."; rows say only "3 days past due" or "Due today", and their VoiceOver labels keep "Say hello"; detail "Time to say hello."; widgets "5 days past due" | "Your turn". "Overdue" in app copy. Siri phrases and intent titles keep "overdue" (I58). |
+| Overdue bucket, due today included (I23) | Section "Reach out"; Home headline "3 people to reach out to" or "Reach out to Kate."; rows say only "3 days past due" or "Due today", and their VoiceOver labels keep "reach out"; detail "Time to reach out."; widgets "5 days past due" | "Your turn". "Say hello" (#449, rolled back 2026-12-16). "Overdue" in app copy. Siri phrases and intent titles keep "overdue" (I58). |
 | Due soon | "Coming up"; "Due tomorrow"; "Due in 3 days" | "This week" |
 | On track | "Later"; "Due in 12 days"; detail "Next due Jan 13." | "All good" (#395) |
 | Last touch | "Last in touch 3 weeks ago, by text" | "Last talked" |
@@ -280,9 +280,9 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 
 | Screen | Today (lines) | New (lines) |
 |---|---|---|
-| Welcome | "Remember to reach out to the people who matter." (2) | "Tells you when it's time to say hello to the people who matter. All of it stays on this phone." (2; the phase A prototype) |
+| Welcome | "Remember to reach out to the people who matter." (2) | "Remember to reach out to the people who matter. All of it stays on this phone." (2; since #487) |
 | Contacts permission | "Keep In Touch reads names, nicknames, companies, birthdays and photos from your contacts, and looks up phone numbers and emails when you reach out. Your contacts are never sent to us." (5) | "Names, birthdays and photos come from Contacts. They never leave this phone." (2; "Your contacts never leave this phone." ran to three lines in the render), then the footnote below |
-| Notifications | "Keep In Touch reminds you when someone is due for a hello. You can change this anytime in Settings." (3) | "A nudge when it's time to say hello. Change it anytime in Settings." (2) |
+| Notifications | "Keep In Touch reminds you when someone is due for a hello. You can change this anytime in Settings." (3) | "A nudge when it's time to reach out. Change it anytime in Settings." (2) |
 | Contacts required, can ask | "Your list is built from the people in Contacts. Allow access, or try the app with sample data first." (3) | "Your list starts from Contacts. Allow access, or try it with sample data first." (2) |
 | Contacts required, after a denial | "Your list is built from the people in Contacts. Turn on access in Settings, or try the app with sample data first." (3) | "Your list starts from Contacts. Turn on access in Settings, or try sample data first." (2) |
 | Contact picker, some shared | "You chose to share only some contacts. Add the people you want to keep in touch with." (2) | "You shared only some contacts. Add the people you want to keep up with." (2) |
@@ -295,8 +295,8 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 
 | Notification | Title | Body | Names hidden (I41) |
 |---|---|---|---|
-| Past due, one person | "Say hello" | "Time to catch up with %@." or "%@ is due for a hello." | "Someone is due for a hello." |
-| Past due, several | "Say hello" | "%d people are due, including %@." | "%d people are due." |
+| Past due, one person | "Reach out" | "Time to catch up with %@." or "Reach out to %@." | "Time to reach out to someone." |
+| Past due, several | "Reach out" | "%d people are due, including %@." | "%d people are due." |
 | Due today; due soon | "Due today"; "Coming up" | the same bodies | the same |
 | Combined; weekly digest | "Your connections today"; "Your week in touch" | the same bodies | the same |
 | Birthday | "Birthday today"; several "Birthdays today" | "%@'s birthday is today."; "A and B have birthdays today."; "A, B and 2 others have birthdays today." (plurals per B5) | "Someone's birthday is today." |

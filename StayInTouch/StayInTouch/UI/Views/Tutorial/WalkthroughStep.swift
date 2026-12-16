@@ -69,7 +69,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .welcome:                return "Welcome to Keep In Touch"
-        case .homeOverdue:            return "Say hello"
+        case .homeOverdue:            return "Reach out"
         case .homeDueSoon:            return "Coming up"
         case .homeAllGood:            return "Later"
         case .homeFilters:            return "Filter your list"

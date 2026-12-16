@@ -132,7 +132,7 @@ final class ContactRowStatusTests: XCTestCase {
         XCTAssertEqual(label, "Sample Person, last in touch 3 weeks ago, due in 2 days")
     }
 
-    func test_accessibilityLabel_pastDueRowKeepsSayHello() {
+    func test_accessibilityLabel_pastDueRowKeepsReachOut() {
         let label = ContactCard.accessibilityLabel(
             name: "Sample Person",
             nickname: nil,
@@ -141,7 +141,7 @@ final class ContactRowStatusTests: XCTestCase {
             rowStatus: make(status: .overdue, daysUntilDue: -3, daysSinceLogged: 21),
             groupNames: []
         )
-        XCTAssertEqual(label, "Sample Person, last in touch 3 weeks ago, say hello, 3 days past due")
+        XCTAssertEqual(label, "Sample Person, last in touch 3 weeks ago, reach out, 3 days past due")
     }
 
     func test_accessibilityLabel_includesBirthdayNicknameAndGroups() {
@@ -155,7 +155,7 @@ final class ContactRowStatusTests: XCTestCase {
         )
         XCTAssertEqual(
             label,
-            "Selected, Sample Person, also known as Sam, birthday today, not logged yet, say hello, 3 days past due, groups Family, Book club"
+            "Selected, Sample Person, also known as Sam, birthday today, not logged yet, reach out, 3 days past due, groups Family, Book club"
         )
     }
 

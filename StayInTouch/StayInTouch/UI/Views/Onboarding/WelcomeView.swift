@@ -14,7 +14,7 @@ struct WelcomeView: View {
     var body: some View {
         OnboardingStepLayout(
             title: "Keep In Touch",
-            message: "Tells you when it's time to say hello to the people who matter. All of it stays on this phone."
+            message: "Remember to reach out to the people who matter. All of it stays on this phone."
         ) {
             // The app icon is not in the asset catalog as an image set, so the
             // hero is the app's own people symbol.
