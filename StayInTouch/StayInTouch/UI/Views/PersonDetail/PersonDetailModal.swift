@@ -52,11 +52,21 @@ enum PersonDetailAlert: Identifiable, Equatable {
         }
     }
 
-    var title: String {
+    /// Resume and the two deletes confirm with a dialog; a failure explains
+    /// itself with an alert (#453, P8).
+    var isDialog: Bool {
         switch self {
-        case .resumePrompt: return "Resume tracking?"
-        case .deleteConfirm: return "Delete connection?"
-        case .removeConfirm: return "Remove contact?"
+        case .resumePrompt, .deleteConfirm, .removeConfirm: return true
+        case .removeFailed: return false
+        }
+    }
+
+    /// The consequence as the title; Remove names the person (P21).
+    func title(personName: String) -> String {
+        switch self {
+        case .resumePrompt: return ResumeChoice.promptTitle
+        case .deleteConfirm: return "Delete this connection?"
+        case .removeConfirm: return "Remove \(personName)?"
         case .removeFailed: return "Couldn't remove contact"
         }
     }
@@ -81,23 +91,38 @@ enum PersonSettingsAction {
 // MARK: - Presentation helpers
 
 extension View {
-    /// Presents a person-detail alert driven by one optional. Used by both the
-    /// detail screen and its Contact Settings sheet, each with its own state.
-    func detailAlert<Actions: View>(
-        _ alert: Binding<PersonDetailAlert?>,
+    /// Presents a person-detail prompt driven by one optional: a
+    /// confirmation dialog for choices, an alert for a failure. Used by both
+    /// the detail screen and its Contact Settings sheet, each with its own state.
+    func detailPrompts<Actions: View, Message: View>(
+        _ prompt: Binding<PersonDetailAlert?>,
+        title: @escaping (PersonDetailAlert) -> String,
         @ViewBuilder actions: @escaping (PersonDetailAlert) -> Actions,
-        message: @escaping (PersonDetailAlert) -> Text
+        @ViewBuilder message: @escaping (PersonDetailAlert) -> Message
     ) -> some View {
-        self.alert(
-            alert.wrappedValue?.title ?? "",
-            isPresented: Binding(
-                get: { alert.wrappedValue != nil },
-                set: { if !$0 { alert.wrappedValue = nil } }
-            ),
-            presenting: alert.wrappedValue,
-            actions: actions,
-            message: message
-        )
+        let current = prompt.wrappedValue
+        return self
+            .confirmationDialog(
+                current.map(title) ?? "",
+                isPresented: Binding(
+                    get: { prompt.wrappedValue?.isDialog == true },
+                    set: { if !$0, prompt.wrappedValue?.isDialog == true { prompt.wrappedValue = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: current,
+                actions: actions,
+                message: message
+            )
+            .alert(
+                current.map(title) ?? "",
+                isPresented: Binding(
+                    get: { prompt.wrappedValue?.isDialog == false },
+                    set: { if !$0, prompt.wrappedValue?.isDialog == false { prompt.wrappedValue = nil } }
+                ),
+                presenting: current,
+                actions: actions,
+                message: message
+            )
     }
 
     /// Pins the detail's primary action to the bottom edge: a system bar with

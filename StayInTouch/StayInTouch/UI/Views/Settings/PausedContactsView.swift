@@ -12,9 +12,14 @@ struct PausedContactsView: View {
     @State private var selection: Set<UUID> = []
 
     @State private var resumeTargets: [Person] = []
-    @State private var showResumePrompt = false
+    @State private var showResumePrompt: Bool
     @State private var showDatePicker = false
     @State private var pickedDate = Date()
+
+    /// `confirmingResume` opens with the resume dialog up (previews).
+    init(confirmingResume: Bool = false) {
+        _showResumePrompt = State(initialValue: confirmingResume)
+    }
 
     var body: some View {
         List(selection: $selection) {
@@ -59,18 +64,9 @@ struct PausedContactsView: View {
                 .disabled(selection.isEmpty)
             }
         }
-        .alert("When did you last connect?", isPresented: $showResumePrompt) {
-            Button("Today") {
-                viewModel.resume(resumeTargets, lastTouchAt: Date())
-                cleanupAfterResume()
-            }
-            Button("Pick Date") {
-                pickedDate = Date()
-                showDatePicker = true
-            }
-            Button("Skip") {
-                viewModel.resume(resumeTargets, lastTouchAt: nil)
-                cleanupAfterResume()
+        .confirmationDialog(ResumeChoice.promptTitle, isPresented: $showResumePrompt, titleVisibility: .visible) {
+            ForEach(ResumeChoice.allCases) { choice in
+                Button(choice.title) { resume(choice) }
             }
             Button("Cancel", role: .cancel) {
                 resumeTargets = []
@@ -97,6 +93,20 @@ struct PausedContactsView: View {
         .onAppear { viewModel.load() }
         // Undo of a removal lands after the detail has already popped.
         .onReceive(NotificationCenter.default.publisher(for: .personDidChange)) { _ in viewModel.load() }
+    }
+
+    private func resume(_ choice: ResumeChoice) {
+        switch choice {
+        case .today:
+            viewModel.resume(resumeTargets, lastTouchAt: Date())
+            cleanupAfterResume()
+        case .pickDate:
+            pickedDate = Date()
+            showDatePicker = true
+        case .skip:
+            viewModel.resume(resumeTargets, lastTouchAt: nil)
+            cleanupAfterResume()
+        }
     }
 
     private func cleanupAfterResume() {

@@ -419,11 +419,12 @@ enum DS {
     /// banners). Values are seconds. **Byte-identical** to the literals they
     /// replace — do not change without a UX review.
     enum Timing {
-        /// Grace period for undoable destructive actions (remove contact,
-        /// pending quick action, post-import success banner). 5 s.
+        /// How long a success toast stays up, Undo included (remove contact,
+        /// quick action, import). 5 s; `ToastCenter` extends a toast with an
+        /// action to 10 s while VoiceOver runs.
         static let undoBannerSeconds: TimeInterval = 5.0
 
-        /// Auto-dismiss for the error toast. Intentionally shorter than
+        /// Auto-dismiss for an error toast. Intentionally shorter than
         /// `undoBannerSeconds` — error toasts don't need user action, just
         /// surface failure briefly. 4 s.
         static let errorToastSeconds: TimeInterval = 4.0

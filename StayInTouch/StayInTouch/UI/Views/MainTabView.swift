@@ -30,6 +30,8 @@ struct MainTabView: View {
                     recentGroups: recentGroups,
                     selectPerson: { selectedPerson = $0 }
                 )
+                // On the tab's content, so the toast sits above the tab bar.
+                .toastHost()
             }
 
             Tab("Contacts", systemImage: "person.2", value: 1) {
@@ -39,12 +41,14 @@ struct MainTabView: View {
                     recentGroups: recentGroups,
                     selectPerson: { selectedPerson = $0 }
                 )
+                .toastHost()
             }
 
             Tab("Settings", systemImage: "gearshape", value: 2) {
                 NavigationStack {
                     SettingsView()
                 }
+                .toastHost()
             }
         }
         .toolbarBackground(.visible, for: .tabBar)
@@ -72,7 +76,6 @@ struct MainTabView: View {
             // coordinator to bulk-log state.
             if !isOn { batchEditContext = nil }
         }
-        .successToast()
         .sheet(item: $selectedPerson) { person in
             NavigationStack {
                 PersonDetailView(person: person)
@@ -132,8 +135,9 @@ struct MainTabView: View {
                     freshStartReason = nil
                 }
             )
-            // The app-level toast sits behind this cover.
-            .errorToast()
+            // The tab's toast host sits behind this cover. At the top here,
+            // clear of Start fresh and Not now.
+            .toastHost(.top(DS.Spacing.sm))
         }
     }
 
@@ -356,7 +360,7 @@ struct MainTabView: View {
             // Offer another round of editing only when there's something
             // to edit (at least one event survived the reconcile).
             let canOfferAnotherRound = (nextContext?.priorEvents.isEmpty == false)
-            SuccessToastManager.shared.show(
+            ToastCenter.shared.show(
                 message,
                 actionTitle: canOfferAnotherRound ? "Forgot someone?" : nil
             ) {

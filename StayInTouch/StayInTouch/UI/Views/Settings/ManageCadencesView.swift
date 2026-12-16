@@ -15,7 +15,6 @@ struct ManageCadencesView: View {
     @State private var showNewCadence = false
     @State private var editingCadence: Cadence?
     @State private var deleteTarget: Cadence?
-    @State private var showDeleteConfirm = false
     @State private var showCannotDeleteAlert = false
     @State private var paywallTrigger: PaywallTrigger?
 
@@ -50,7 +49,6 @@ struct ManageCadencesView: View {
                     Button(role: .destructive) {
                         guard viewModel.canDelete(cadence) else { return }
                         deleteTarget = cadence
-                        showDeleteConfirm = true
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -63,6 +61,25 @@ struct ManageCadencesView: View {
                         Label("Edit", systemImage: "pencil")
                     }
                     .tint(DS.Colors.accent)
+                }
+                // On the row, so the dialog rises from the frequency being deleted (P8).
+                .confirmationDialog(
+                    "Delete this frequency?",
+                    isPresented: deleteBinding(for: cadence),
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete frequency", role: .destructive) {
+                        Haptics.medium()
+                        let defaultCadence = viewModel.defaultCadence()
+                        if let defaultCadence, viewModel.countsByCadence[cadence.id, default: 0] > 0 {
+                            viewModel.movePeople(from: cadence, to: defaultCadence)
+                        }
+                        viewModel.delete(cadence: cadence)
+                        deleteTarget = nil
+                    }
+                    Button("Cancel", role: .cancel) { deleteTarget = nil }
+                } message: {
+                    Text(deleteMessage(for: cadence))
                 }
             }
         }
@@ -113,25 +130,20 @@ struct ManageCadencesView: View {
         } message: {
             Text("Default frequencies cannot be deleted.")
         }
-        .alert("Delete Frequency?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) {
-                guard let target = deleteTarget else { return }
-                Haptics.medium()
-                let defaultCadence = viewModel.defaultCadence()
-                if let defaultCadence, viewModel.countsByCadence[target.id, default: 0] > 0 {
-                    viewModel.movePeople(from: target, to: defaultCadence)
-                }
-                viewModel.delete(cadence: target)
-                deleteTarget = nil
-            }
-            Button("Cancel", role: .cancel) { deleteTarget = nil }
-        } message: {
-            if let target = deleteTarget, viewModel.countsByCadence[target.id, default: 0] > 0 {
-                Text("\(viewModel.countsByCadence[target.id, default: 0]) contacts will be moved to the default frequency.")
-            } else {
-                Text("This action cannot be undone.")
-            }
-        }
         .onAppear { viewModel.load() }
+    }
+
+    private func deleteBinding(for cadence: Cadence) -> Binding<Bool> {
+        Binding(
+            get: { deleteTarget?.id == cadence.id },
+            set: { if !$0, deleteTarget?.id == cadence.id { deleteTarget = nil } }
+        )
+    }
+
+    private func deleteMessage(for cadence: Cadence) -> String {
+        let count = viewModel.countsByCadence[cadence.id, default: 0]
+        return count > 0
+            ? "\(count) contacts will be moved to the default frequency. This can't be undone."
+            : "This can't be undone."
     }
 }

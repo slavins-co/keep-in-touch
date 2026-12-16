@@ -83,8 +83,6 @@ private struct OnboardingStage: View {
     var body: some View {
         OnboardingFlowView(viewModel: viewModel)
             .tint(DS.Colors.accent)
-            .successToast()
-            .errorToast()
             .task { await drive(viewModel, context) }
     }
 }
@@ -245,7 +243,7 @@ private func openNotifications(_ model: OnboardingViewModel, _ context: PreviewC
     PreviewHost(specs: []) { context in
         OnboardingStage(context: context, status: .denied) { model, ctx in
             await openNotifications(model, ctx)
-            ErrorToastManager.shared.show(.saveFailed("Onboarding"))
+            ToastCenter.shared.showError(.saveFailed("Onboarding"))
         }
     }
 }

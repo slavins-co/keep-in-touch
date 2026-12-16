@@ -276,7 +276,7 @@ final class FreshStartIntegrationTests: XCTestCase {
     // MARK: - Fresh start failure (#441, B2)
 
     func testFreshStartFailure_reportsErrorRecordsNoHoldAndKeepsPrompt() async {
-        ErrorToastManager.shared.dismiss()
+        ToastCenter.shared.reset()
         let suite = UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -297,11 +297,11 @@ final class FreshStartIntegrationTests: XCTestCase {
         let succeeded = await vm.executeFreshStart()
 
         XCTAssertFalse(succeeded, "A failed write must not report success")
-        XCTAssertNotNil(ErrorToastManager.shared.currentError, "A failed fresh start must show the error toast")
+        XCTAssertEqual(ToastCenter.shared.current?.kind, .error, "A failed fresh start must show the error toast")
         XCTAssertNil(FreshStartPromptStore(defaults: defaults).lastDismissedAt,
                      "A failed fresh start must not record the 30-day hold")
         XCTAssertEqual(vm.freshStartReason, .overwhelmed, "The prompt stays up so the person can retry or dismiss")
-        ErrorToastManager.shared.dismiss()
+        ToastCenter.shared.reset()
     }
 
     func testFreshStartSuccess_recordsHoldAndClosesPrompt() async {

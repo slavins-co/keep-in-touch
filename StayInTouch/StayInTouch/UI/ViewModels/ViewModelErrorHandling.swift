@@ -12,12 +12,12 @@ import Foundation
 ///
 /// The two helpers below collapse the ~16 near-identical catch blocks that
 /// previously lived inline in each view model. Behavior is preserved exactly:
-/// same `AppLogger` category + context strings, same `ErrorToastManager.shared`
-/// toasts. Conformers gain the helpers for free via the extension; the protocol
+/// same `AppLogger` category + context strings, same `ToastCenter.shared`
+/// error toasts. Conformers gain the helpers for free via the extension; the protocol
 /// itself carries no requirements because every call site already reaches the
 /// toast manager through its `.shared` singleton.
 ///
-/// `@MainActor` because both helpers touch `ErrorToastManager.shared`, which is
+/// `@MainActor` because both helpers touch `ToastCenter.shared`, which is
 /// main-actor isolated. All conforming view models are already `@MainActor`.
 @MainActor
 protocol ViewModelErrorHandling {}
@@ -45,11 +45,11 @@ extension ViewModelErrorHandling {
             return try block()
         } catch let error as RepositoryError {
             AppLogger.logError(error, category: AppLogger.viewModel, context: context)
-            ErrorToastManager.shared.show(AppError(message: error.userMessage))
+            ToastCenter.shared.showError(AppError(message: error.userMessage))
             return nil
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "\(context) (unexpected)")
-            ErrorToastManager.shared.show(fallback)
+            ToastCenter.shared.showError(fallback)
             return nil
         }
     }
@@ -70,7 +70,7 @@ extension ViewModelErrorHandling {
             return try block()
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: context)
-            ErrorToastManager.shared.show(fallback)
+            ToastCenter.shared.showError(fallback)
             return nil
         }
     }

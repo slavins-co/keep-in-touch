@@ -24,7 +24,6 @@ struct HomeView: View {
     @State private var personToLog: Person?
     @State private var isFindingContacts = false
     @State private var showNewContactsPicker = false
-    @State private var showNoNewContactsAlert = false
     @State private var showLimitedAccessAlert = false
     @State private var showContactsSettingsAlert = false
 
@@ -78,7 +77,6 @@ struct HomeView: View {
             .environmentObject(purchaseManager)
         }
         .contactAccessAlerts(
-            showNoNewContacts: $showNoNewContactsAlert,
             showLimitedAccess: $showLimitedAccessAlert,
             showContactsSettings: $showContactsSettingsAlert
         )
@@ -409,7 +407,7 @@ struct HomeView: View {
         guard viewModel.logTouch(for: person.id, method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
             return false
         }
-        SuccessToastManager.shared.show("Logged a connection with \(person.displayName)")
+        ToastCenter.shared.show("Logged a connection with \(person.displayName)")
         personToLog = nil
         return true
     }
@@ -426,7 +424,7 @@ struct HomeView: View {
             } else if settingsViewModel.contactAccessLimited {
                 showLimitedAccessAlert = true
             } else {
-                showNoNewContactsAlert = true
+                ToastCenter.shared.show(ContactAccessAlerts.noNewContactsMessage)
             }
         }
     }

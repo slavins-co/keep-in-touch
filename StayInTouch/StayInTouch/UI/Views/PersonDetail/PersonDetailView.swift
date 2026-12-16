@@ -40,11 +40,8 @@ struct PersonDetailView: View {
     @State private var pickedSnoozeDate = Date()
     @State private var pickedCustomDueDate = Date()
 
-    // Quick action undo state
-    @State private var pendingQuickActionMethod: TouchMethod?
+    // The touch a quick action just logged; its Undo toast shows on return.
     @State private var pendingQuickActionTouch: TouchEvent?
-    @State private var showQuickActionUndo = false
-    @State private var quickActionUndoTimer: Task<Void, Never>?
 
     init(person: Person, mode: PersonDetailViewModel.Mode = .normal) {
         _viewModel = StateObject(wrappedValue: PersonDetailViewModel(
@@ -151,6 +148,8 @@ struct PersonDetailView: View {
                 }
             }
         }
+        // Inside the Log bar's safe area, so the toast sits above the button.
+        .toastHost()
         .personDetailBottomBar { logConnectionButton }
         .navigationTitle(viewModel.person.displayName)
         .navigationBarTitleDisplayMode(.inline)
@@ -161,7 +160,7 @@ struct PersonDetailView: View {
         .sheet(isPresented: $showContactSettings, onDismiss: { settingsSheet = nil; settingsAlert = nil }) {
             contactSettingsSheet
         }
-        .detailAlert($activeAlert, actions: alertActions(for:), message: alertMessage(for:))
+        .detailPrompts($activeAlert, title: promptTitle(for:), actions: alertActions(for:), message: alertMessage(for:))
         .onChange(of: Self.isRemovalReady(requested: removalRequested, alert: activeAlert, settingsAlert: settingsAlert)) { _, ready in
             guard ready else { return }
             removalRequested = false
@@ -192,13 +191,11 @@ struct PersonDetailView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .overlay(alignment: .top) {
-            if showQuickActionUndo, let method = pendingQuickActionMethod {
-                quickActionUndoBanner(method: method)
-                    .transition(MotionPolicy.transition(edge: .top, reduceMotion: reduceMotion))
-            }
+        .onChange(of: viewModel.quickActionMessage) { _, message in
+            guard let message else { return }
+            ToastCenter.shared.showError(AppError(message: message))
+            viewModel.quickActionMessage = nil
         }
-        .motion(Motion.standard, value: showQuickActionUndo, fadeWhenReduced: true)
         .onAppear {
             viewModel.load()
         }
@@ -211,15 +208,9 @@ struct PersonDetailView: View {
             NotificationCenter.default.post(name: .personDidChange, object: viewModel.person.id)
         }
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active, pendingQuickActionMethod != nil {
-                showQuickActionUndo = true
-                // One timer at a time, so an earlier action's can't close this banner.
-                quickActionUndoTimer?.cancel()
-                quickActionUndoTimer = Task {
-                    try? await Task.sleep(for: .seconds(DS.Timing.undoBannerSeconds))
-                    guard !Task.isCancelled else { return }
-                    dismissQuickActionUndo()
-                }
+            if newPhase == .active, let touch = pendingQuickActionTouch {
+                pendingQuickActionTouch = nil
+                showQuickActionUndo(for: touch)
             }
         }
     }
@@ -291,8 +282,10 @@ struct PersonDetailView: View {
             .sheet(item: $settingsSheet) { sheet in
                 sheetContent(for: sheet)
             }
-            .detailAlert($settingsAlert, actions: alertActions(for:), message: alertMessage(for:))
+            .detailPrompts($settingsAlert, title: promptTitle(for:), actions: alertActions(for:), message: alertMessage(for:))
         }
+        // Over this sheet too, since the detail's host sits behind it.
+        .toastHost()
         .environmentObject(purchaseManager)
     }
 
@@ -347,27 +340,40 @@ struct PersonDetailView: View {
     private func alertActions(for alert: PersonDetailAlert) -> some View {
         switch alert {
         case .resumePrompt:
-            Button("Today") { viewModel.resumeAndUpdateLastTouch(date: Date()) }
-            Button("Pick Date") { pickedResumeDate = Date(); presentSheet(.resumeDatePicker) }
-            Button("Skip") { viewModel.resumeAndUpdateLastTouch(date: nil) }
+            ForEach(ResumeChoice.allCases) { choice in
+                Button(choice.title) { resume(choice) }
+            }
             Button("Cancel", role: .cancel) {}
         case .deleteConfirm(let touch):
-            Button("Delete", role: .destructive) { Haptics.medium(); viewModel.deleteTouch(touch) }
+            Button("Delete connection", role: .destructive) { Haptics.medium(); viewModel.deleteTouch(touch) }
             Button("Cancel", role: .cancel) {}
         case .removeConfirm:
-            Button("Remove", role: .destructive) { Haptics.medium(); removalRequested = true }
+            Button("Remove from Keep In Touch", role: .destructive) { Haptics.medium(); removalRequested = true }
             Button("Cancel", role: .cancel) {}
         case .removeFailed:
             Button("OK", role: .cancel) {}
         }
     }
 
-    private func alertMessage(for alert: PersonDetailAlert) -> Text {
+    private func promptTitle(for alert: PersonDetailAlert) -> String {
+        alert.title(personName: viewModel.person.displayName)
+    }
+
+    @ViewBuilder
+    private func alertMessage(for alert: PersonDetailAlert) -> some View {
         switch alert {
-        case .resumePrompt: return Text("When did you last connect?")
-        case .deleteConfirm: return Text("This can't be undone.")
-        case .removeConfirm: return Text("This removes them and their history from Keep In Touch. You can undo for a few seconds.")
-        case .removeFailed: return Text("Nothing was removed. Please try again.")
+        case .resumePrompt: EmptyView()
+        case .deleteConfirm: Text("This can't be undone.")
+        case .removeConfirm: Text("This removes them and their history from Keep In Touch. You can undo for a few seconds.")
+        case .removeFailed: Text("Nothing was removed. Please try again.")
+        }
+    }
+
+    private func resume(_ choice: ResumeChoice) {
+        switch choice {
+        case .today: viewModel.resumeAndUpdateLastTouch(date: Date())
+        case .pickDate: pickedResumeDate = Date(); presentSheet(.resumeDatePicker)
+        case .skip: viewModel.resumeAndUpdateLastTouch(date: nil)
         }
     }
 
@@ -546,58 +552,31 @@ struct PersonDetailView: View {
 
     private func logTouchAndArmUndo(method: TouchMethod) {
         // Arm Undo only for the touch this tap saved. Drop any earlier pending
-        // Undo first: if this save fails, the banner must not point at it (#369).
-        dismissQuickActionUndo()
+        // Undo first: if this save fails, the toast must not point at it (#369).
+        pendingQuickActionTouch = nil
         guard let touch = viewModel.saveNewTouch(method: method, notes: nil, date: Date()) else {
-            // The error toast sits behind this sheet, so say it here too.
             if !viewModel.isPreview { viewModel.quickActionMessage = "Couldn't log that connection." }
             return
         }
         // Success feedback only after the write (I2, #441).
         Haptics.light()
         pendingQuickActionTouch = touch
-        pendingQuickActionMethod = method
     }
 
-    private func quickActionUndoBanner(method: TouchMethod) -> some View {
-        undoBanner(
-            icon: "checkmark.circle.fill",
-            text: "Logged \(method.displayName.lowercased()). Didn't connect?",
-            color: DS.Colors.ink
-        ) {
-            if let touch = pendingQuickActionTouch { viewModel.deleteTouch(touch) }
-            dismissQuickActionUndo()
+    /// The quick action's Undo, shown on return from the other app. It
+    /// deletes exactly the touch that action logged (I4).
+    private func showQuickActionUndo(for touch: TouchEvent) {
+        ToastCenter.shared.show(
+            Self.quickActionUndoMessage(for: touch.method),
+            actionTitle: "Undo"
+        ) { [viewModel] in
+            Haptics.light()
+            viewModel.deleteTouch(touch)
         }
     }
 
-    private func dismissQuickActionUndo() {
-        quickActionUndoTimer?.cancel()
-        quickActionUndoTimer = nil
-        showQuickActionUndo = false
-        pendingQuickActionMethod = nil
-        pendingQuickActionTouch = nil
-    }
-
-    // MARK: - Undo Banner
-
-    private func undoBanner(icon: String, text: String, color: Color, onUndo: @escaping () -> Void) -> some View {
-        HStack(spacing: DS.Spacing.sm) {
-            Image(systemName: icon).foregroundStyle(DS.Colors.onInk)
-            Text(text).font(DS.Typography.metadata).foregroundStyle(DS.Colors.onInk)
-            Spacer()
-            Button("Undo") { Haptics.light(); onUndo() }
-                .font(DS.Typography.metadata.weight(.semibold))
-                .foregroundStyle(DS.Colors.onInk)
-                .padding(.horizontal, DS.Spacing.sm)
-                .padding(.vertical, DS.Spacing.xs)
-                .background(DS.Colors.onInk.opacity(0.2))
-                .clipShape(Capsule())
-        }
-        .padding(DS.Spacing.md)
-        .background(color)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-        .padding(.horizontal, DS.Spacing.lg)
-        .padding(.top, DS.Spacing.sm)
+    static func quickActionUndoMessage(for method: TouchMethod) -> String {
+        "Logged \(method.displayName.lowercased()). Didn't connect?"
     }
 
     // MARK: - Remove
@@ -615,12 +594,12 @@ struct PersonDetailView: View {
         // Undo runs through the store the removal used.
         let useCase = viewModel.removalUseCase
         let message = Self.removedToastMessage(for: removed.person)
-        SuccessToastManager.shared.show(message, actionTitle: "Undo") {
+        ToastCenter.shared.show(message, actionTitle: "Undo") {
             do {
                 try useCase.restore(removed)
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "PersonDetailView.undoRemove")
-                ErrorToastManager.shared.show(AppError(message: "Couldn't restore this contact."))
+                ToastCenter.shared.showError(AppError(message: "Couldn't restore this contact."))
             }
         }
 

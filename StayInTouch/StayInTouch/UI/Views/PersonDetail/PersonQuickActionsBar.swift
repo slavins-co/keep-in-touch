@@ -22,22 +22,15 @@ struct PersonQuickActionsBar: View {
     }
 
     var body: some View {
-        VStack(spacing: DS.Spacing.sm) {
-            actionsLayout {
-                messageActionCard
-                callActionCard
-                emailActionCard
-            }
-            .buttonStyle(.bordered)
-            .menuStyle(.button)
-            .controlSize(.large)
-
-            if let message = viewModel.quickActionMessage {
-                Text(message)
-                    .font(DS.Typography.metadata)
-                    .foregroundStyle(DS.Colors.secondaryText)
-            }
+        // A failed quick action reports through the toast (#452), not inline.
+        actionsLayout {
+            messageActionCard
+            callActionCard
+            emailActionCard
         }
+        .buttonStyle(.bordered)
+        .menuStyle(.button)
+        .controlSize(.large)
         .padding(.vertical, DS.Spacing.md)
     }
 
