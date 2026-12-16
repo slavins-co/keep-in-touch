@@ -36,6 +36,24 @@ final class StampViewTests: XCTestCase {
         XCTAssertEqual(StampSize.widget.base, 28)
     }
 
+    // MARK: - Perforations
+
+    func test_everyStampSize_getsFiveNotchesAcrossAndSixDown() {
+        // DESIGN.md: pitch 0.2 x width, height 1.2 x width. Truncating the
+        // floating quotient (4.999999999999999) dropped a notch at 24, 28,
+        // 36, 64, 72 and 96 pt.
+        for width: CGFloat in [24, 28, 30, 36, 44, 47, 52, 64, 72, 96] {
+            let edge = PerforatedEdge(stampWidth: width)
+            XCTAssertEqual(PerforatedEdge.notchCount(length: width, pitch: edge.pitch), 5, "across at \(width)")
+            XCTAssertEqual(PerforatedEdge.notchCount(length: width * StampView.aspect, pitch: edge.pitch), 6, "down at \(width)")
+        }
+    }
+
+    func test_notchCount_neverDropsBelowOne() {
+        XCTAssertEqual(PerforatedEdge.notchCount(length: 1, pitch: 10), 1)
+        XCTAssertEqual(PerforatedEdge.notchCount(length: 10, pitch: 0), 1)
+    }
+
     // MARK: - Fields
 
     func test_everyAvatarColor_hasItsOwnField() {

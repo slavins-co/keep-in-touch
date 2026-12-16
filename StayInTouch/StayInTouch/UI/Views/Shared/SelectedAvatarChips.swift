@@ -25,6 +25,8 @@ struct SelectedAvatarChips: View {
     static let stampToName: CGFloat = 6
     static let chipSpacing: CGFloat = 8
     static let rowInset: CGFloat = 12
+    /// At accessibility sizes the name list scrolls past this height.
+    static let nameListMaxHeight: CGFloat = 220
 
     var body: some View {
         SwiftUI.Group {
@@ -38,7 +40,9 @@ struct SelectedAvatarChips: View {
                         }
                     }
                     .padding(.horizontal, Self.rowInset)
-                    .padding(.vertical, DS.Spacing.sm)
+                    // 12 pt above the 10 pt badge room keeps the whole 44 pt
+                    // badge target inside the scroller's bounds.
+                    .padding(.vertical, Self.rowInset)
                 }
             }
         }
@@ -65,13 +69,26 @@ struct SelectedAvatarChips: View {
                 .lineLimit(2)
                 .accessibilityHidden(true)
         }
-        .frame(minWidth: Self.chipMinWidth, maxWidth: Self.chipMaxWidth)
+        // The ideal width matters here: a horizontal ScrollView proposes no
+        // width, so without it the name never wraps to its second line.
+        .frame(minWidth: Self.chipMinWidth, idealWidth: Self.chipMaxWidth, maxWidth: Self.chipMaxWidth)
     }
 
+    /// Full names, each with its remove badge. Past a capped height the list
+    /// scrolls, so a large batch never pushes the log form off the sheet.
     private var nameList: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        ViewThatFits(in: .vertical) {
+            nameRows
+            ScrollView { nameRows }
+                .scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(maxHeight: Self.nameListMaxHeight)
+    }
+
+    private var nameRows: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             ForEach(people) { person in
-                HStack {
+                HStack(alignment: .top) {
                     Text(person.displayName)
                         .font(DS.Typography.meta)
                         .foregroundStyle(DS.Colors.primaryText)
@@ -86,7 +103,7 @@ struct SelectedAvatarChips: View {
         }
     }
 
-    nonisolated static func firstName(_ name: String) -> String {
+    private nonisolated static func firstName(_ name: String) -> String {
         name.split(separator: " ").first.map(String.init) ?? name
     }
 }

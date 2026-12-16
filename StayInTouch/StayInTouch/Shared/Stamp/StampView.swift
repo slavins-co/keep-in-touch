@@ -30,37 +30,51 @@ struct StampView: View {
 
     var body: some View {
         let edge = PerforatedEdge(stampWidth: width)
-        let field = StampFields.field(for: colorHex)
         let inset = width * Self.fieldInset
-        let fieldWidth = width - inset * 2
 
         ZStack {
             edge.fill(Palette.stampPaper)
             edge.stroke(Palette.stampEdge, lineWidth: max(0.75, width * 0.022))
-            SwiftUI.Group {
-                if let photo {
-                    photo
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    field.background.color
-                        .overlay {
-                            Text(initials)
-                                .font(.system(size: width * Self.initialsScale, weight: .bold).width(.compressed))
-                                .foregroundStyle(field.initials.color)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.5)
-                                .frame(width: fieldWidth - width * Self.initialsSideMargin * 2)
-                        }
-                }
-            }
-            .clipShape(.rect(cornerRadius: width * 0.04))
-            .padding(inset)
+            StampFieldView(initials: initials, colorHex: colorHex, stampWidth: width, photo: photo)
+                .frame(width: width - inset * 2, height: width * Self.aspect - inset * 2)
+                .clipShape(.rect(cornerRadius: width * 0.04))
         }
         .frame(width: width, height: width * Self.aspect)
         .compositingGroup()
         .shadow(color: .black.opacity(0.08), radius: 1, y: 0.5)
         .accessibilityHidden(Self.isHiddenFromAccessibility)
+    }
+}
+
+/// The stamp's field: the contact photo, aspect-filled, or the muted field
+/// color with initials. The caller frames and clips it to the field, so a
+/// photo of any aspect never covers the paper or the perforations.
+private struct StampFieldView: View {
+    let initials: String
+    let colorHex: String
+    let stampWidth: CGFloat
+    let photo: Image?
+
+    var body: some View {
+        let field = StampFields.field(for: colorHex)
+        let fieldWidth = stampWidth * (1 - StampView.fieldInset * 2)
+        if let photo {
+            Color.clear.overlay {
+                photo
+                    .resizable()
+                    .scaledToFill()
+            }
+        } else {
+            field.background.color
+                .overlay {
+                    Text(initials)
+                        .font(.system(size: stampWidth * StampView.initialsScale, weight: .bold).width(.compressed))
+                        .foregroundStyle(field.initials.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .frame(width: fieldWidth - stampWidth * StampView.initialsSideMargin * 2)
+                }
+        }
     }
 }
 

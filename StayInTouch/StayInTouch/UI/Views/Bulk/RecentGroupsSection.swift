@@ -51,7 +51,8 @@ struct RecentGroupsSection: View {
     private func chip(for group: RecentGroup) -> some View {
         let members = group.personIds.compactMap { peopleById[$0] }
         let label = members.prefix(StampSpacing.maxChipStamps).map { firstName($0.displayName) }.joined(separator: ", ")
-        let suffix = members.count > 3 ? " +\(members.count - 3)" : ""
+        let shown = StampSpacing.maxChipStamps
+        let suffix = members.count > shown ? " +\(members.count - shown)" : ""
 
         return Button {
             onSelect(group.personIds)

@@ -215,6 +215,7 @@ Brad on the Round 2 prototype: "The spacing on the stamps looks awful." These va
 | Detail title block to the cancelled stamp | at least 12 pt, measured to the postmark ring, which hangs off the stamp's leading side | prototype (`ADDetail`) |
 | Adjacent stamps in a recent-group chip | 6 pt apart (0.25 x 24), never overlapping; at most 3 stamps, as today | new: the prototype's 3 pt let the perforations touch |
 | Recent-group chip | A capsule at least 44 pt tall with a `separator` hairline: 14 pt from its leading end to the first stamp, 8 pt from the last stamp to the names, 14 pt trailing; stamps centered vertically | prototype (`AHRecent`), with the leading 10 pt widened: at 10 the first stamp's corner sat about 3 pt from the curve, at 14 about 5.5 |
+| Several people on one birthday (widgets) | Up to 3 stamps, 0.25 x the stamp's width apart, never overlapping. In the small widgets they take their own line above the name, so three stamps (98 pt at 28) never squeeze it. | new (#450): the round coins overlapped, stamps don't |
 | Bulk log sheet chip | A column 88-104 pt wide: 10 pt of room above the stamp for the remove badge, the 24 pt stamp centered, 6 pt, then the first name (subheadline, centered, up to 2 lines). Chips 8 pt apart, inside the row's 12 pt inset. | prototype (`LGBulkSheet`), with the badge moved to the corner |
 
 **The remove badge.** For any stamp a person can remove. Today that is only the bulk log sheet's chips; recent-group chips and the onboarding picker select people, they don't remove them.
@@ -222,7 +223,7 @@ Brad on the Round 2 prototype: "The spacing on the stamps looks awful." These va
 - Centered on the stamp's top-trailing corner, as iOS badges an avatar: half over the stamp, half outside. On a 24 pt stamp it covers the border and the field's empty corner and clears the initials: about 2 pt beyond its ring for a typical pair, about 1 pt for the widest ("MW", "WW").
 - A 44 x 44 pt hit area centered on the badge (`frame` plus `contentShape(.rect)`). In a chip at least 88 pt wide it stays inside its own chip.
 - VoiceOver: a button labeled "Remove Kate Bell" (the full name). The stamp stays hidden.
-- Never beside the stamp. At accessibility sizes the chips become a list of full names with no stamps; each name's remove button is the same badge at the row's trailing edge, with the same label and hit area.
+- Never beside the stamp. At accessibility sizes the chips become a list of full names with no stamps; each name's remove button is the same badge at the row's trailing edge, with the same label and hit area. Past 220 pt the list scrolls, so a large batch never pushes the log form off the sheet (#450).
 
 ## Iconography
 

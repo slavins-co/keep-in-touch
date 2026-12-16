@@ -25,11 +25,20 @@ struct PerforatedEdge: Shape {
         self.init(notchRadius: stampWidth * 0.065, pitch: stampWidth * 0.2)
     }
 
+    /// Notches along an edge of this length: the length over the pitch,
+    /// rounded, at least one.
+    static func notchCount(length: CGFloat, pitch: CGFloat) -> Int {
+        guard pitch > 0, length.isFinite else { return 1 }
+        return max(1, Int((length / pitch).rounded()))
+    }
+
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let r = notchRadius
-        let columns = max(1, Int(rect.width / pitch))
-        let rows = max(1, Int(rect.height / pitch))
+        // Rounded, not truncated: w / (0.2 * w) is often 4.999999999999999
+        // in floating point, which would drop a notch.
+        let columns = Self.notchCount(length: rect.width, pitch: pitch)
+        let rows = Self.notchCount(length: rect.height, pitch: pitch)
         let stepX = rect.width / CGFloat(columns)
         let stepY = rect.height / CGFloat(rows)
 

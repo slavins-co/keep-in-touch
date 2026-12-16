@@ -37,7 +37,9 @@ struct ContactCard: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: StampSpacing.checkToStamp) {
+        // The select check centers on the stamp (DESIGN.md Select mode),
+        // which sits at the name's first line, not on the whole row.
+        HStack(alignment: .stampCenter, spacing: StampSpacing.checkToStamp) {
             if let isSelected {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
@@ -49,6 +51,7 @@ struct ContactCard: View {
             if Self.usesStackedLayout(for: dynamicTypeSize) {
                 VStack(alignment: .leading, spacing: StampSpacing.aboveNameAtAccessibilitySizes) {
                     stamp
+                        .alignmentGuide(.stampCenter) { $0[VerticalAlignment.center] }
                     VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         nameLine
                         lastLoggedLine
@@ -60,6 +63,7 @@ struct ContactCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: StampSpacing.toTextInRows) {
                     stamp
                         .stampFirstLineGuide(capHeight: nameCapHeight)
+                        .alignmentGuide(.stampCenter) { $0[VerticalAlignment.center] }
 
                     VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         // The due text is never squeezed: it shares the name's

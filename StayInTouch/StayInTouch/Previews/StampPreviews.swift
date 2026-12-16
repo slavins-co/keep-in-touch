@@ -65,8 +65,11 @@ enum StampSheet {
     static let snoozed = person("Fixture Snoozed Person", hex: "#95E1D3", daysSince: 20, snoozedDays: 5)
 
     /// An obviously fake portrait: a drawn silhouette on a gradient.
-    static let photo: Image = {
-        let size = CGSize(width: 120, height: 150)
+    static let photo: Image = standIn(CGSize(width: 120, height: 150))
+    /// Square, like a Contacts thumbnail: it must stay inside the field.
+    static let squarePhoto: Image = standIn(CGSize(width: 150, height: 150))
+
+    private static func standIn(_ size: CGSize) -> Image {
         let image = UIGraphicsImageRenderer(size: size).image { context in
             let colors = [UIColor(Color(hex: "B9C7D6")).cgColor, UIColor(Color(hex: "6F7F92")).cgColor] as CFArray
             if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
@@ -74,10 +77,10 @@ enum StampSheet {
             }
             let symbol = UIImage(systemName: "person.fill")?
                 .withTintColor(UIColor(Color(hex: "3A4250")), renderingMode: .alwaysOriginal)
-            symbol?.draw(in: CGRect(x: 10, y: 30, width: 100, height: 130))
+            symbol?.draw(in: CGRect(x: size.width / 2 - 50, y: size.height - 120, width: 100, height: 130))
         }
         return Image(uiImage: image)
-    }()
+    }
 
     static func status(_ person: Person, daysUntilDue: Int?, status: ContactStatus) -> ContactRowStatus {
         ContactRowStatus(
@@ -119,10 +122,15 @@ struct StampSizesSheet: View {
                         }
                     }
                 }
-                StampSheetLabel("Photo")
+                StampSheetLabel("Photo: portrait, then square (a Contacts thumbnail)")
                 HStack(alignment: .bottom, spacing: 16) {
                     ForEach(sizes, id: \.self) { width in
                         StampView(initials: "KB", colorHex: "#AA96DA", width: width, photo: StampSheet.photo)
+                    }
+                }
+                HStack(alignment: .bottom, spacing: 16) {
+                    ForEach(sizes, id: \.self) { width in
+                        StampView(initials: "KB", colorHex: "#AA96DA", width: width, photo: StampSheet.squarePhoto)
                     }
                 }
                 StampSheetLabel("Widest pairs and CJK, 36 pt")
@@ -245,6 +253,7 @@ struct StampBulkChipsSheet: View {
 // MARK: - 5: onboarding picker
 
 struct StampPickerSheet: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let rows: [(Person, Bool)] = [
         (StampSheet.kate, true), (StampSheet.max, true), (StampSheet.wide, false),
         (StampSheet.anna, false), (StampSheet.hank, true),
@@ -254,11 +263,7 @@ struct StampPickerSheet: View {
             Section {
                 ForEach(rows, id: \.0.id) { person, selected in
                     HStack(alignment: .firstTextBaseline, spacing: StampSpacing.toTextInRows) {
-                        StampView(initials: person.initials, colorHex: person.avatarColor, width: StampSize.picker.base)
-                            .stampFirstLineGuide(capHeight: UIFont.preferredFont(forTextStyle: .body).capHeight)
-                        Text(person.displayName)
-                            .font(.body)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        nameBlock(person)
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                             .font(.title3)
                             .foregroundStyle(selected ? DS.Colors.ink : DS.Colors.secondaryText)
@@ -272,6 +277,28 @@ struct StampPickerSheet: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(DS.Colors.paper)
+    }
+
+    /// Stamp beside the name, level with its cap height; above it, 8 pt,
+    /// at accessibility sizes (DESIGN.md Stamp spacing).
+    @ViewBuilder
+    private func nameBlock(_ person: Person) -> some View {
+        let stamp = StampView(initials: person.initials, colorHex: person.avatarColor, width: StampSize.picker.base)
+        let name = Text(person.displayName).font(.body)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: StampSpacing.aboveNameAtAccessibilitySizes) {
+                stamp
+                name
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: StampSpacing.toTextInRows) {
+                stamp.stampFirstLineGuide(
+                    capHeight: StampLayout.capHeight(of: .body, serif: false, weight: .regular, at: dynamicTypeSize)
+                )
+                name.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }
 

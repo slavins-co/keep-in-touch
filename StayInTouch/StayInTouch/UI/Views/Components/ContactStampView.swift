@@ -27,7 +27,11 @@ struct ContactStampView: View {
             photo: image.map { Image(uiImage: $0) }
         )
         .task(id: cnIdentifier) {
-            image = await loadImage()
+            let loaded = await loadImage()
+            // A superseded load (the identifier changed meanwhile) must not
+            // overwrite the newer photo.
+            guard !Task.isCancelled else { return }
+            image = loaded
         }
     }
 
@@ -114,6 +118,18 @@ extension View {
     func stampFirstLineGuide(capHeight: CGFloat) -> some View {
         alignmentGuide(.firstTextBaseline) { $0[.top] + capHeight }
     }
+}
+
+extension VerticalAlignment {
+    private enum StampCenter: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat {
+            context[VerticalAlignment.center]
+        }
+    }
+
+    /// A row's stamp center, so a leading control (the select check) lines
+    /// up with the stamp rather than with the whole row.
+    static let stampCenter = VerticalAlignment(StampCenter.self)
 }
 
 enum StampLayout {
