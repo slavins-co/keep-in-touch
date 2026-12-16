@@ -19,8 +19,8 @@ struct RecentGroupsSection: View {
             EmptyView()
         } else {
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                Text("RECENT")
-                    .font(DS.Typography.sectionHeaderMono)
+                Text("Recent")
+                    .font(DS.Typography.sectionLabel)
                     .foregroundStyle(DS.Colors.secondaryText)
                     .padding(.horizontal, DS.Spacing.lg)
 

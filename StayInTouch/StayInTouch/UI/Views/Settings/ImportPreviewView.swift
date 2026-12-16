@@ -101,45 +101,35 @@ struct ImportPreviewView: View {
     private var summarySection: some View {
         Section {
             if !preview.newPeople.isEmpty {
-                Label("\(preview.newPeople.count) new contact\(preview.newPeople.count == 1 ? "" : "s") will be added", systemImage: "plus.circle.fill")
-                    .foregroundStyle(DS.Colors.statusAllGood)
+                InfoLabel("\(preview.newPeople.count) new contact\(preview.newPeople.count == 1 ? "" : "s") will be added", systemImage: "plus.circle.fill")
             }
             if !preview.updatedPeople.isEmpty {
-                Label("\(preview.updatedPeople.count) existing contact\(preview.updatedPeople.count == 1 ? "" : "s") will be updated", systemImage: "arrow.triangle.2.circlepath.circle.fill")
-                    .foregroundStyle(DS.Colors.accent)
+                InfoLabel("\(preview.updatedPeople.count) existing contact\(preview.updatedPeople.count == 1 ? "" : "s") will be updated", systemImage: "arrow.triangle.2.circlepath.circle.fill")
             }
             if !preview.ambiguousPeople.isEmpty {
-                Label("\(preview.ambiguousPeople.count) contact\(preview.ambiguousPeople.count == 1 ? "" : "s") need\(preview.ambiguousPeople.count == 1 ? "s" : "") your selection", systemImage: "questionmark.circle.fill")
-                    .foregroundStyle(DS.Colors.statusDueSoon)
+                InfoLabel("\(preview.ambiguousPeople.count) contact\(preview.ambiguousPeople.count == 1 ? "" : "s") need\(preview.ambiguousPeople.count == 1 ? "s" : "") your selection", systemImage: "questionmark.circle.fill")
             }
             if !preview.newCadences.isEmpty {
-                Label("\(preview.newCadences.count) new frequenc\(preview.newCadences.count == 1 ? "y" : "ies") will be created", systemImage: "clock.badge.checkmark.fill")
-                    .foregroundStyle(DS.Colors.accent)
+                InfoLabel("\(preview.newCadences.count) new frequenc\(preview.newCadences.count == 1 ? "y" : "ies") will be created", systemImage: "clock.badge.checkmark.fill")
             }
             if !preview.newGroups.isEmpty {
-                Label("\(preview.newGroups.count) new group\(preview.newGroups.count == 1 ? "" : "s") will be created", systemImage: "person.3.fill")
-                    .foregroundStyle(DS.Colors.accent)
+                InfoLabel("\(preview.newGroups.count) new group\(preview.newGroups.count == 1 ? "" : "s") will be created", systemImage: "person.3.fill")
             }
             if preview.touchEventCount > 0 {
                 if preview.newTouchEventCount == preview.touchEventCount {
-                    Label("\(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") will be imported", systemImage: "hand.tap.fill")
-                        .foregroundStyle(DS.Colors.statusDueSoon)
+                    InfoLabel("\(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") will be imported", systemImage: "hand.tap.fill")
                 } else if preview.newTouchEventCount > 0 {
                     let existing = preview.touchEventCount - preview.newTouchEventCount
-                    Label("\(preview.newTouchEventCount) new activit\(preview.newTouchEventCount == 1 ? "y" : "ies") will be imported (\(existing) already exist)", systemImage: "hand.tap.fill")
-                        .foregroundStyle(DS.Colors.statusDueSoon)
+                    InfoLabel("\(preview.newTouchEventCount) new activit\(preview.newTouchEventCount == 1 ? "y" : "ies") will be imported (\(existing) already exist)", systemImage: "hand.tap.fill")
                 } else {
-                    Label("All \(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") already imported", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(DS.Colors.secondaryText)
+                    InfoLabel("All \(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") already imported", systemImage: "checkmark.circle.fill")
                 }
             }
             if preview.skippedCount > 0 {
-                Label("\(preview.skippedCount) invalid entr\(preview.skippedCount == 1 ? "y" : "ies") will be skipped", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(DS.Colors.statusOverdue)
+                InfoLabel("\(preview.skippedCount) invalid entr\(preview.skippedCount == 1 ? "y" : "ies") will be skipped", systemImage: "exclamationmark.triangle.fill")
             }
             if preview.isEmpty {
-                Label("Nothing to import", systemImage: "info.circle")
-                    .foregroundStyle(DS.Colors.secondaryText)
+                InfoLabel("Nothing to import", systemImage: "info.circle")
             }
         }
     }

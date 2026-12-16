@@ -48,7 +48,6 @@ struct ManageGroupsView: View {
                 }
             }
         }
-        .tint(DS.Colors.accent)
         .navigationTitle("Manage Groups")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

@@ -94,7 +94,7 @@ struct BirthdaySmallView: View {
                 // "birthday" under the name.
                 Image(systemName: "birthday.cake.fill")
                     .font(.system(size: 28))
-                    .foregroundStyle(BrandColors.heroAccentGreen)
+                    .foregroundStyle(Palette.secondaryText)
                 Text(cohort.birthdayHeadline)
                     .font(.caption)
                     .fontWeight(.semibold)
@@ -146,11 +146,11 @@ struct BirthdayMediumView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "birthday.cake.fill")
                         .font(.caption)
-                        .foregroundStyle(BrandColors.heroAccentGreen)
+                        .foregroundStyle(Palette.secondaryText)
                     Text("Upcoming Birthdays")
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                     Spacer()
                 }
                 VStack(spacing: 8) {
@@ -163,7 +163,7 @@ struct BirthdayMediumView: View {
                         Text("+\(overflow) more")
                             .font(.caption2)
                             .fontWeight(.medium)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.secondaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.leading, 40)  // align under names, past the avatar
                     } else if rows.count < Self.maxRows {
@@ -180,7 +180,6 @@ struct BirthdayMediumView: View {
             WidgetAvatarView(
                 initials: birthday.initials,
                 colorHex: birthday.avatarColorHex,
-                statusRingColor: BrandColors.heroAccentGreen,
                 diameter: 30
             )
             Text(birthday.displayName)
@@ -192,7 +191,7 @@ struct BirthdayMediumView: View {
             Text(birthday.countdownLabel)
                 .font(.caption2)
                 .fontWeight(.medium)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
         }
         .contentShape(Rectangle())
     }
@@ -205,12 +204,12 @@ struct BirthdayEmptyView: View {
         VStack(spacing: 8) {
             Image(systemName: "birthday.cake")
                 .font(.title)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             Text("No birthdays this week")
                 .font(.caption)
                 .fontWeight(.medium)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

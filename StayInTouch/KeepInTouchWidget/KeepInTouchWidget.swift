@@ -87,13 +87,15 @@ extension WidgetDataProvider.Snapshot {
 }
 
 extension WidgetPersonStatus {
-    /// SwiftUI ring tint. Lives here (widget target) because `Color` is
-    /// SwiftUI; the textual helpers are in `Shared/WidgetDataProvider.swift`
+    /// Color of the due words. Lives here (widget target) because `Color`
+    /// is SwiftUI; the textual helpers are in `Shared/WidgetDataProvider.swift`
     /// so non-SwiftUI consumers (`AccessoryWidgetLogic`, tests) can reach them.
-    var ringColor: Color {
+    /// Brick only on past-due words, due today included (#446); never on a
+    /// count or a ring.
+    var dueWordsColor: Color {
         switch self {
-        case .overdue: return .red
-        case .dueSoon: return .orange
+        case .overdue: return Palette.pastDue
+        case .dueSoon: return Palette.secondaryText
         }
     }
 }
@@ -121,7 +123,7 @@ struct OverdueWidgetEntryView: View {
 
 extension View {
     /// Applies the app's Theme setting ("dark"/"light"/"system") to a widget:
-    /// the themed system-background container plus a matching color-scheme
+    /// the themed paper container (#446) plus a matching color-scheme
     /// override. Shared by every home-screen widget entry view so they render
     /// with the same scheme the user picked in-app (default: follow system).
     ///
@@ -131,18 +133,15 @@ extension View {
     /// friends won't flip in response to an `.environment(\.colorScheme)`
     /// override applied higher up the widget's view tree.
     func widgetAppTheme(_ theme: String?) -> some View {
+        let paper = UIColor(Palette.paper)
         let backgroundColor: UIColor
         switch theme {
         case "dark":
-            backgroundColor = UIColor.systemBackground.resolvedColor(
-                with: UITraitCollection(userInterfaceStyle: .dark)
-            )
+            backgroundColor = paper.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
         case "light":
-            backgroundColor = UIColor.systemBackground.resolvedColor(
-                with: UITraitCollection(userInterfaceStyle: .light)
-            )
+            backgroundColor = paper.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
         default:
-            backgroundColor = UIColor.systemBackground
+            backgroundColor = paper
         }
 
         return self
@@ -192,13 +191,13 @@ struct SmallWidgetView: View {
                 if snapshot.overdueCount > 0 {
                     Text("\(snapshot.overdueCount)")
                         .font(.system(size: 40, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.red)
+                        .monospacedDigit()
                     Spacer()
                     countLabelStack("overdue")
                 } else {
                     Text("\(snapshot.dueSoonCount)")
                         .font(.system(size: 40, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.orange)
+                        .monospacedDigit()
                     Spacer()
                     countLabelStack("due soon")
                 }
@@ -208,7 +207,6 @@ struct SmallWidgetView: View {
                 WidgetAvatarView(
                     initials: first.initials,
                     colorHex: first.avatarColorHex,
-                    statusRingColor: first.status.ringColor,
                     diameter: 32
                 )
                 VStack(alignment: .leading, spacing: 0) {
@@ -218,7 +216,7 @@ struct SmallWidgetView: View {
                         .lineLimit(1)
                     Text(first.status.shortSubtitle)
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(first.status.dueWordsColor)
                 }
             }
         }
@@ -233,11 +231,11 @@ struct SmallWidgetView: View {
             if birthdayCohort != nil {
                 Image(systemName: "birthday.cake.fill")
                     .font(.system(size: 12))
-                    .foregroundStyle(BrandColors.heroAccentGreen)
+                    .foregroundStyle(Palette.secondaryText)
             }
             Text(text)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
         }
         .padding(.top, 12)
     }
@@ -247,11 +245,11 @@ struct SmallWidgetView: View {
             HStack(alignment: .top) {
                 Image(systemName: "birthday.cake.fill")
                     .font(.system(size: 32))
-                    .foregroundStyle(BrandColors.heroAccentGreen)
+                    .foregroundStyle(Palette.secondaryText)
                 Spacer()
                 Text(cohort.primary.countdownLabel.lowercased())
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
                     .padding(.top, 8)
             }
             Spacer(minLength: 0)
@@ -264,7 +262,7 @@ struct SmallWidgetView: View {
                         .lineLimit(1)
                     Text("birthday")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                 }
             }
         }
@@ -305,7 +303,7 @@ struct MediumWidgetView: View {
                     Text(headerText)
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                     Spacer()
                 }
                 VStack(spacing: 8) {
@@ -350,12 +348,12 @@ struct MediumWidgetView: View {
                     .lineLimit(1)
                 Text("Birthday \(cohort.primary.countdownLabel)")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             }
             Spacer(minLength: 0)
             Image(systemName: "birthday.cake.fill")
                 .font(.system(size: 14))
-                .foregroundStyle(BrandColors.heroAccentGreen)
+                .foregroundStyle(Palette.secondaryText)
         }
         .contentShape(Rectangle())
     }
@@ -365,7 +363,6 @@ struct MediumWidgetView: View {
             WidgetAvatarView(
                 initials: person.initials,
                 colorHex: person.avatarColorHex,
-                statusRingColor: person.status.ringColor,
                 diameter: 32
             )
             VStack(alignment: .leading, spacing: 1) {
@@ -376,7 +373,7 @@ struct MediumWidgetView: View {
                     .lineLimit(1)
                 Text(person.status.subtitle)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(person.status.dueWordsColor)
             }
             Spacer(minLength: 0)
             GroupChip(name: person.groupName, colorHex: person.groupColorHex)
@@ -390,14 +387,19 @@ private struct GroupChip: View {
     let colorHex: String?
 
     var body: some View {
-        let tint = colorHex.map(Color.init(hex:)) ?? .gray
-        Text(name.uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(tint.opacity(0.15), in: Capsule())
-            .lineLimit(1)
+        // The group's color is user data, shown only as a dot; the name is
+        // sentence case at caption2 (11 pt), never tracked caps (#447).
+        HStack(spacing: 4) {
+            if let colorHex {
+                Circle()
+                    .fill(Color(hex: colorHex))
+                    .frame(width: 6, height: 6)
+            }
+            Text(name)
+                .font(.caption2)
+                .foregroundStyle(Palette.secondaryText)
+                .lineLimit(1)
+        }
     }
 }
 
@@ -411,12 +413,12 @@ struct EmptyStateView: View {
         VStack(spacing: 8) {
             Image(systemName: hasTrackedPeople ? "hand.wave.fill" : "person.crop.circle.badge.plus")
                 .font(.title)
-                .foregroundStyle(hasTrackedPeople && hasLoggedTouch ? BrandColors.heroAccentGreen : .secondary)
+                .foregroundStyle(Palette.secondaryText)
             Text(WidgetDataProvider.emptyStateMessage(hasTrackedPeople: hasTrackedPeople, hasLoggedTouch: hasLoggedTouch))
                 .font(.caption)
                 .fontWeight(.medium)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

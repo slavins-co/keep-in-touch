@@ -23,7 +23,7 @@ struct WidgetProUpsellView: View {
         VStack(spacing: 6) {
             Image(systemName: "lock.fill")
                 .font(.title2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
             Text("Keep In Touch Pro")
                 .font(.caption)
                 .fontWeight(.semibold)
@@ -31,7 +31,7 @@ struct WidgetProUpsellView: View {
                 .multilineTextAlignment(.center)
             Text("Unlock the full widget family")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 8)

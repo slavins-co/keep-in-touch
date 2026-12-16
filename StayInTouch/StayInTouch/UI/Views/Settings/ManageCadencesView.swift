@@ -66,7 +66,6 @@ struct ManageCadencesView: View {
                 }
             }
         }
-        .tint(DS.Colors.accent)
         .navigationTitle("Manage Frequencies")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

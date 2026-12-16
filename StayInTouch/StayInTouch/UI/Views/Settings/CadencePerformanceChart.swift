@@ -72,7 +72,7 @@ struct CadencePerformanceChart: View {
                 xEnd: .value("End", display),
                 y: .value("Frequency", row.name)
             )
-            .foregroundStyle(barGradient(for: ratio))
+            .foregroundStyle(DS.Colors.ink)
             .cornerRadius(DS.Radius.sm, style: .continuous)
         }
         .chartXScale(domain: 0...1)
@@ -81,32 +81,20 @@ struct CadencePerformanceChart: View {
         .frame(height: 22)
     }
 
-    private func barGradient(for ratio: Double) -> LinearGradient {
-        let endColor: Color = {
-            if ratio >= 0.85 { return DS.Colors.statusAllGood }
-            if ratio >= 0.5 { return DS.Colors.statusDueSoon }
-            return DS.Colors.statusOverdue
-        }()
-        return LinearGradient(
-            colors: [endColor.opacity(0.6), endColor],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-    }
-
     @ViewBuilder
     private func trailingLabel(_ row: StatsSnapshot.CadenceRow) -> some View {
         if let ratio = row.ratio {
             if ratio > 1.0 {
                 HStack(spacing: DS.Spacing.xxs) {
                     Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(DS.Colors.secondaryText)
                     Text("Ahead")
                 }
                 .font(DS.Typography.captionBold)
-                .foregroundStyle(DS.Colors.statusAllGood)
             } else {
                 Text("\(Int((ratio * 100).rounded()))%")
                     .font(DS.Typography.captionBold)
+                    .monospacedDigit()
                     .foregroundStyle(DS.Colors.secondaryText)
             }
         }

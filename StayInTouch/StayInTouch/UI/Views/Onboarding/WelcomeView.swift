@@ -14,8 +14,7 @@ struct WelcomeView: View {
     var body: some View {
         OnboardingStepLayout(
             title: "Keep In Touch",
-            message: "Remember to reach out to the people who matter.",
-            titleFont: DS.Typography.largeTitle
+            message: "Remember to reach out to the people who matter."
         ) {
             // The app icon is not in the asset catalog as an image set, so the
             // hero is the app's own people symbol.
@@ -31,11 +30,12 @@ struct WelcomeView: View {
                 OnboardingPrimaryLabel(title: "Get Started")
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(DS.Colors.onInk)
         }
     }
 }
 
-/// One plain feature row: an outline symbol in `.secondary` on a fixed
+/// One plain feature row: an outline symbol in `secondaryText` on a fixed
 /// column, so the three lines of text share one edge.
 private struct WelcomeFeatureRow: View {
     let systemImage: String
@@ -46,7 +46,7 @@ private struct WelcomeFeatureRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.md) {
             Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DS.Colors.secondaryText)
                 .frame(width: iconColumn)
                 .accessibilityHidden(true)
             Text(text)

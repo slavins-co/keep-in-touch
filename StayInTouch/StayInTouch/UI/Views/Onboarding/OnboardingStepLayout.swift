@@ -17,7 +17,7 @@ struct OnboardingStepLayout<Hero: View, Content: View, Actions: View>: View {
 
     let title: String
     let message: String
-    var titleFont: Font = DS.Typography.heroTitle
+    var titleFont: Font = DS.Typography.onboardingTitle
     @ViewBuilder let hero: Hero
     @ViewBuilder let content: Content
     @ViewBuilder let actions: Actions
@@ -33,8 +33,8 @@ struct OnboardingStepLayout<Hero: View, Content: View, Actions: View>: View {
                         .font(titleFont)
                         .accessibilityAddTraits(.isHeader)
                     Text(message)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
+                        .font(DS.Typography.body)
+                        .foregroundStyle(DS.Colors.secondaryText)
                 }
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -47,6 +47,7 @@ struct OnboardingStepLayout<Hero: View, Content: View, Actions: View>: View {
             .padding(.bottom, DS.Spacing.xxl)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .background(DS.Colors.paper)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: DS.Spacing.sm) {
                 actions
@@ -57,7 +58,7 @@ struct OnboardingStepLayout<Hero: View, Content: View, Actions: View>: View {
             .padding(.horizontal, DS.Spacing.xxl)
             .padding(.top, DS.Spacing.sm)
             .padding(.bottom, DS.Spacing.lg)
-            .background(.background)
+            .background(DS.Colors.paper)
         }
     }
 }
@@ -66,7 +67,7 @@ extension OnboardingStepLayout where Content == EmptyView {
     init(
         title: String,
         message: String,
-        titleFont: Font = DS.Typography.heroTitle,
+        titleFont: Font = DS.Typography.onboardingTitle,
         @ViewBuilder hero: () -> Hero,
         @ViewBuilder actions: () -> Actions
     ) {

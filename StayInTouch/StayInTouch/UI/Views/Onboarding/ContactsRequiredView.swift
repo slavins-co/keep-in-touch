@@ -34,6 +34,7 @@ struct ContactsRequiredView: View {
                 OnboardingPrimaryLabel(title: needsSettings ? "Open Settings" : "Allow Access")
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(DS.Colors.onInk)
 
             Button(action: continueWithSampleData) {
                 OnboardingSecondaryLabel(title: "Try with sample data")
@@ -44,7 +45,7 @@ struct ContactsRequiredView: View {
                 OnboardingSecondaryLabel(title: "Continue without contacts")
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(DS.Colors.secondaryText)
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }

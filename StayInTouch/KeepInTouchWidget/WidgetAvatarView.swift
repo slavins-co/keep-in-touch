@@ -2,9 +2,9 @@
 //  WidgetAvatarView.swift
 //  KeepInTouchWidget
 //
-//  Colored-circle + initials avatar, optionally wrapped in a status
-//  ring. Mirrors the main app's avatar look without importing its
-//  design system (widgets run in their own process).
+//  Colored-circle + initials avatar. Mirrors the main app's avatar look
+//  without importing its design system (widgets run in their own process).
+//  The status rings are retired (#446); stamps replace these avatars later.
 //
 
 import SwiftUI
@@ -12,18 +12,15 @@ import SwiftUI
 struct WidgetAvatarView: View {
     let initials: String
     let colorHex: String
-    let statusRingColor: Color?
     let diameter: CGFloat
 
     init(
         initials: String,
         colorHex: String,
-        statusRingColor: Color? = nil,
         diameter: CGFloat = 40
     ) {
         self.initials = initials
         self.colorHex = colorHex
-        self.statusRingColor = statusRingColor
         self.diameter = diameter
     }
 
@@ -35,11 +32,6 @@ struct WidgetAvatarView: View {
                 Text(initials)
                     .font(.system(size: diameter * 0.4, weight: .semibold))
                     .foregroundStyle(.white)
-            )
-            .overlay(
-                Circle()
-                    .stroke(statusRingColor ?? .clear, lineWidth: 2)
-                    .padding(-3)
             )
     }
 }
@@ -57,7 +49,7 @@ struct StackedAvatarsView: View {
             ForEach(Array(shown.enumerated()), id: \.offset) { index, avatar in
                 WidgetAvatarView(initials: avatar.initials, colorHex: avatar.colorHex, diameter: diameter)
                     .overlay(
-                        Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 1.5)
+                        Circle().stroke(Palette.paper, lineWidth: 1.5)
                     )
                     .zIndex(Double(shown.count - index))  // primary on top
             }
@@ -81,7 +73,6 @@ struct BirthdayCohortAvatars: View {
             WidgetAvatarView(
                 initials: cohort.primary.initials,
                 colorHex: cohort.primary.avatarColorHex,
-                statusRingColor: BrandColors.heroAccentGreen,
                 diameter: diameter
             )
         }

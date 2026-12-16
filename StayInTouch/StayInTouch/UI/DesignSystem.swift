@@ -15,44 +15,37 @@ enum DS {
     // MARK: - Colors
 
     enum Colors {
-        // Backgrounds
+        // MARK: DESIGN.md tokens (#446)
+        // Values live in `Shared/Palette.swift` so the widget reads the same
+        // ones. Views never branch on `colorScheme`; these adapt by trait.
+
+        /// The one accent: everything tappable. `AccentColor` mirrors it.
+        static let ink = Palette.ink
+        /// Brick. Past-due lines only, due today included (Q5).
+        static let pastDue = Palette.pastDue
         /// The page (DESIGN.md `paper`). An asset, not a hex pair, because
-        /// the launch screen (`UILaunchScreen` > `UIColorName`) reads it too.
+        /// the launch screen (`UILaunchScreen` > `UIColorName`) reads it too;
+        /// `PaletteTests` pins it to `Palette.paper`.
         static let paper = Color(.paper)
+        /// Labels on an ink fill (the Log button, Get started).
+        static let onInk = Palette.onInk
+        static let stampPaper = Palette.stampPaper
+        static let stampEdge = Palette.stampEdge
+
+        // Backgrounds
         static let background = Color(.systemBackground)
         static let secondaryBackground = Color(.secondarySystemBackground)
         static let groupedBackground = Color(.systemGroupedBackground)
 
         // Text
         static let primaryText = Color(.label)
-        static let secondaryText = Color(.secondaryLabel)
+        /// DESIGN.md `secondaryText`: 5.9:1 on paper in light mode where
+        /// system `.secondary` is 3.4:1; steps up under Increased Contrast.
+        static let secondaryText = Palette.secondaryText
         static let tertiaryText = Color(.tertiaryLabel)
 
-        // Status
-        static let statusOverdue = Color(hex: "FF3B30")
-        static let statusDueSoon = Color(hex: "FF9500")
-        static let statusAllGood = Color(hex: "34C759")
-        static let statusUnknown = Color(hex: "8E8E93")
-        /// Overdue red for text on the page background. Plain system red is
-        /// about 3.6:1 on white; this is about 5.5:1 in light (#407).
-        static let overdueText = adaptiveColor(
-            light: UIColor(Color(hex: "C8281E")),
-            dark: UIColor.systemRed
-        )
-        /// Label/icon color for text sitting on a solid `statusAllGood` or
-        /// `statusDueSoon` fill (banners). White on those fills is about 2.2:1;
-        /// black is about 9.5:1 on both (#404). Same in both appearances
-        /// because the fills do not adapt.
-        static let onStatusFill = Color.black
-        /// Row status text for overdue / due soon (#405). System red and
-        /// orange are 3.6:1 and 2.2:1 on white, so light mode uses their
-        /// increased-contrast variants (5.4:1, 5.3:1); dark mode keeps the
-        /// standard dark system colors (5.0:1, 8.3:1 on the cell).
-        static let statusOverdueText = adaptive(light: "D70015", dark: "FF453A")
-        static let statusDueSoonText = adaptive(light: "C93400", dark: "FF9F0A")
-
         // Accent & Actions
-        static let accent = Color.accentColor
+        static let accent = ink
         static let destructive = Color.red
         static let muted = Color(.systemGray4)
         /// Opacity for controls when `!isEnabled` (#404).
@@ -84,25 +77,6 @@ enum DS {
         static let textFaint = adaptiveColor(light: UIColor(Color(hex: "4B5563")), dark: UIColor(Color(hex: "6B7280")))
         static let textMuted = adaptiveColor(light: UIColor(Color(hex: "6B7280")), dark: UIColor(Color(hex: "9CA3AF")))
 
-        // MARK: Summary Card Colors
-
-        static let overdueCardBackground = adaptive(light: "FEF2F2", dark: "1C1C1E")
-        // DESIGN: Light/dark structural difference — summary cards: tinted bg + colored border light / neutral #1C1C1E + white/5% border dark
-        static let overdueCardBorder = adaptiveColor(
-            light: UIColor(Color(hex: "FEE2E2")),
-            dark: UIColor.white.withAlphaComponent(0.05)
-        )
-        static let dueSoonCardBackground = adaptive(light: "FFFBEB", dark: "1C1C1E")
-        static let dueSoonCardBorder = adaptiveColor(
-            light: UIColor(Color(hex: "FDE68A")),
-            dark: UIColor.white.withAlphaComponent(0.05)
-        )
-        static let allGoodCardBackground = adaptive(light: "ECFDF5", dark: "1C1C1E")
-        static let allGoodCardBorder = adaptiveColor(
-            light: UIColor(Color(hex: "A7F3D0")),
-            dark: UIColor.white.withAlphaComponent(0.05)
-        )
-
         // MARK: Action Buttons
 
         static let actionButtonBackground = adaptive(light: "2D3339", dark: "2C2C2E")
@@ -124,20 +98,6 @@ enum DS {
 
         // MARK: Notes Card
 
-        // DESIGN: Light/dark structural difference — notes card: yellow-50 tint light / neutral #2C2C2E dark
-        static let notesBackground = adaptiveColor(
-            light: UIColor(Color(hex: "FEFCE8").opacity(0.5)),
-            dark: UIColor(Color(hex: "2C2C2E"))
-        )
-        static let notesBorder = adaptiveColor(
-            light: UIColor(Color(hex: "FEF08A")),
-            dark: UIColor.white.withAlphaComponent(0.05)
-        )
-        // DESIGN: Light/dark structural difference — notes focus ring: yellow light / gray dark
-        static let notesFocusRing = adaptiveColor(
-            light: UIColor(Color(hex: "FDE68A")),
-            dark: UIColor(Color(hex: "6B7280"))
-        )
         static let notesText = adaptiveColor(
             light: UIColor.label,
             dark: UIColor(Color(hex: "D1D5DB"))
@@ -157,7 +117,6 @@ enum DS {
             light: UIColor.white,
             dark: UIColor(Color(hex: "1C1C1E"))
         )
-        static let timelineCircleLatest = adaptive(light: "10B981", dark: "10B981")
         static let timelineCircleOther = adaptiveColor(
             light: UIColor.systemGray3,
             dark: UIColor(Color(hex: "4B5563"))
@@ -177,10 +136,9 @@ enum DS {
             light: UIColor.secondaryLabel,
             dark: UIColor(Color(hex: "6B7280"))
         )
-        static let settingsItemLabel = adaptiveColor(
-            light: UIColor.secondaryLabel,
-            dark: UIColor(Color(hex: "9CA3AF"))
-        )
+        /// Row labels and section labels in Contact Settings (#446: was
+        /// system secondary, 3.4:1 in light).
+        static let settingsItemLabel = secondaryText
         static let settingsItemValue = adaptiveColor(
             light: UIColor.label,
             dark: UIColor(Color(hex: "D1D5DB"))
@@ -205,22 +163,13 @@ enum DS {
             light: UIColor.systemGray4,
             dark: UIColor.white.withAlphaComponent(0.15)
         )
-        // Deprecated: purple snooze tint (#404). Use `accent` or `.secondary`; kept until the units that reference it migrate.
-        static let settingsSnoozeActive = adaptiveColor(
-            light: UIColor.systemPurple,
-            dark: UIColor(Color(hex: "C084FC"))
-        )
-
         // MARK: Group Badge
 
         static let groupBadgeBackground = adaptiveColor(
             light: UIColor.systemGray5,
             dark: UIColor(Color(hex: "2C2C2E"))
         )
-        static let groupBadgeText = adaptiveColor(
-            light: UIColor.secondaryLabel,
-            dark: UIColor(Color(hex: "9CA3AF"))
-        )
+        static let groupBadgeText = secondaryText
 
         // MARK: Section Header
 
@@ -239,12 +188,6 @@ enum DS {
             light: UIColor.tertiaryLabel,
             dark: UIColor(Color(hex: "9CA3AF"))
         )
-        // Deprecated: custom green focus ring (#404). Use the system focus treatment; kept until the units that reference it migrate.
-        // DESIGN: Light/dark structural difference — search focus ring: accent green light / gray-600 dark
-        static let searchBarFocusRing = adaptiveColor(
-            light: UIColor(BrandColors.heroAccentGreen),
-            dark: UIColor.systemGray3
-        )
         static let searchBarBorder = adaptiveColor(
             light: UIColor.systemGray5,
             dark: UIColor.white.withAlphaComponent(0.10)
@@ -254,14 +197,8 @@ enum DS {
             dark: UIColor.clear
         )
 
-        // MARK: Filters
-
-        // Deprecated: use `accent` (its dark entry is now #4E9A66; this token's dark stays #6BCB77 until migration); kept until the units that reference it migrate.
-        static let filterAccent = adaptive(light: BrandColors.heroAccentGreenHex, dark: "6BCB77")
-
         // MARK: Detail Hero
 
-        static let heroAccentGreen = BrandColors.heroAccentGreen
         // DESIGN: Light/dark structural difference — hero avatar ring: solid white 4px light / white/5% dark
         static let heroAvatarRing = adaptiveColor(
             light: UIColor.white,
@@ -271,12 +208,6 @@ enum DS {
             light: UIColor.systemBackground,
             dark: UIColor(Color(hex: "1C1C1E"))
         )
-        // Deprecated: CTA glow shadow (#404). Remove the shadow at call sites; kept until the units that reference it migrate.
-        static let ctaShadow = adaptiveColor(
-            light: UIColor(BrandColors.heroAccentGreen.opacity(0.3)),
-            dark: UIColor(Color(hex: "064E3B").opacity(0.2))
-        )
-
         // MARK: Sheet Overlay
 
         // DESIGN: Light/dark structural difference — sheet overlay: black/40% light / black/60% dark
@@ -307,56 +238,23 @@ enum DS {
             dark: UIColor.white.withAlphaComponent(0.05)
         )
 
-        // MARK: Summary Card Dark-Mode Overrides
-
-        /// Shadow: visible in light, absent in dark
-        static let summaryCardShadow = adaptiveColor(
-            light: UIColor.black.withAlphaComponent(0.05),
-            dark: UIColor.clear
-        )
-        /// Label color: status-colored in light, gray-500 in dark
-        static let summaryLabelOverdue = adaptiveColor(
-            light: UIColor(Color(hex: "FF3B30")),
-            dark: UIColor(Color(hex: "6B7280"))
-        )
-        static let summaryLabelDueSoon = adaptiveColor(
-            light: UIColor(Color(hex: "FF9500")),
-            dark: UIColor(Color(hex: "6B7280"))
-        )
-        static let summaryLabelAllGood = adaptiveColor(
-            light: UIColor(Color(hex: "34C759")),
-            dark: UIColor(Color(hex: "6B7280"))
-        )
-
-        // MARK: Status Helpers
-
-        static func statusColor(for status: ContactStatus) -> Color {
-            switch status {
-            case .overdue: return statusOverdue
-            case .dueSoon: return statusDueSoon
-            case .onTrack: return statusAllGood
-            case .unknown: return statusUnknown
-            }
-        }
-
-        static func statusHex(for status: ContactStatus) -> String {
-            switch status {
-            case .overdue: return "FF3B30"
-            case .dueSoon: return "FF9500"
-            case .onTrack: return "34C759"
-            case .unknown: return "8E8E93"
-            }
-        }
-
         // MARK: Adaptive Helpers
 
-        /// Creates a Color that adapts between light and dark mode using hex strings.
-        private static func adaptive(light: String, dark: String) -> Color {
-            Color(UIColor { trait in
-                trait.userInterfaceStyle == .dark
-                    ? UIColor(Color(hex: dark))
-                    : UIColor(Color(hex: light))
-            })
+        /// Creates a Color from hex strings that adapts to light and dark mode
+        /// and, when given the contrast values, to Increased Contrast
+        /// (`Palette.HexPair` reads `accessibilityContrast`).
+        private static func adaptive(
+            light: String,
+            dark: String,
+            increasedContrastLight: String? = nil,
+            increasedContrastDark: String? = nil
+        ) -> Color {
+            Palette.HexPair(
+                light: light,
+                dark: dark,
+                increasedContrastLight: increasedContrastLight,
+                increasedContrastDark: increasedContrastDark
+            ).color
         }
 
         /// Creates a Color that adapts between light and dark mode using UIColors directly.
@@ -390,42 +288,73 @@ enum DS {
     // MARK: - Typography
 
     enum Typography {
+
+        // MARK: Roles (DESIGN.md Type, #447)
+        // New York for headlines, names and numbers; SF Pro for the rest.
+        // Every role is a text style, so Dynamic Type and Bold Text work
+        // with no extra code. Number columns take `monospacedDigit()`.
+
+        /// New York at a text style. `Font.system(_:design:weight:)`.
+        static func serif(_ style: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
+            .system(style, design: .serif, weight: weight)
+        }
+
+        /// Home headline: New York largeTitle bold.
+        static let homeHeadline = serif(.largeTitle, .bold)
+        /// The person's name on detail: New York largeTitle bold.
+        static let personName = serif(.largeTitle, .bold)
+        /// Onboarding step titles: New York largeTitle bold.
+        static let onboardingTitle = serif(.largeTitle, .bold)
+        /// Detail status headline: New York title2 semibold.
+        static let statusHeadline = serif(.title2, .semibold)
+        /// Register row name: New York title3 semibold.
+        static let rowName = serif(.title3, .semibold)
+        /// Days column number: New York title2, tabular.
+        static let daysNumber = serif(.title2).monospacedDigit()
+        /// Ledger date: New York body, tabular.
+        static let ledgerDate = serif(.body).monospacedDigit()
+        /// Ledger year heading: New York headline semibold, tabular.
+        static let ledgerYear = serif(.headline, .semibold).monospacedDigit()
+        /// The P.S. mark: New York headline bold (in ink).
+        static let psMark = serif(.headline, .bold)
+        /// The note for next time: New York body italic.
+        static let psNote = serif(.body).italic()
+        /// App name on onboarding: New York headline semibold (in ink).
+        static let appName = serif(.headline, .semibold)
+
+        /// Home subline, detail body, onboarding description: SF Pro body.
+        static let body = Font.body
+        /// Nickname and status lines, ledger notes: SF Pro subheadline.
+        static let meta = Font.subheadline
+        /// Section labels and quick action labels: subheadline semibold,
+        /// sentence case, never tracked caps.
+        static let sectionLabel = Font.subheadline.weight(.semibold)
+        /// Ledger method: SF Pro body semibold.
+        static let ledgerMethod = Font.body.weight(.semibold)
+        /// The "days" label under the days number: SF Pro caption.
+        static let daysLabel = Font.caption
+        /// Button labels: SF Pro headline.
+        static let button = Font.headline
+
+        // MARK: Legacy tokens
+        // Still used by screens the redesign hasn't reached; each later PR
+        // moves its call sites to the roles above.
+
         static let largeTitle = Font.largeTitle.weight(.bold)
         static let heroTitle = Font.title.weight(.bold)
         static let title = Font.title2.weight(.semibold)
-        static let sectionHeader = Font.subheadline.weight(.bold)
         static let contactName = Font.body.weight(.medium)
         static let metadata = Font.subheadline
         static let caption = Font.caption
         static let captionBold = Font.caption.weight(.medium)
-
-        // DESIGN: Light/dark structural difference — summary card: .title light / .title2 dark
-        static func summaryNumber(scheme: ColorScheme) -> Font {
-            scheme == .dark ? Font.title2.weight(.bold) : Font.title.weight(.bold)
-        }
-        static let summaryLabel = Font.caption2.weight(.bold)
-        static let sectionHeaderMono = Font.system(.caption2, design: .monospaced).weight(.bold)
-        static let tabLabel = Font.caption2.weight(.bold)
         static let sheetHeroName = Font.title2.weight(.bold)
-        static let timelineTitle = Font.subheadline.weight(.bold)
-        static let timelineMono = Font.system(.caption, design: .monospaced)
         static let timelineNotes = Font.subheadline
-        static let homeTitle = Font.title.weight(.bold)
-        static let homeSubtitle = Font.subheadline.weight(.medium)
-        static let filterLabel = Font.footnote.weight(.semibold)
-        static let filterChevron = Font.caption2.weight(.semibold)
-        static let contactCardName = Font.subheadline.weight(.bold)
         static let contactCardMeta = Font.footnote.weight(.medium)
-        static let groupBadgeLabel = Font.caption2.weight(.bold)
-        static let detailStatusLine = Font.subheadline.weight(.semibold)
         static let ctaButton = Font.callout.weight(.bold)
-
-        // Tokens for #177 (notes, timeline, settings)
-        static let notesLabel = Font.caption2.weight(.bold)
         static let notesBody = Font.body
         static let settingsHeaderTitle = Font.body.weight(.semibold)
         static let settingsRowLabel = Font.body
-        static let settingsSectionLabel = Font.caption.weight(.semibold)
+        static let settingsSectionLabel = sectionLabel
 
         // Decorative icon — fixed size, not text content (Apple HIG: decorative elements exempt from Dynamic Type)
         static let onboardingIcon = Font.system(size: 56)
@@ -462,11 +391,6 @@ enum DS {
         // DESIGN: Light/dark structural difference — avatar-to-text spacing: 14px light / 16px dark
         static func contactCardAvatarSpacing(scheme: ColorScheme) -> CGFloat {
             scheme == .dark ? lg : cardPadding
-        }
-
-        // DESIGN: Light/dark structural difference — section header letter spacing: 1.65 light / 2.2 dark
-        static func sectionHeaderTracking(scheme: ColorScheme) -> CGFloat {
-            scheme == .dark ? 2.2 : 1.65
         }
     }
 
@@ -549,52 +473,24 @@ struct SubtleDivider: View {
     }
 }
 
-struct StatusIndicator: View {
-    let status: ContactStatus
-    var daysOverdue: Int = 0
-    var dotOnly: Bool = false
+/// A label whose glyph is informational, not tappable: the glyph in
+/// `secondaryText`, the title in the text color (#446). Replaces labels that
+/// tinted both glyph and title green, orange or red.
+struct InfoLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
 
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        if dotOnly {
-            // DESIGN: Light/dark structural difference — status dot: drop shadow light / colored glow dark
-            let color = DS.Colors.statusColor(for: status)
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
-                .shadow(
-                    color: color.opacity(colorScheme == .dark ? 0.4 : 0.3),
-                    radius: colorScheme == .dark ? 4 : 3
-                )
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(statusAccessibilityLabel)
-        } else {
-            HStack(spacing: DS.Spacing.xs) {
-                if daysOverdue > 0 {
-                    Text("+\(daysOverdue)d")
-                        .font(DS.Typography.captionBold)
-                        .foregroundStyle(DS.Colors.statusOverdue)
-                }
-                Circle()
-                    .fill(DS.Colors.statusColor(for: status))
-                    .frame(width: 7, height: 7)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(statusAccessibilityLabel)
-        }
+    init(_ title: LocalizedStringKey, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
     }
 
-    private var statusAccessibilityLabel: String {
-        switch status {
-        case .overdue:
-            return daysOverdue > 0 ? "\(daysOverdue) days overdue" : "overdue"
-        case .dueSoon:
-            return "due soon"
-        case .onTrack:
-            return "on track"
-        case .unknown:
-            return "no contact yet"
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: systemImage)
+                .foregroundStyle(DS.Colors.secondaryText)
         }
     }
 }
@@ -692,14 +588,14 @@ extension View {
 // MARK: - Button Styles
 
 /// Primary CTA button for onboarding and full-width actions.
-/// Capsule shape, accent green background, white text. Dims when disabled.
+/// Capsule shape, ink background, `onInk` text. Dims when disabled.
 struct OnboardingPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(DS.Typography.ctaButton)
-            .foregroundStyle(.white)
+            .foregroundStyle(DS.Colors.onInk)
             .frame(maxWidth: .infinity)
             .padding(.vertical, DS.Spacing.md)
             .background(configuration.isPressed ? DS.Colors.accent.opacity(0.8) : DS.Colors.accent)

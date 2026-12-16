@@ -143,6 +143,7 @@ struct PersonDetailView: View {
                 .padding(.horizontal, DS.Spacing.lg)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .background(DS.Colors.paper)
             .onReceive(NotificationCenter.default.publisher(for: .tutorialScrollToAnchor)) { note in
                 guard viewModel.isPreview, let anchor = note.object as? String else { return }
                 MotionPolicy.withMotion(.easeInOut(duration: DS.Motion.emphasized), reduceMotion: reduceMotion) {
@@ -252,6 +253,7 @@ struct PersonDetailView: View {
         } label: {
             Text("Log Connection")
                 .font(DS.Typography.ctaButton)
+                .foregroundStyle(DS.Colors.onInk)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
@@ -561,7 +563,7 @@ struct PersonDetailView: View {
         undoBanner(
             icon: "checkmark.circle.fill",
             text: "Logged \(method.displayName.lowercased()). Didn't connect?",
-            color: DS.Colors.statusAllGood
+            color: DS.Colors.ink
         ) {
             if let touch = pendingQuickActionTouch { viewModel.deleteTouch(touch) }
             dismissQuickActionUndo()
@@ -580,15 +582,15 @@ struct PersonDetailView: View {
 
     private func undoBanner(icon: String, text: String, color: Color, onUndo: @escaping () -> Void) -> some View {
         HStack(spacing: DS.Spacing.sm) {
-            Image(systemName: icon).foregroundStyle(.white)
-            Text(text).font(DS.Typography.metadata).foregroundStyle(.white)
+            Image(systemName: icon).foregroundStyle(DS.Colors.onInk)
+            Text(text).font(DS.Typography.metadata).foregroundStyle(DS.Colors.onInk)
             Spacer()
             Button("Undo") { Haptics.light(); onUndo() }
                 .font(DS.Typography.metadata.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(DS.Colors.onInk)
                 .padding(.horizontal, DS.Spacing.sm)
                 .padding(.vertical, DS.Spacing.xs)
-                .background(.white.opacity(0.2))
+                .background(DS.Colors.onInk.opacity(0.2))
                 .clipShape(Capsule())
         }
         .padding(DS.Spacing.md)

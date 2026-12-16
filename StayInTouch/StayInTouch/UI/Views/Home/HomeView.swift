@@ -141,7 +141,7 @@ struct HomeView: View {
             if let summary = viewModel.summary, !isSelecting {
                 Section {
                     summaryView(summary)
-                        .listRowBackground(Color.clear)
+                        .listRowBackground(DS.Colors.paper)
                 }
             }
 
@@ -169,6 +169,10 @@ struct HomeView: View {
                           calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
         }
         .listStyle(.insetGrouped)
+        // Paper ground (#446). Rows sit on paper too; the register rows
+        // themselves (plain list, stamps, days column) come with P10.
+        .scrollContentBackground(.hidden)
+        .background(DS.Colors.paper)
         .preference(key: TutorialSectionsKey.self, value: tourSections)
         .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
         .sensoryFeedback(.selection, trigger: selectionCoordinator.selection)
@@ -189,12 +193,14 @@ struct HomeView: View {
     private func summaryView(_ summary: HomeViewModel.HomeSummary) -> some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
             Text(summary.headline)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.primary)
+                .font(DS.Typography.homeHeadline)
+                .foregroundStyle(DS.Colors.primaryText)
+                .monospacedDigit()
             if let detail = summary.detail {
                 Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(DS.Typography.body)
+                    .foregroundStyle(DS.Colors.secondaryText)
+                    .monospacedDigit()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -215,9 +221,15 @@ struct HomeView: View {
             Section {
                 ForEach(people) { person in
                     row(for: person, calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
+                        .listRowBackground(DS.Colors.paper)
                 }
             } header: {
                 Text(title)
+                    .font(DS.Typography.sectionLabel)
+                    .foregroundStyle(DS.Colors.secondaryText)
+                    .textCase(nil)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .tutorialAnchor(anchor)
             }
         }
@@ -316,6 +328,7 @@ struct HomeView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(DS.Colors.onInk)
                     .disabled(isFindingContacts)
                 }
             }

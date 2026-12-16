@@ -31,7 +31,6 @@ struct DataSettingsView: View {
             privacySection
         }
         .listStyle(.insetGrouped)
-        .tint(DS.Colors.accent)
         .navigationTitle("Data & Privacy")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $shareItem) { item in
@@ -125,7 +124,7 @@ struct DataSettingsView: View {
             HStack(spacing: DS.Spacing.md) {
                 Image(systemName: "externaldrive.fill")
                     .font(.title3)
-                    .foregroundStyle(DS.Colors.statusAllGood)
+                    .foregroundStyle(DS.Colors.secondaryText)
                 Text("Your data is backed up with your device")
                     .font(DS.Typography.settingsRowLabel)
             }

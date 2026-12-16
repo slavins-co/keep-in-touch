@@ -43,6 +43,7 @@ struct ContactPickerView: View {
                             viewModel.continueFromContactPicker()
                         }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(DS.Colors.onInk)
                     }
                 }
             }
@@ -72,6 +73,7 @@ struct ContactPickerView: View {
                     isContactAccessPickerPresented = true
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(DS.Colors.onInk)
                 skipButton
             }
         } else if viewModel.contacts.isEmpty {
@@ -202,7 +204,7 @@ private struct CapNotice: View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text(OnboardingViewModel.capMessage)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DS.Colors.secondaryText)
             Button("See Pro", action: onSeePro)
                 .buttonStyle(.bordered)
                 .controlSize(.large)
