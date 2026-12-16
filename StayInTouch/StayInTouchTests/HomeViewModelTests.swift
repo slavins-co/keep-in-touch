@@ -424,4 +424,43 @@ final class HomeViewModelTests: XCTestCase {
         }
         func save(_ settings: AppSettings) throws {}
     }
+
+    // MARK: - Everyone paused (#442, B3)
+
+    func testIsEveryonePaused_trueWhenEveryTrackedPersonIsPaused() {
+        let cadenceId = UUID()
+        let people = [
+            TestFactory.makePerson(name: "Ann", cadenceId: cadenceId, isPaused: true),
+            TestFactory.makePerson(name: "Ben", cadenceId: cadenceId, isPaused: true)
+        ]
+        let vm = HomeViewModel(
+            personRepository: InMemoryPersonRepository(people: people),
+            cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
+            groupRepository: InMemoryGroupRepository(groups: []),
+            settingsRepository: InMemorySettingsRepository()
+        )
+        XCTAssertTrue(vm.isEveryonePaused)
+    }
+
+    func testIsEveryonePaused_falseWithNoPeopleOrAnyoneActive() {
+        let cadenceId = UUID()
+        let empty = HomeViewModel(
+            personRepository: InMemoryPersonRepository(people: []),
+            cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
+            groupRepository: InMemoryGroupRepository(groups: []),
+            settingsRepository: InMemorySettingsRepository()
+        )
+        XCTAssertFalse(empty.isEveryonePaused, "No people at all is \"No people yet\", not paused")
+
+        let mixed = HomeViewModel(
+            personRepository: InMemoryPersonRepository(people: [
+                TestFactory.makePerson(name: "Ann", cadenceId: cadenceId, isPaused: true),
+                TestFactory.makePerson(name: "Ben", cadenceId: cadenceId)
+            ]),
+            cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
+            groupRepository: InMemoryGroupRepository(groups: []),
+            settingsRepository: InMemorySettingsRepository()
+        )
+        XCTAssertFalse(mixed.isEveryonePaused)
+    }
 }

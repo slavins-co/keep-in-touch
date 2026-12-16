@@ -50,6 +50,9 @@ enum AnalyticsService {
     nonisolated(unsafe) private static var storedEnabled: () -> Bool = {
         AppDependencies.shared.settingsRepository.fetch()?.analyticsEnabled ?? true
     }
+    /// UI-test launches (`-uiTesting`) never start the SDK or send (#478).
+    nonisolated(unsafe) private static var isSuppressed =
+        ProcessInfo.processInfo.arguments.contains(CoreDataStack.uiTestingArgument)
     nonisolated(unsafe) private static var _isInitialized = false
     nonisolated(unsafe) private static var _isEnabled = true
     /// True only while the SDK is running. When analytics is off, the SDK is
@@ -94,10 +97,15 @@ enum AnalyticsService {
 
     // MARK: - Test support
 
-    static func configureForTesting(client: AnalyticsClient, storedEnabled: @escaping () -> Bool) {
+    static func configureForTesting(
+        client: AnalyticsClient,
+        storedEnabled: @escaping () -> Bool,
+        launchArguments: [String] = []
+    ) {
         lock.withLock {
             self.client = client
             self.storedEnabled = storedEnabled
+            isSuppressed = launchArguments.contains(CoreDataStack.uiTestingArgument)
             _isInitialized = false
             _isEnabled = true
             _sdkRunning = false
@@ -108,6 +116,7 @@ enum AnalyticsService {
     static func resetForTesting() {
         lock.withLock {
             client = TelemetryDeckClient()
+            isSuppressed = ProcessInfo.processInfo.arguments.contains(CoreDataStack.uiTestingArgument)
             storedEnabled = {
                 AppDependencies.shared.settingsRepository.fetch()?.analyticsEnabled ?? true
             }
@@ -122,7 +131,7 @@ enum AnalyticsService {
 
     // Caller must hold `lock`.
     private static func startSDKIfNeeded() {
-        guard _isEnabled, !_sdkRunning else { return }
+        guard _isEnabled, !isSuppressed, !_sdkRunning else { return }
         client.initialize(appID: appID)
         _sdkRunning = true
         _sdkStartedAt = ContinuousClock.now

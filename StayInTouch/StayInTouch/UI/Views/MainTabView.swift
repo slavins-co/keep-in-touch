@@ -127,14 +127,18 @@ struct MainTabView: View {
             FreshStartPromptView(
                 reason: reason,
                 onFreshStart: {
-                    await viewModel.executeFreshStart()
-                    freshStartReason = nil
+                    // A failed reset keeps the prompt up; its toast shows over it.
+                    if await viewModel.executeFreshStart() {
+                        freshStartReason = nil
+                    }
                 },
                 onDismiss: {
                     viewModel.dismissFreshStartPrompt()
                     freshStartReason = nil
                 }
             )
+            // The app-level toast sits behind this cover.
+            .errorToast()
         }
     }
 

@@ -27,10 +27,11 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 | Caught up | "All caught up." (today) | "No one needs a nudge today." | "Later" rows | no |
 | Searching or filtering | no headline (today) | matching rows; while searching or filtering by group, a groups line under the status, so a match by group shows why (Q2) | | no |
 | No one tracked | "No people yet" (today) | "Add the people you want to keep in touch with." | Add from Contacts | no |
+| Everyone paused | "Everyone is paused." (since #442; styling with P11) | "Paused people are on the Contacts tab." | none | no |
 | Filter matches nobody | "No matches" (today) | "No one matches these filters." | Clear filters | no |
 | Search matches nobody | system search empty state (today) | | | no |
 | Contacts denied, after Add from Contacts | alert "Contacts Access Required" (today) | "Enable Contacts access in Settings to import contacts." | Open Settings, Cancel | no |
-| Fresh start | "Welcome back" or "Feeling behind?" (today both end in "!" and use title case) | today's body | Start fresh, Not now (today "Start Fresh", "Not Now"). Stays a full-screen cover, so only "Not now" starts the 30-day hold (P13). | no |
+| Fresh start | "Welcome back" or "Feeling behind?" (today both end in "!" and use title case) | today's body | Start fresh, Not now (today "Start Fresh", "Not Now"). Stays a full-screen cover, so only "Not now" starts the 30-day hold (P13). If the reset fails, the cover stays up with the error toast over it and no hold is recorded (#441). | no |
 | Row: birthday today | the name, then `gift` in secondary text | VoiceOver adds "birthday today" (today) | The subline may name it: "Anna's birthday is today." | no |
 | Row: snoozed | "Snoozed" (today), in "Later" | | | no |
 | Row: nothing logged | days column "–" | | | no |

@@ -272,6 +272,60 @@ final class FreshStartIntegrationTests: XCTestCase {
         let vm = makeViewModel(people: overdue + recent)
         XCTAssertEqual(vm.freshStartReason, .overwhelmed)
     }
+
+    // MARK: - Fresh start failure (#441, B2)
+
+    func testFreshStartFailure_reportsErrorRecordsNoHoldAndKeepsPrompt() async {
+        ErrorToastManager.shared.dismiss()
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let people = (1...5).map { makePerson(name: "Overdue \($0)", lastTouchDaysAgo: 30) }
+            + [makePerson(name: "Recent", lastTouchDaysAgo: 1)]
+        let personRepo = MockPersonRepository()
+        personRepo.people = people
+        personRepo.batchSaveError = NSError(domain: "test", code: 1)
+        let vm = HomeViewModel(
+            personRepository: personRepo,
+            cadenceRepository: StubCadenceRepository(cadences: [makeCadence()]),
+            groupRepository: StubGroupRepository(groups: []),
+            settingsRepository: StubSettingsRepository(),
+            promptStore: FreshStartPromptStore(defaults: defaults)
+        )
+        XCTAssertEqual(vm.freshStartReason, .overwhelmed)
+
+        let succeeded = await vm.executeFreshStart()
+
+        XCTAssertFalse(succeeded, "A failed write must not report success")
+        XCTAssertNotNil(ErrorToastManager.shared.currentError, "A failed fresh start must show the error toast")
+        XCTAssertNil(FreshStartPromptStore(defaults: defaults).lastDismissedAt,
+                     "A failed fresh start must not record the 30-day hold")
+        XCTAssertEqual(vm.freshStartReason, .overwhelmed, "The prompt stays up so the person can retry or dismiss")
+        ErrorToastManager.shared.dismiss()
+    }
+
+    func testFreshStartSuccess_recordsHoldAndClosesPrompt() async {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let people = (1...5).map { makePerson(name: "Overdue \($0)", lastTouchDaysAgo: 30) }
+            + [makePerson(name: "Recent", lastTouchDaysAgo: 1)]
+        let personRepo = MockPersonRepository()
+        personRepo.people = people
+        let vm = HomeViewModel(
+            personRepository: personRepo,
+            cadenceRepository: StubCadenceRepository(cadences: [makeCadence()]),
+            groupRepository: StubGroupRepository(groups: []),
+            settingsRepository: StubSettingsRepository(),
+            promptStore: FreshStartPromptStore(defaults: defaults)
+        )
+
+        let succeeded = await vm.executeFreshStart()
+
+        XCTAssertTrue(succeeded)
+        XCTAssertNotNil(FreshStartPromptStore(defaults: defaults).lastDismissedAt)
+        XCTAssertNil(vm.freshStartReason)
+    }
 }
 
 // MARK: - Stub Repositories

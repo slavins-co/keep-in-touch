@@ -83,14 +83,18 @@ final class ContactsSyncServiceTests: XCTestCase {
     // MARK: - Helpers
 
     private func flags() -> [String: Bool] {
-        var result: [String: Bool] = [:]
-        context.performAndWait {
+        // Locals, and the value-returning overload, keep the closure free of
+        // `self` and of a mutated capture (Swift 6 Sendable checking).
+        let context: NSManagedObjectContext = context
+        let repo: CoreDataPersonRepository = repo
+        return context.performAndWait {
             context.refreshAllObjects()
+            var result: [String: Bool] = [:]
             for person in repo.fetchTracked(includePaused: true) {
                 result[person.displayName] = person.contactUnavailable
             }
+            return result
         }
-        return result
     }
 
     private func makePerson(name: String, cnIdentifier: String, unavailable: Bool) -> Person {

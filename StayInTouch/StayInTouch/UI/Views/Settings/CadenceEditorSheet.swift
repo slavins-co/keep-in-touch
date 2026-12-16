@@ -21,7 +21,10 @@ struct CadenceEditorSheet: View {
     @State private var warningDays: Int
     @State private var isDefault: Bool
 
-    init(cadence: Cadence?, existingNames: [String], defaultSortOrder: Int, onSave: @escaping (Cadence, Bool) -> Void, onCancel: @escaping () -> Void) {
+    /// `isEffectiveDefault` starts the "Set as default" toggle from the badge,
+    /// not the raw flag, which every seeded frequency carries; otherwise saving
+    /// any edit to one would make it the sole default.
+    init(cadence: Cadence?, isEffectiveDefault: Bool? = nil, existingNames: [String], defaultSortOrder: Int, onSave: @escaping (Cadence, Bool) -> Void, onCancel: @escaping () -> Void) {
         self.cadence = cadence
         self.existingNames = existingNames
         self.defaultSortOrder = defaultSortOrder
@@ -30,7 +33,7 @@ struct CadenceEditorSheet: View {
         _name = State(initialValue: cadence?.name ?? "")
         _frequencyDays = State(initialValue: cadence?.frequencyDays ?? 30)
         _warningDays = State(initialValue: cadence?.warningDays ?? 3)
-        _isDefault = State(initialValue: cadence?.isDefault ?? false)
+        _isDefault = State(initialValue: isEffectiveDefault ?? cadence?.isDefault ?? false)
     }
 
     var body: some View {

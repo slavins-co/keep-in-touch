@@ -833,6 +833,21 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertTrue(request.content.body.contains("2 others"), "Body should mention 2 others for 4-person group")
     }
 
+    func testBirthday_threePeopleSameBirthday_bodySaysOneOther() async throws {
+        mockSettingsRepo.settings = makeSettingsWithNotifications(birthdayNotificationsEnabled: true)
+        seedWeeklyGroup()
+        mockPersonRepo.people = ["Alice", "Bob", "Carol"].map {
+            makePersonWithBirthday(name: $0, birthday: Birthday(month: 4, day: 1, year: nil))
+        }
+
+        await sut.scheduleAll()
+
+        let request = try XCTUnwrap(mockNotificationCenter.addedRequests.first {
+            $0.identifier.hasPrefix(NotificationIdentifier.birthdayGroupedPrefix)
+        })
+        XCTAssertTrue(request.content.body.contains("and 1 other have"), "Body was: \(request.content.body)")
+    }
+
     func testBirthday_differentBirthdays_schedulesPerPersonNotifications() async {
         mockSettingsRepo.settings = makeSettingsWithNotifications(birthdayNotificationsEnabled: true)
         seedWeeklyGroup()

@@ -46,6 +46,19 @@ final class AnalyticsServiceTests: XCTestCase {
         AnalyticsService.configureForTesting(client: spy, storedEnabled: { storedEnabled })
     }
 
+    func test_uiTestingLaunch_neverStartsSDKOrSends() {
+        AnalyticsService.configureForTesting(
+            client: spy,
+            storedEnabled: { true },
+            launchArguments: ["App", CoreDataStack.uiTestingArgument]
+        )
+        AnalyticsService.initialize()
+        AnalyticsService.track("app.launched")
+        AnalyticsService.updateEnabled(true)
+        XCTAssertEqual(spy.initializeCount, 0, "UI-test runs must not start TelemetryDeck (#478)")
+        XCTAssertEqual(spy.signals, [])
+    }
+
     func test_initialize_whenStoredSettingOff_neverInitializesSDK() {
         configure(storedEnabled: false)
         AnalyticsService.initialize()

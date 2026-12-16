@@ -29,10 +29,9 @@ struct KeepInTouchApp: App {
             TipsDatastore.location(),
         ])
 
-        let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
-        let stack: CoreDataStack = isUITesting
-            ? CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
-            : CoreDataStack.shared
+        // `.shared` is already the in-memory store under `-uiTesting` (#440).
+        let isUITesting = ProcessInfo.processInfo.arguments.contains(CoreDataStack.uiTestingArgument)
+        let stack = CoreDataStack.shared
         self.isUITesting = isUITesting
         self.coreDataStack = stack
 
@@ -55,10 +54,6 @@ struct KeepInTouchApp: App {
                     // Skipped under UI testing to keep launch smoke tests hermetic.
                     if !isUITesting { purchaseManager.start() }
                 }
-                // Note: in `-uiTesting` runs the coreDataStack is in-memory,
-                // so we pass it through explicitly here. Outside tests
-                // `AppDependencies.shared` already resolves to the same
-                // `CoreDataStack.shared.viewContext`.
                 .onAppear {
                     if coreDataStack.migrationFailed {
                         showMigrationAlert = true

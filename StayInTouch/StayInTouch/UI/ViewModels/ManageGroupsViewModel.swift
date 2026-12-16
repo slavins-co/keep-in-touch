@@ -82,4 +82,9 @@ final class ManageGroupsViewModel: ObservableObject, ViewModelErrorHandling {
             try personRepository.batchSave(updatedPeople)
         }
     }
+
+    /// "1 contact" / "2 contacts" (#442).
+    func contactCountText(for group: Group) -> String {
+        String.inflected("^[\(countsByGroup[group.id, default: 0]) contact](inflect: true)")
+    }
 }

@@ -25,7 +25,24 @@ enum CoreDataStackError: LocalizedError {
 /// the main startup path), then read benignly. Contexts are confined to their
 /// own queues by callers via `perform`/`performAndWait`.
 final class CoreDataStack: ObservableObject, @unchecked Sendable {
-    static let shared = CoreDataStack()
+    /// The process-wide store. Under `-uiTesting` it is a seeded in-memory
+    /// store, so every view model's `AppDependencies.shared` default, the
+    /// injected environment and background contexts all read and write the
+    /// same store, and UI tests never touch the real one (#440).
+    static let shared = CoreDataStack.forLaunch(arguments: ProcessInfo.processInfo.arguments)
+
+    /// Launch argument UI tests pass to get a throwaway store.
+    static let uiTestingArgument = "-uiTesting"
+
+    static func forLaunch(arguments: [String]) -> CoreDataStack {
+        arguments.contains(uiTestingArgument)
+            // Seeded like a fresh install, so onboarding can complete. A fresh
+            // install is never grandfathered, so in Debug and Release seeding
+            // writes no Pro cache; the Beta configuration caches Pro, as a
+            // real Beta install would.
+            ? CoreDataStack(inMemory: true, shouldSeedDefaults: true)
+            : CoreDataStack()
+    }
 
     /// Set once the app has successfully opened the persistent store at the
     /// App Group location. If this is `true` on a subsequent launch but the
