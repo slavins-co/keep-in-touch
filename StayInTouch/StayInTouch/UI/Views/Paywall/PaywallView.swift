@@ -140,8 +140,8 @@ struct PaywallView: View {
 
             restoreButton
         }
-        .motion(value: purchaseManager.productState)
-        .motion(value: purchaseManager.statusMessage)
+        .motion(Motion.quick, value: purchaseManager.productState)
+        .motion(Motion.quick, value: purchaseManager.statusMessage)
         .onChange(of: purchaseManager.statusMessage) { _, message in
             if let message { AccessibilityAnnouncer.post(message) }
         }

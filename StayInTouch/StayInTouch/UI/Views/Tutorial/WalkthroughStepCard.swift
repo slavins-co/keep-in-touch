@@ -74,7 +74,7 @@ struct WalkthroughStepCard: View {
             }
         }
         .frame(height: 3)
-        .motion(.easeInOut(duration: 0.3), value: progress)
+        .motion(Motion.standard, value: progress)
         .accessibilityElement()
         .accessibilityLabel(progressAccessibilityLabel)
     }

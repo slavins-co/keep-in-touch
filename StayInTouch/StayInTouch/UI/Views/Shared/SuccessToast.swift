@@ -87,7 +87,7 @@ struct SuccessToastModifier: ViewModifier {
                         .transition(MotionPolicy.transition(edge: .top, reduceMotion: reduceMotion))
                 }
             }
-            .motion(.easeInOut(duration: 0.3), value: manager.current?.id, fadeWhenReduced: true)
+            .motion(Motion.standard, value: manager.current?.id, fadeWhenReduced: true)
     }
 
     private func toast(payload: SuccessToastManager.Payload) -> some View {

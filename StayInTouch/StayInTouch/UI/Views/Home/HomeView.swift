@@ -40,13 +40,13 @@ struct HomeView: View {
             if newValue != nil {
                 AnalyticsService.track("filter.applied", parameters: ["type": "cadence"])
             }
-            MotionPolicy.withMotion(reduceMotion: reduceMotion) { viewModel.applyFilters() }
+            MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) { viewModel.applyFilters() }
         }
         .onChange(of: viewModel.selectedGroupId) { _, newValue in
             if newValue != nil {
                 AnalyticsService.track("filter.applied", parameters: ["type": "group"])
             }
-            MotionPolicy.withMotion(reduceMotion: reduceMotion) { viewModel.applyFilters() }
+            MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) { viewModel.applyFilters() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .personDidChange)) { _ in
             viewModel.load()
@@ -400,7 +400,7 @@ struct HomeView: View {
     }
 
     private func clearFilters() {
-        MotionPolicy.withMotion(reduceMotion: reduceMotion) { viewModel.clearFilters() }
+        MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) { viewModel.clearFilters() }
     }
 
     /// Returns false when the save failed: the sheet then stays open with its

@@ -30,7 +30,7 @@ struct PersonSettingsSection: View {
             // Collapsible header
             Button {
                 MotionPolicy.withMotion(
-                    .easeInOut(duration: DS.Motion.standard),
+                    Motion.quick,
                     reduceMotion: reduceMotion,
                     fadeWhenReduced: true
                 ) {
@@ -48,7 +48,7 @@ struct PersonSettingsSection: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(DS.Colors.settingsChevron)
                         .rotationEffect(.degrees(settingsExpanded ? 0 : -90))
-                        .motion(.easeInOut(duration: DS.Motion.standard), value: settingsExpanded)
+                        .motion(Motion.quick, value: settingsExpanded)
                 }
                 .padding(.vertical, DS.Spacing.md)
                 .contentShape(Rectangle())

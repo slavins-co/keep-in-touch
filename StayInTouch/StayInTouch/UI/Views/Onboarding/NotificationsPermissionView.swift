@@ -45,7 +45,7 @@ struct NotificationsPermissionView: View {
 
 /// The finish button title with a trailing arrow that becomes a checkmark when
 /// onboarding finishes. The symbol replace honors Reduce Motion through
-/// `.motion(value:)`: with it on, the checkmark simply appears.
+/// `.motion(_:value:)`: with it on, the checkmark simply appears.
 private struct FinishButtonLabel: View {
     let title: String
     let isFinished: Bool
@@ -55,7 +55,7 @@ private struct FinishButtonLabel: View {
             Text(title)
             Image(systemName: isFinished ? "checkmark" : "arrow.right")
                 .contentTransition(.symbolEffect(.replace))
-                .motion(value: isFinished)
+                .motion(Motion.quick, value: isFinished)
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity)

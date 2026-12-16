@@ -162,7 +162,7 @@ struct ContactsListView: View {
             .overlay(alignment: .trailing) {
                 if !selectionCoordinator.isSelectMode {
                     SectionIndexView(sections: listViewModel.sectionLetters) { letter in
-                        MotionPolicy.withMotion(.default, reduceMotion: reduceMotion) {
+                        MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) {
                             proxy.scrollTo(letter, anchor: .top)
                         }
                     }

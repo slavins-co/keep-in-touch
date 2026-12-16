@@ -27,7 +27,7 @@ struct StatsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { viewModel.load() }
         .onChange(of: viewModel.range) { _, _ in
-            MotionPolicy.withMotion(.easeInOut(duration: 0.35), reduceMotion: reduceMotion) {
+            MotionPolicy.withMotion(Motion.sheet, reduceMotion: reduceMotion) {
                 viewModel.load()
             }
         }
