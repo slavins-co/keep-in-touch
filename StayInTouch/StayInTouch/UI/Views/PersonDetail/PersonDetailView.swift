@@ -29,6 +29,11 @@ struct PersonDetailView: View {
     /// Editors opened from Contact Settings push inside its stack (P20).
     @State private var settingsPath: [ContactSettingsRoute] = []
 
+    // The postmark landing (P37): true while it plays; the count drives the
+    // impact haptic at contact.
+    @State private var postmarkIsLanding = false
+    @State private var landingHapticCount = 0
+
     // Set by the remove confirmation; acted on once its alert is gone.
     @State private var removalRequested = false
 
@@ -100,7 +105,8 @@ struct PersonDetailView: View {
                                 viewModel.relinkContact(cnIdentifier: cnIdentifier)
                             }
                         },
-                        onNameVisibilityChange: { isNameVisible = $0 }
+                        onNameVisibilityChange: { isNameVisible = $0 },
+                        postmarkIsLanding: postmarkIsLanding
                     )
                     .tutorialAnchor(TutorialAnchor.personHero)
                     .tutorialScrollID(TutorialAnchor.personHero, isPreview: viewModel.isPreview)
@@ -159,9 +165,11 @@ struct PersonDetailView: View {
         .navigationTitle(viewModel.person.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { detailToolbar }
-        .sheet(item: $activeSheet) { sheet in
+        .sheet(item: $activeSheet, onDismiss: startPendingLanding) { sheet in
             sheetContent(for: sheet)
         }
+        // One log, one haptic: this impact replaces the success haptic (P37).
+        .sensoryFeedback(.impact(weight: .medium), trigger: landingHapticCount)
         .sheet(isPresented: $showContactSettings, onDismiss: { settingsSheet = nil; settingsAlert = nil; settingsPath = [] }) {
             contactSettingsSheet
         }
@@ -358,10 +366,10 @@ struct PersonDetailView: View {
             LogTouchModal(person: viewModel.person) { method, notes, date, timeOfDay in
                 // Close only after a successful save; otherwise the sheet stays
                 // open with the typed notes and says so (#369).
-                guard viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
+                guard viewModel.logTouchFromSheet(method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
                     return false
                 }
-                Haptics.success()
+                // The landing and its haptic start once the sheet has closed.
                 closeSheet()
                 return true
             }
@@ -405,7 +413,11 @@ struct PersonDetailView: View {
             }
             Button("Cancel", role: .cancel) {}
         case .deleteConfirm(let touch):
-            Button("Delete connection", role: .destructive) { Haptics.medium(); viewModel.deleteTouch(touch) }
+            Button("Delete connection", role: .destructive) {
+                Haptics.medium()
+                // The postmark swaps back with a fade (P37).
+                withAnimation(Motion.fade) { viewModel.deleteTouch(touch) }
+            }
             Button("Cancel", role: .cancel) {}
         case .removeConfirm:
             Button("Remove from Keep In Touch", role: .destructive) { Haptics.medium(); removalRequested = true }
@@ -487,6 +499,22 @@ struct PersonDetailView: View {
 
     private func presentAlert(_ alert: PersonDetailAlert) {
         if showContactSettings { settingsAlert = alert } else { activeAlert = alert }
+    }
+
+    /// P37: once the log sheet has closed, the new postmark lands. The haptic
+    /// fires when the spring is logically complete, at contact.
+    private func startPendingLanding() {
+        guard viewModel.hasPendingLanding else { return }
+        postmarkIsLanding = true
+        withAnimation(
+            PostmarkLanding.animation(reduceMotion: reduceMotion),
+            completionCriteria: .logicallyComplete
+        ) {
+            _ = viewModel.startPendingLanding()
+        } completion: {
+            postmarkIsLanding = false
+            landingHapticCount += 1
+        }
     }
 
     private func closeSheet() {
@@ -678,7 +706,7 @@ struct PersonDetailView: View {
             actionTitle: "Undo"
         ) { [viewModel] in
             Haptics.light()
-            viewModel.deleteTouch(touch)
+            withAnimation(Motion.fade) { viewModel.deleteTouch(touch) }
         }
     }
 

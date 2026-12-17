@@ -37,8 +37,8 @@ final class SelectionCoordinator: ObservableObject {
         self.origin = origin
         isSelectMode = true
         if let preselect {
+            // The selection haptic covers this tap (P39: no doubling).
             selection = [preselect]
-            Haptics.medium()
         } else if wasIdle {
             selection = []
         }
@@ -68,11 +68,11 @@ final class SelectionCoordinator: ObservableObject {
         }
     }
 
-    /// Toggle + light haptic. Centralized so every row tap in any list
-    /// surface fires the same feedback without copy-pasting `Haptics.light()`.
-    func toggleWithHaptic(_ id: UUID) {
-        toggle(id)
-        Haptics.light()
+    /// P39: select taps on both tabs give one `.selection` haptic, played by
+    /// `MainTabView` on any change to `selection` while selecting. Leaving
+    /// select mode clears the set silently.
+    static func firesSelectionHaptic(isSelectMode: Bool) -> Bool {
+        isSelectMode
     }
 
     func contains(_ id: UUID) -> Bool { selection.contains(id) }
