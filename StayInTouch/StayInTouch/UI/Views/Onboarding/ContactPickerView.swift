@@ -64,60 +64,70 @@ struct ContactPickerView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.showsLimitedEmptyState {
-            ContentUnavailableView {
-                Label("No one shared yet", systemImage: Symbols.people)
-            } description: {
-                Text("You shared only some contacts. Add the people you want to keep up with.")
-            } actions: {
+            // P23: the step layout, "Continue" pinned, "Add people" as a
+            // regular button with the text.
+            OnboardingStepLayout(
+                title: "No one shared yet",
+                message: "You shared only some contacts. Add the people you want to keep up with."
+            ) {
+                OnboardingStepStamp()
+            } content: {
                 Button("Add people") {
                     isContactAccessPickerPresented = true
                 }
-                .buttonStyle(.borderedProminent)
-                .onInkProminentLabel()
-                skipButton
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .tint(DS.Colors.ink)
+            } secondary: {
+                EmptyView()
+            } primary: {
+                continueButton
             }
         } else if viewModel.contacts.isEmpty {
-            ContentUnavailableView {
-                Label("No one in Contacts yet", systemImage: Symbols.people)
-            } description: {
-                Text("You can add people later from Settings.")
-            } actions: {
-                skipButton
+            OnboardingStepLayout(
+                title: "No one in Contacts yet",
+                message: "You can add people later from Settings."
+            ) {
+                OnboardingStepStamp()
+            } primary: {
+                continueButton
             }
         } else {
             contactList
         }
     }
 
-    private var skipButton: some View {
-        Button("Skip for now") {
-            viewModel.continueFromContactPicker()
-        }
-        .buttonStyle(.borderless)
+    /// With no one to pick, Continue moves on with nobody selected.
+    private var continueButton: some View {
+        OnboardingPrimaryButton(title: "Continue", action: viewModel.continueFromContactPicker)
     }
 
     private var contactList: some View {
         List(selection: selectionBinding) {
-            Section {
-            } header: {
-                Text(Self.question)
-                    .font(DS.Typography.title)
-                    .foregroundStyle(.primary)
-                    .textCase(nil)
-                    .accessibilityAddTraits(.isHeader)
-            }
+            OnboardingQuestionRow(Self.question)
 
             ForEach(groupedContacts, id: \.letter) { section in
-                Section(section.letter) {
+                Section {
                     ForEach(section.contacts) { contact in
                         ContactPickerRow(
-                            name: contact.displayName,
+                            contact: contact,
                             isSelected: viewModel.selectedContactIds.contains(contact.identifier)
                         )
+                        .onboardingListRow()
                     }
+                } header: {
+                    Text(section.letter)
+                        .font(DS.Typography.sectionLabel)
+                        .foregroundStyle(DS.Colors.secondaryText)
+                        // The plain list's header inset is 16; the column is 24.
+                        .padding(.leading, DS.Spacing.xxl - 16)
                 }
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(DS.Colors.paper)
+        .tint(DS.Colors.ink)
         .environment(\.editMode, .constant(.active))
         .searchable(
             text: searchBinding,
@@ -171,14 +181,27 @@ struct ContactPickerView: View {
     }
 }
 
+/// A 24 pt stamp, 14 pt, then the name in New York. The stamp's color is
+/// the one the import will store, so it matches on Home.
 private struct ContactPickerRow: View {
-    let name: String
+    let contact: ContactSummary
     let isSelected: Bool
 
     var body: some View {
-        Text(name)
-            .font(DS.Typography.contactName)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        HStack(spacing: StampSpacing.toTextInRows) {
+            ContactStampView(
+                cnIdentifier: contact.identifier,
+                displayName: contact.displayName,
+                avatarColor: AvatarColors.stableHex(for: contact.identifier),
+                width: StampSize.picker.base
+            )
+            Text(contact.displayName)
+                .font(DS.Typography.rowName)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        }
+        .padding(.vertical, DS.Spacing.xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -189,7 +212,7 @@ private struct SelectionCountLabel: View {
 
     var body: some View {
         Text(isPro ? "\(count) selected" : "\(count) of \(ProConfig.freeContactLimit) free")
-            .font(.subheadline)
+            .font(DS.Typography.meta)
             .monospacedDigit()
             .lineLimit(2)
             .contentTransition(.numericText())
@@ -201,18 +224,23 @@ private struct CapNotice: View {
     let onSeePro: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(OnboardingViewModel.capMessage)
-                .font(.footnote)
+                .font(DS.Typography.meta)
                 .foregroundStyle(DS.Colors.secondaryText)
-            Button("See Pro", action: onSeePro)
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .fixedSize(horizontal: false, vertical: true)
+            OnboardingSecondaryButton(title: "See Pro", action: onSeePro)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, DS.Spacing.lg)
-        .padding(.vertical, DS.Spacing.md)
-        .background(.bar)
+        .padding(.horizontal, DS.Spacing.xxl)
+        .padding(.top, DS.Spacing.md)
+        // Its own ground: the notice is read, not scrolled under.
+        .background(DS.Colors.paper)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(DS.Colors.separator)
+                .frame(height: 0.5)
+        }
     }
 }
 
