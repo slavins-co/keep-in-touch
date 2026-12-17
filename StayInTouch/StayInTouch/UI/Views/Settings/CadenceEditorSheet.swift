@@ -23,6 +23,8 @@ struct CadenceEditorSheet: View {
     /// Already the default: no toggle, since turning it off had nothing to
     /// fall back to and did nothing on save (#468).
     private let isCurrentDefault: Bool
+    /// How the form opened (P16).
+    private let startingDraft: CadenceDraft
 
     /// `isEffectiveDefault` starts the "Set as default" toggle from the badge,
     /// not the raw flag, which every seeded frequency carries; otherwise saving
@@ -38,6 +40,21 @@ struct CadenceEditorSheet: View {
         _warningDays = State(initialValue: cadence?.warningDays ?? 3)
         _isDefault = State(initialValue: isEffectiveDefault ?? cadence?.isDefault ?? false)
         isCurrentDefault = cadence != nil && (isEffectiveDefault ?? false)
+        startingDraft = Self.startingDraft(cadence: cadence, isEffectiveDefault: isEffectiveDefault)
+    }
+
+    static func startingDraft(cadence: Cadence?, isEffectiveDefault: Bool?) -> CadenceDraft {
+        CadenceDraft(
+            name: cadence?.name ?? "",
+            frequencyDays: cadence?.frequencyDays ?? 30,
+            warningDays: cadence?.warningDays ?? 3,
+            isDefault: isEffectiveDefault ?? cadence?.isDefault ?? false
+        )
+    }
+
+    /// Any field changed (P16).
+    private var isDirty: Bool {
+        CadenceDraft(name: name, frequencyDays: frequencyDays, warningDays: warningDays, isDefault: isDefault) != startingDraft
     }
 
     var body: some View {
@@ -80,7 +97,7 @@ struct CadenceEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") {
+                    DiscardGuardedCancelButton(isDirty: isDirty) {
                         onCancel()
                         dismiss()
                     }
@@ -91,6 +108,7 @@ struct CadenceEditorSheet: View {
                 }
             }
         }
+        .interactiveDismissDisabled(isDirty)
     }
 
     private var isValid: Bool {
