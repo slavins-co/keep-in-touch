@@ -2,9 +2,11 @@
 //  ContactsPreviews.swift
 //  KeepInTouch
 //
-//  Design-audit previews for the Contacts tab (inventory C1-C9).
-//  One preview per renderable state, named "Contacts, C<n> <state>", in
-//  inventory order. Skipped and merged ids are listed at the bottom.
+//  Design-audit previews for the Contacts tab (inventory C1-C9), updated for
+//  P30 (#458): the register, the system A-Z index, the empty state with
+//  "Add from Contacts", and the Add Contacts picker. One preview per
+//  renderable state, named "Contacts, C<n> <state>", in inventory order.
+//  Skipped and merged ids are listed at the bottom.
 //
 
 #if DEBUG
@@ -70,6 +72,19 @@ private let longNameSpec = PreviewSpec(
     groups: ["Work", "Mentor", "Friend", "Family"], avatarHex: "#4ECDC4"
 )
 
+/// 100 obviously fake people spread across A-Z plus "#", so the system
+/// section index has letters to show (P30).
+private var alphabetSpecs: [PreviewSpec] {
+    let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ#")
+    return PreviewFixtures.hundredSpecs.enumerated().map { index, spec in
+        let letter = letters[index % letters.count]
+        let name = letter == "#" ? "42 Fixture \(index + 1)" : "\(letter)\(String(letter).lowercased())x Fixture \(index + 1)"
+        var copy = PreviewSpec(name: name, cadence: spec.cadence, daysSince: spec.daysSince, method: spec.method, groups: spec.groups)
+        copy.avatarHex = spec.avatarHex
+        return copy
+    }
+}
+
 @MainActor
 private func contactsScreen(
     _ specs: [PreviewSpec],
@@ -89,7 +104,7 @@ private func contactsScreen(
 }
 
 #Preview("Contacts, C3 typical, 100 people, A-Z index") {
-    contactsScreen(PreviewFixtures.hundredSpecs)
+    contactsScreen(alphabetSpecs)
 }
 
 #Preview("Contacts, C4 row states") {
@@ -114,13 +129,32 @@ private func contactsScreen(
 }
 
 #Preview("Contacts, C7 Dynamic Type accessibility3, index scrubber") {
-    contactsScreen(PreviewFixtures.allSpecs)
+    contactsScreen(alphabetSpecs)
         .dynamicTypeSize(.accessibility3)
 }
 
 #Preview("Contacts, Bold Text, list") {
     contactsScreen(PreviewFixtures.allSpecs)
         .previewBoldText()
+}
+
+#Preview("Contacts, Add Contacts picker, A-Z index") {
+    PreviewHost(specs: PreviewFixtures.nearCapSpecs) { _ in
+        NewContactsPickerView(
+            contacts: alphabetSpecs.enumerated().map { index, spec in
+                ContactSummary(
+                    identifier: "picker-\(index)",
+                    displayName: spec.name,
+                    nickname: spec.nickname,
+                    initials: String(spec.name.prefix(1))
+                )
+            },
+            currentTrackedCount: { ProConfig.freeContactLimit - 1 },
+            capSource: "contacts",
+            onImport: { _ in },
+            onCancel: {}
+        )
+    }
 }
 
 // Skipped (need a production change):

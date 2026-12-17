@@ -67,6 +67,15 @@ final class ContactsListViewModel: ObservableObject {
     // MARK: - Private
 
     private func recompute(from people: [Person], query: String) {
+        let (sorted, newSections) = Self.derive(from: people, query: query)
+        filteredPeople = sorted
+        sections = newSections
+        sectionLetters = newSections.map(\.letter)
+    }
+
+    /// The pure derivation behind `recompute`: name/nickname search (I18),
+    /// alphabetical sort, then A-Z sections with "#" for non-letters.
+    nonisolated static func derive(from people: [Person], query: String) -> (people: [Person], sections: [ContactsSection]) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let filtered: [Person]
         if trimmed.isEmpty {
@@ -88,9 +97,6 @@ final class ContactsListViewModel: ObservableObject {
         let newSections = grouped
             .sorted { $0.key < $1.key }
             .map { ContactsSection(letter: $0.key, people: $0.value) }
-
-        filteredPeople = sorted
-        sections = newSections
-        sectionLetters = newSections.map(\.letter)
+        return (sorted, newSections)
     }
 }
