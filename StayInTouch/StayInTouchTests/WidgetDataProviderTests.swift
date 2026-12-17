@@ -575,10 +575,33 @@ final class WidgetDataProviderTests: XCTestCase {
         }
         XCTAssertEqual(headline(0, count: 1), "Birthday today")
         XCTAssertEqual(headline(1, count: 1), "Birthday tomorrow")
-        XCTAssertEqual(headline(5, count: 1), "Birthday upcoming")
+        XCTAssertEqual(headline(5, count: 1), "Birthday in 5 days")
         XCTAssertEqual(headline(1, count: 2), "Birthdays tomorrow")
         XCTAssertEqual(headline(0, count: 3), "Birthdays today")
-        XCTAssertEqual(headline(6, count: 2), "Birthdays upcoming")
+        XCTAssertEqual(headline(6, count: 2), "Birthdays in 6 days")
+    }
+
+    // MARK: - One phrase set (P31, #470)
+
+    func testStatusSubtitle_onePhraseSet() {
+        XCTAssertEqual(WidgetPersonStatus.overdue(daysOverdue: 5).subtitle, "5 days past due")
+        XCTAssertEqual(WidgetPersonStatus.overdue(daysOverdue: 1).subtitle, "1 day past due")
+        // Due today is in the overdue bucket (I23): brick, but in words.
+        XCTAssertEqual(WidgetPersonStatus.overdue(daysOverdue: 0).subtitle, "Due today")
+        XCTAssertEqual(WidgetPersonStatus.dueSoon(daysUntilDue: 0).subtitle, "Due today")
+        XCTAssertEqual(WidgetPersonStatus.dueSoon(daysUntilDue: 1).subtitle, "Due tomorrow")
+        XCTAssertEqual(WidgetPersonStatus.dueSoon(daysUntilDue: 3).subtitle, "Due in 3 days")
+    }
+
+    func testBirthdayDueWords() {
+        XCTAssertEqual(summary("A", daysUntil: 0).dueWords, "Birthday today")
+        XCTAssertEqual(summary("A", daysUntil: 1).dueWords, "Birthday tomorrow")
+        XCTAssertEqual(summary("A", daysUntil: 3).dueWords, "Birthday in 3 days")
+    }
+
+    func testPersonAccessibilityLabel_combinesNameAndDueWords() {
+        let person = OverduePerson(id: UUID(), displayName: "Kate Bell", nickname: nil, initials: "KB", avatarColorHex: "#AA96DA", groupName: "Monthly", groupColorHex: nil, status: .overdue(daysOverdue: 5))
+        XCTAssertEqual(person.widgetAccessibilityLabel, "Kate Bell, 5 days past due")
     }
 
     func testCohortsByDay_emptyInput() {

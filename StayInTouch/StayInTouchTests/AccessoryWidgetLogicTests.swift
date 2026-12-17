@@ -121,66 +121,20 @@ final class AccessoryWidgetLogicTests: XCTestCase {
         )
     }
 
-    // MARK: - rectangularSubtitle(...)
+    // MARK: - rectangularSubtitle(...) and the "more" line (P31, #470)
 
-    func testRectangularSubtitle_overdueDaysWithMore() {
-        XCTAssertEqual(
-            AccessoryWidgetLogic.rectangularSubtitle(
-                featuredStatus: .overdue(daysOverdue: 3),
-                additionalAtRisk: 2
-            ),
-            "3d overdue · 2 more"
-        )
+    func testRectangularSubtitle_isTheDueWords() {
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularSubtitle(featuredStatus: .overdue(daysOverdue: 3)), "3 days past due")
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularSubtitle(featuredStatus: .overdue(daysOverdue: 1)), "1 day past due")
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularSubtitle(featuredStatus: .dueSoon(daysUntilDue: 0)), "Due today")
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularSubtitle(featuredStatus: .dueSoon(daysUntilDue: 1)), "Due tomorrow")
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularSubtitle(featuredStatus: .dueSoon(daysUntilDue: 2)), "Due in 2 days")
     }
 
-    func testRectangularSubtitle_overdueDaysAlone() {
-        XCTAssertEqual(
-            AccessoryWidgetLogic.rectangularSubtitle(
-                featuredStatus: .overdue(daysOverdue: 1),
-                additionalAtRisk: 0
-            ),
-            "1d overdue"
-        )
-    }
-
-    func testRectangularSubtitle_dueTodayWithMore() {
-        XCTAssertEqual(
-            AccessoryWidgetLogic.rectangularSubtitle(
-                featuredStatus: .dueSoon(daysUntilDue: 0),
-                additionalAtRisk: 2
-            ),
-            "Due today · 2 more"
-        )
-    }
-
-    func testRectangularSubtitle_dueTodayAlone() {
-        XCTAssertEqual(
-            AccessoryWidgetLogic.rectangularSubtitle(
-                featuredStatus: .dueSoon(daysUntilDue: 0),
-                additionalAtRisk: 0
-            ),
-            "Due today"
-        )
-    }
-
-    func testRectangularSubtitle_dueSoonDays() {
-        XCTAssertEqual(
-            AccessoryWidgetLogic.rectangularSubtitle(
-                featuredStatus: .dueSoon(daysUntilDue: 2),
-                additionalAtRisk: 0
-            ),
-            "Due in 2d"
-        )
-    }
-
-    func testRectangularSubtitle_dueSoonDaysWithMore() {
-        XCTAssertEqual(
-            AccessoryWidgetLogic.rectangularSubtitle(
-                featuredStatus: .dueSoon(daysUntilDue: 3),
-                additionalAtRisk: 1
-            ),
-            "Due in 3d · 1 more"
-        )
+    func testRectangularMoreLine() {
+        XCTAssertNil(AccessoryWidgetLogic.rectangularMoreLine(additionalAtRisk: 0))
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularMoreLine(additionalAtRisk: 1), "and 1 more")
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularMoreLine(additionalAtRisk: 2), "and 2 more")
     }
 
     // MARK: - inlineLabel(...)
@@ -193,7 +147,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
         )
         let label = AccessoryWidgetLogic.inlineLabel(snapshot: snapshot)
         XCTAssertEqual(label.symbol, "person.crop.circle")
-        XCTAssertEqual(label.text, "3 overdue · Mom next")
+        XCTAssertEqual(label.text, "3 past due, Mom next")
     }
 
     func testInlineLabel_dueSoonWithFeatured_whenNoOverdue() {
@@ -204,7 +158,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
         )
         let label = AccessoryWidgetLogic.inlineLabel(snapshot: snapshot)
         XCTAssertEqual(label.symbol, "person.crop.circle")
-        XCTAssertEqual(label.text, "2 due soon · Sam next")
+        XCTAssertEqual(label.text, "2 coming up, Sam next")
     }
 
     func testInlineLabel_prefersNicknameOverFirstName() {
@@ -213,7 +167,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
             dueSoonCount: 0,
             featured: [makeFeatured(displayName: "Robert Smith", nickname: "Bobby", status: .overdue(daysOverdue: 2))]
         )
-        XCTAssertEqual(AccessoryWidgetLogic.inlineLabel(snapshot: snapshot).text, "1 overdue · Bobby next")
+        XCTAssertEqual(AccessoryWidgetLogic.inlineLabel(snapshot: snapshot).text, "1 past due, Bobby next")
     }
 
     func testInlineLabel_fallsBackToFirstNameWhenNoNickname() {
@@ -222,7 +176,7 @@ final class AccessoryWidgetLogicTests: XCTestCase {
             dueSoonCount: 0,
             featured: [makeFeatured(displayName: "Robert Smith", nickname: nil, status: .overdue(daysOverdue: 2))]
         )
-        XCTAssertEqual(AccessoryWidgetLogic.inlineLabel(snapshot: snapshot).text, "1 overdue · Robert next")
+        XCTAssertEqual(AccessoryWidgetLogic.inlineLabel(snapshot: snapshot).text, "1 past due, Robert next")
     }
 
     func testInlineLabel_allCaughtUp() {
@@ -328,13 +282,13 @@ final class AccessoryWidgetLogicTests: XCTestCase {
 
     func testRectangularBirthdaySubtitle_composition() {
         let today = AccessoryWidgetLogic.RectangularBirthday(id: UUID(), name: "Mom", daysUntil: 0, overdueCount: 0, sameDayAdditional: 0)
-        XCTAssertEqual(AccessoryWidgetLogic.rectangularBirthdaySubtitle(today), "today")
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularBirthdaySubtitle(today), "Birthday today")
 
         let tomorrowWithOverdue = AccessoryWidgetLogic.RectangularBirthday(id: UUID(), name: "Mom", daysUntil: 1, overdueCount: 3, sameDayAdditional: 0)
-        XCTAssertEqual(AccessoryWidgetLogic.rectangularBirthdaySubtitle(tomorrowWithOverdue), "tomorrow · 3 overdue")
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularBirthdaySubtitle(tomorrowWithOverdue), "Birthday tomorrow, 3 past due")
 
         let inTwo = AccessoryWidgetLogic.RectangularBirthday(id: UUID(), name: "Mom", daysUntil: 2, overdueCount: 0, sameDayAdditional: 0)
-        XCTAssertEqual(AccessoryWidgetLogic.rectangularBirthdaySubtitle(inTwo), "in 2 days")
+        XCTAssertEqual(AccessoryWidgetLogic.rectangularBirthdaySubtitle(inTwo), "Birthday in 2 days")
     }
 
     func testRectangularBirthday_displayName_appendsPlusNForSameDay() {

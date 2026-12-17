@@ -77,7 +77,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .detailHero:             return "Meet Alex"
         case .detailQuickActions:     return "Quick connect"
         case .detailLogTouch:         return "One-tap logging"
-        case .detailNextTouchNotes:   return "Notes for next time"
+        case .detailNextTouchNotes:   return "For next time"
         case .detailTimeline:         return "Connection history"
         case .detailCadenceGroupTags: return "Set the rhythm"
         case .detailSettingsMenu:    return "More options here"
@@ -88,11 +88,11 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
     var body: LocalizedStringKey {
         switch self {
         case .welcome:
-            return "Let's take a quick tour so you can get the most out of it."
+            return "A short tour of Home and a sample person."
         case .homeOverdue:
-            return "People you haven't been in touch with for a while. They always sit at the top."
+            return "People it's time to reach out to. They always sit at the top."
         case .homeDueSoon:
-            return "Coming up on their next check-in. A gentle heads-up before they slip."
+            return "A heads-up before someone is due."
         case .homeAllGood:
             return "People you're on top of. Nothing needed right now."
         case .homeFilters:
