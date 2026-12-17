@@ -171,7 +171,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | E-1 #455 | Home register rows | P10 | L | PR-12 ✅ merged #500 `e4a1494` | D-1; groups only while searching or filtering (Q2); days in `secondaryText` (Q7) |
 | E-2 #456 | Home top and empty states | P9, P11 | M | PR-12 ✅ merged #500 `e4a1494` | E-1 (same PR) |
 | E-3 #457 | Select mode and the bulk bar | P12 | M | PR-13 ✅ merged #507 `2cc8358` | PR-12; stamp chips per the spacing section, corner X |
-| E-4 #458 | Contacts tab and pickers | P30 | L | PR-14 | PR-12 |
+| E-4 #458 | Contacts tab and pickers | P30 | L | PR-14 ✅ merged #505 `1faf895` | PR-12 |
 | E-5 #459 | Log sheet and method picker | P14 | M | PR-15 ✅ merged #498 `03e241a` | D-1 |
 | E-6 #460 | Bulk log sheet | P15 | M | PR-15 ✅ merged #498 `03e241a` | E-5 (same PR); corner X |
 | E-7 #461 | Detail title block and status | P17 | L | PR-16 ✅ merged #502 `810e964` | D-4 |
@@ -192,13 +192,22 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 |---|---|---|---|---|---|
 | F-1 #473 | The postmark lands, and haptics | P37, P39 | M | PR-26 ✅ merged #509 `1814685` | PR-16, PR-11, C-3; device checks after merge: haptics, a tap during the landing |
 | F-2 #474 | Home log continuity | P38 | M | PR-27 ✅ merged #508 `d414600` | PR-12, PR-13, C-3 |
-| F-3 #475 | App icon | P35 | M | PR-28 | none (kept last per the audit plan); device check after merge: beside Mail, dark edge |
+| F-3 #475 | App icon | P35 | M | PR-28 ✅ merged #510 `ae362f2` | none (kept last per the audit plan); device check after merge: beside Mail, dark edge |
 
 ### Stage G: close
+**Added during the run:** #511, the Welcome title "Catch up more often." (Brad, 2026-12-17), merged as #512 `dd05c62` just before PR-28. Brad approved the icon before PR-28 merged.
+
 - [ ] One review page with every screen's after render in light, dark and AX 5. Fix any drift between screens.
-- [ ] Device-check follow-ups filed and closed, or listed for Brad.
-- [ ] DESIGN.md and motion.md: no "today" note left that describes the old app (each PR updates the notes for what it ships).
-- [ ] Launch plan: phase 1 done; #65 and #389 unblocked.
+- [x] Device-check follow-ups filed and closed, or listed for Brad. (Listed 2026-12-17; none filed yet, because each needs Brad's phone. Feedback from them becomes issues.)
+  - Bold Text across the app (PR-5; `RenderPreview` can't show it).
+  - A tap mid-transition: toast, select bar, onboarding push (PR-6).
+  - Onboarding first run at default and AX 5; the picker's "4 of 12 free" pill and the last row clear of the toolbar (PR-18, PR-19).
+  - Widgets in tinted and clear; Lock Screen rectangular and inline; the small Overdue widget tapped with one person (PR-23).
+  - The unsaved-changes dialog on a changed editor (PR-25).
+  - Haptics: the landing impact, the error toast, one selection tick in Contacts select mode; a tap during the landing (PR-26).
+  - The icon beside Mail on a home screen, and the dark icon's edge on a near-black Home Screen (PR-28; if it reads like Mail, #389 has the fallback).
+- [x] DESIGN.md and motion.md: no "today" note left that describes the old app (each PR updates the notes for what it ships). (2026-12-17: 36 notes in DESIGN.md and 3 in motion.md, each checked against the code; both now describe `ae362f2`. One drift fixed in the doc: "Allow access" is sentence case in the app. Open question for Brad: the "Contact unavailable" label is `primaryText` in code, while DESIGN.md can be read as `secondaryText`.)
+- [x] Launch plan: phase 1 done; #65 and #389 unblocked. (Phase 2.5 ticked 2026-12-17. The icon shipped in #510; #389 stays open for Brad's device check, then closes. #65 screenshots can start.)
 - [ ] This plan and the audit plan set to done.
 
 ### Counts

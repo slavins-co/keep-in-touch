@@ -56,7 +56,7 @@ Context for a fresh session: repo `slavins-co/keep-in-touch`, local checkout `~/
 - [x] D1 Person detail as a system sheet (#406): PR #419, merged
 - [x] D2 Person detail content (#407): PR #426, merged
 - [x] PW Paywall (#410): PR #422, merged
-- [ ] I2 App icon (#389): moved into the redesign (P35, its PR-28)
+- [x] I2 App icon (#389): moved into the redesign (P35, its PR-28); shipped in #510 (`ae362f2`). #389 closes after Brad's device check.
 Remaining 20%, correctness first:
 - [x] PL-A + S2 Notification correctness (#370, #409): PR #425, merged
 - [x] D3 Log sheet + bulk (#369): PR #429, merged
@@ -65,7 +65,7 @@ Remaining 20%, correctness first:
 - [ ] Duo 30-minute smoke check (#372) once a Duo runtime is installed; fix only what clips or letterboxes
 
 ### Phase 2.5 - Bespoke redesign (code; blocks phase 3)
-- [ ] Run `tasks/plans/2026-12-15-redesign-implementation.md`: the audit PR, then 37 issues in 28 PRs (fixes and platform, foundation, components, screens, motion and the icon). Claude merges under Brad's grant; Brad device-checks after merges.
+- [x] Run `tasks/plans/2026-12-15-redesign-implementation.md`: the audit PR, then 37 issues in 28 PRs (fixes and platform, foundation, components, screens, motion and the icon). Claude merges under Brad's grant; Brad device-checks after merges. (Done 2026-12-17: all 28 PRs plus the Welcome title #512 merged; last `ae362f2`.)
 - [ ] Its stage G closes this phase: every screen reviewed in light, dark and AX 5, and the device-check follow-ups closed.
 
 ### Phase 3 - Release path (Brad)
