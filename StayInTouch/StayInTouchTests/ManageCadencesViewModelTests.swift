@@ -109,8 +109,8 @@ final class ManageCadencesViewModelTests: XCTestCase {
         cadenceRepo.cadences.append(daily)
         sut.load()
 
-        XCTAssertEqual(sut.summary(for: customGroup), "Every 30 days, 1 contact")
-        XCTAssertEqual(sut.summary(for: daily), "Every 1 day, 0 contacts")
+        XCTAssertEqual(sut.summary(for: customGroup), "Every 30 days, 1 person")
+        XCTAssertEqual(sut.summary(for: daily), "Every 1 day, 0 people")
     }
 
     // MARK: - Delete guard follows the effective default (#442 follow-up)
@@ -149,5 +149,35 @@ final class ManageCadencesViewModelTests: XCTestCase {
         sut.delete(cadence: seeded[0])
 
         XCTAssertTrue(cadenceRepo.cadences.contains { $0.id == seeded[0].id }, "The badged default survives")
+    }
+
+    // MARK: - No flagged default (#468, from #477's review)
+
+    func testNoFlaggedDefault_firstInOrderIsTheDefault_andCannotBeDeleted() {
+        let unflagged: [Cadence] = ["Weekly", "Monthly"].enumerated().map { index, name in
+            var cadence = TestFactory.makeCadence(name: name, isDefault: false)
+            cadence.sortOrder = index
+            return cadence
+        }
+        cadenceRepo.cadences = unflagged.reversed()
+        sut.load()
+
+        XCTAssertEqual(sut.defaultCadence()?.id, unflagged[0].id)
+        XCTAssertTrue(sut.showsDefaultBadge(for: unflagged[0]))
+        XCTAssertFalse(sut.canDelete(unflagged[0]))
+
+        sut.delete(cadence: unflagged[1])
+        sut.delete(cadence: unflagged[0])
+
+        XCTAssertEqual(cadenceRepo.cadences.map(\.id), [unflagged[0].id], "The last frequency can't be deleted")
+    }
+
+    func testEffectiveDefault_ordersFlaggedFirstThenSortOrder() {
+        var a = TestFactory.makeCadence(name: "A", isDefault: false); a.sortOrder = 0
+        var b = TestFactory.makeCadence(name: "B", isDefault: true); b.sortOrder = 2
+        var c = TestFactory.makeCadence(name: "C", isDefault: true); c.sortOrder = 1
+        XCTAssertEqual(Cadence.effectiveDefault(in: [a, b, c])?.name, "C")
+        XCTAssertEqual(Cadence.effectiveDefault(in: [a])?.name, "A")
+        XCTAssertNil(Cadence.effectiveDefault(in: []))
     }
 }

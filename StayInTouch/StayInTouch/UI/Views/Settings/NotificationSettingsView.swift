@@ -103,20 +103,9 @@ struct NotificationSettingsView: View {
             }
 
             if viewModel.effectiveNotificationsEnabled {
-                Button {
+                valueButton("Reminder time", value: viewModel.settings.breachTimeOfDay.formatted, hint: "Opens time picker") {
                     showBreachTimePicker = true
-                } label: {
-                    HStack {
-                        Text("Reminder time")
-                        Spacer()
-                        Text(viewModel.settings.breachTimeOfDay.formatted)
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
                 }
-                .accessibilityLabel("Reminder time")
-                .accessibilityValue(viewModel.settings.breachTimeOfDay.formatted)
-                .accessibilityHint("Opens time picker")
-                .padding(.leading, DS.Spacing.lg)
             }
 
             Picker("Reminder grouping", selection: Binding(
@@ -150,35 +139,13 @@ struct NotificationSettingsView: View {
             .disabled(!viewModel.effectiveNotificationsEnabled)
 
             if viewModel.effectiveDigestEnabled {
-                Button {
+                valueButton("Digest day", value: viewModel.settings.digestDay.displayName, hint: "Opens day picker") {
                     showDigestDayPicker = true
-                } label: {
-                    HStack {
-                        Text("Digest day")
-                        Spacer()
-                        Text(viewModel.settings.digestDay.displayName)
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
                 }
-                .accessibilityLabel("Digest day")
-                .accessibilityValue(viewModel.settings.digestDay.displayName)
-                .accessibilityHint("Opens day picker")
-                .padding(.leading, DS.Spacing.lg)
 
-                Button {
+                valueButton("Digest time", value: viewModel.settings.digestTime.formatted, hint: "Opens time picker") {
                     showDigestTimePicker = true
-                } label: {
-                    HStack {
-                        Text("Digest time")
-                        Spacer()
-                        Text(viewModel.settings.digestTime.formatted)
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
                 }
-                .accessibilityLabel("Digest time")
-                .accessibilityValue(viewModel.settings.digestTime.formatted)
-                .accessibilityHint("Opens time picker")
-                .padding(.leading, DS.Spacing.lg)
             }
         } header: {
             Text("Weekly digest")
@@ -203,20 +170,9 @@ struct NotificationSettingsView: View {
             }
 
             if viewModel.effectiveBirthdayNotificationsEnabled {
-                Button {
+                valueButton("Birthday alert time", value: viewModel.settings.birthdayNotificationTime.formatted, hint: "Opens time picker") {
                     showBirthdayTimePicker = true
-                } label: {
-                    HStack {
-                        Text("Birthday alert time")
-                        Spacer()
-                        Text(viewModel.settings.birthdayNotificationTime.formatted)
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
                 }
-                .accessibilityLabel("Birthday alert time")
-                .accessibilityValue(viewModel.settings.birthdayNotificationTime.formatted)
-                .accessibilityHint("Opens time picker")
-                .padding(.leading, DS.Spacing.lg)
 
                 Toggle(isOn: Binding(
                     get: { viewModel.settings.birthdayIgnoreSnoozePause },
@@ -237,9 +193,33 @@ struct NotificationSettingsView: View {
                 get: { viewModel.settings.hideContactNamesInNotifications },
                 set: { viewModel.setHideContactNamesInNotifications($0) }
             )) {
-                Label("Hide names in notifications", systemImage: "eye.slash")
+                InfoLabel("Hide names in notifications", systemImage: "eye.slash")
             }
         }
+    }
+
+    // MARK: - Rows
+
+    /// A sub-setting that opens a picker: the label in `text`, the value in
+    /// `secondaryText`; at accessibility sizes the value drops under the
+    /// label instead of breaking words beside it (P25).
+    private func valueButton(_ title: String, value: String, hint: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            LabeledContent {
+                Text(value)
+                    .foregroundStyle(DS.Colors.secondaryText)
+            } label: {
+                Text(title)
+                    .foregroundStyle(DS.Colors.primaryText)
+            }
+            .labeledContentStyle(SettingsValueStyle(minHeight: nil))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
+        .accessibilityHint(hint)
+        .accessibilityAddTraits(.isButton)
+        .padding(.leading, DS.Spacing.lg)
     }
 
     // MARK: - Picker Sheets
@@ -289,6 +269,7 @@ struct NotificationSettingsView: View {
                 }
             }
             .navigationTitle("Digest day")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { showDigestDayPicker = false }

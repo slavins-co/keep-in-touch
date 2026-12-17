@@ -90,14 +90,14 @@ final class ManageGroupsViewModelTests: XCTestCase {
     // MARK: - Plurals (#442, B5)
 
     func testContactCountText_inflects() {
-        XCTAssertEqual(sut.contactCountText(for: group), "0 contacts")
+        XCTAssertEqual(sut.peopleCountText(for: group), "0 people")
 
         personRepo.people = [TestFactory.makePerson(name: "Ann", groupIds: [group.id])]
         sut.load()
-        XCTAssertEqual(sut.contactCountText(for: group), "1 contact")
+        XCTAssertEqual(sut.peopleCountText(for: group), "1 person")
 
         personRepo.people.append(TestFactory.makePerson(name: "Ben", groupIds: [group.id]))
         sut.load()
-        XCTAssertEqual(sut.contactCountText(for: group), "2 contacts")
+        XCTAssertEqual(sut.peopleCountText(for: group), "2 people")
     }
 }
