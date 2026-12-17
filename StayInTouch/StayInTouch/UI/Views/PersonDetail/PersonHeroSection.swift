@@ -5,163 +5,105 @@
 
 import SwiftUI
 
+/// Person detail's title block and status (P17, #461; DESIGN.md Person
+/// detail): the name, "Friend. Bi-Weekly.", "Goes by Max" and the birthday
+/// line on the leading edge, the cancelled stamp trailing (above the title
+/// at accessibility sizes); then the status headline and body, Resume when
+/// paused, and the contact-unavailable block.
 struct PersonHeroSection: View {
     @ObservedObject var viewModel: PersonDetailViewModel
     var onBirthdayEdit: () -> Void
     var onResumePrompt: () -> Void
     var onRemoveConfirm: () -> Void
     var onLinkContact: () -> Void
+    /// Reports whether the name is on screen, so the inline navigation
+    /// title can appear only once it has scrolled away.
+    var onNameVisibilityChange: (Bool) -> Void = { _ in }
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// DESIGN.md Stamp sizes: 64 at Large, scaled with `.title`, cap 96.
     @ScaledMetric(relativeTo: .title) private var scaledStampWidth: CGFloat = StampSize.detail.base
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: DS.Spacing.block) {
             header
-                .padding(.bottom, DS.Spacing.lg)
-
+            PersonHeroStatusView(
+                lines: statusLines,
+                isPaused: viewModel.person.isPaused,
+                onResume: onResumePrompt
+            )
             if viewModel.person.contactUnavailable {
-                unavailableContactBanner
+                PersonUnavailableBlock(onLinkContact: onLinkContact, onRemove: onRemoveConfirm)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
-            if viewModel.person.isPaused {
-                pausedBanner
+    // MARK: - Title block
+
+    /// The stamp trails the title, top-aligned, at least 12 pt from the
+    /// postmark ring; at accessibility sizes it sits above the title.
+    @ViewBuilder
+    private var header: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                stamp
+                titleBlock
+            }
+        } else {
+            HStack(alignment: .top, spacing: DS.Spacing.md) {
+                titleBlock
+                Spacer(minLength: 0)
+                stamp
             }
         }
     }
 
-    // MARK: - Header
+    private var stamp: some View {
+        CancelledStampView(
+            cnIdentifier: viewModel.person.cnIdentifier,
+            displayName: viewModel.person.displayName,
+            avatarColor: viewModel.person.avatarColor,
+            width: StampSize.detail.width(scaled: scaledStampWidth),
+            postmark: viewModel.postmark
+        )
+    }
 
-    private var header: some View {
-        VStack(alignment: .center, spacing: DS.Spacing.sm) {
-            CancelledStampView(
-                cnIdentifier: viewModel.person.cnIdentifier,
-                displayName: viewModel.person.displayName,
-                avatarColor: viewModel.person.avatarColor,
-                width: StampSize.detail.width(scaled: scaledStampWidth),
-                postmark: viewModel.postmark
-            )
-
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(viewModel.person.displayName)
                 .font(DS.Typography.personName)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, DS.Spacing.xxs)
+                .onScrollVisibilityChange(threshold: 0.2) { onNameVisibilityChange($0) }
 
-            if let nickname = viewModel.person.displayNickname {
-                Text("\u{2018}\(nickname)\u{2019}")
-                    .font(DS.Typography.contactCardMeta)
+            if let subtitle = Self.subtitle(groupNames: personGroups.map(\.name), cadenceName: viewModel.cadence?.name) {
+                Text(subtitle)
+                    .font(DS.Typography.meta)
                     .foregroundStyle(DS.Colors.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .accessibilityLabel("Nickname \(nickname)")
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
-            PersonHeroStatusView(lines: statusLines)
-
-            if let cadenceName = viewModel.cadence?.name {
-                Text(cadenceName)
-                    .font(DS.Typography.contactCardMeta)
+            if let nickname = viewModel.person.displayNickname {
+                Text("Goes by \(nickname)")
+                    .font(DS.Typography.meta)
                     .foregroundStyle(DS.Colors.secondaryText)
-                    .accessibilityLabel("Frequency \(cadenceName)")
             }
 
             if let birthday = viewModel.displayBirthday {
                 Button(action: onBirthdayEdit) {
-                    Label("Birthday \(birthday.formatted)", systemImage: Symbols.gift)
-                        .font(DS.Typography.contactCardMeta)
-                        .foregroundStyle(DS.Colors.secondaryText)
-                        .frame(minHeight: DS.Spacing.tapTarget)
-                        .contentShape(Rectangle())
+                    Label(Self.birthdayText(birthday, referenceDate: Date()), systemImage: Symbols.gift)
+                        .font(DS.Typography.meta)
+                        .frame(minHeight: DS.Spacing.tapTarget, alignment: .leading)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Opens birthday editor")
-            }
-
-            if !personGroups.isEmpty {
-                HStack(spacing: DS.Spacing.sm) {
-                    ForEach(personGroups.prefix(3), id: \.id) { group in
-                        GroupPill(group: group)
-                    }
-                    if personGroups.count > 3 {
-                        Text("+\(personGroups.count - 3)")
-                            .font(DS.Typography.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
-                }
+                .foregroundStyle(DS.Colors.ink)
+                .accessibilityHint("Opens the birthday editor")
             }
         }
-        .frame(maxWidth: .infinity)
-    }
-
-    // MARK: - Banners
-
-    private var unavailableContactBanner: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            // Info row
-            HStack(spacing: DS.Spacing.sm) {
-                Image(systemName: Symbols.warning)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                    Text("Contact unavailable")
-                        .font(DS.Typography.metadata.weight(.semibold))
-                        .foregroundStyle(DS.Colors.primaryText)
-                    Text("This contact may have been deleted or merged.")
-                        .font(DS.Typography.caption)
-                        .foregroundStyle(DS.Colors.secondaryText)
-                }
-            }
-
-            // Action row — horizontal, 44pt min targets
-            HStack(spacing: DS.Spacing.lg) {
-                Button {
-                    onLinkContact()
-                } label: {
-                    Text("Link to Contact")
-                        .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Colors.ink)
-                        .padding(.horizontal, DS.Spacing.md)
-                        .frame(minHeight: DS.Spacing.tapTarget)
-                        .background(DS.Colors.paper)
-                        .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Link to a contact")
-                .accessibilityHint("Opens contact picker to reconnect this person")
-
-                Button {
-                    onRemoveConfirm()
-                } label: {
-                    Text("Remove")
-                        .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Colors.ink)
-                        .frame(minHeight: DS.Spacing.tapTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-            }
-        }
-        .padding(DS.Spacing.md)
-        .background(Color(.tertiarySystemFill))
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-        .padding(.bottom, DS.Spacing.md)
-    }
-
-    private var pausedBanner: some View {
-        HStack {
-            Text("Tracking paused")
-                .font(DS.Typography.metadata)
-            Spacer()
-            Button("Resume") { onResumePrompt() }
-                .buttonStyle(.borderedProminent)
-                .onInkProminentLabel()
-        }
-        .padding(DS.Spacing.md)
-        .background(Color(.tertiarySystemFill))
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-        .padding(.bottom, DS.Spacing.md)
     }
 
     // MARK: - Computed Properties
@@ -174,25 +116,31 @@ struct PersonHeroSection: View {
         Self.statusLines(for: viewModel.person, cadence: viewModel.cadence, referenceDate: Date())
     }
 
-    // MARK: - Status lines (#407)
+    // MARK: - Status (#407, P17)
 
-    /// The hero's two status lines: when you were last in touch, and how,
-    /// and when you are next due. Only a past-due line carries color.
+    /// The status block's words: a New York headline and an SF Pro body
+    /// (DESIGN.md Person detail). Only a past-due headline carries color.
     struct StatusLines: Equatable {
-        /// "Last in touch 3 weeks ago, by text", or "Not logged yet".
+        /// "Time to reach out.", "Next due Jan 13.", "Tracking paused.",
+        /// "Snoozed until Jan 13.", or nil when no due date can be derived.
+        let headline: String?
+        /// "9 days past due. Last in touch 3 weeks ago, by text.",
+        /// "Due today. ...", "Last in touch 5 days ago, by email." or
+        /// "Not logged yet."
+        let body: String
+        /// The last-in-touch phrase alone, with no period.
         let lastInTouch: String
-        /// "Next due Jan 13", "Due today", "4 days past due", "Paused",
-        /// "Snoozed until Jan 13", or nil when no due date can be derived.
-        let nextDue: String?
         let isOverdue: Bool
 
         var accessibilityText: String {
-            [lastInTouch, nextDue].compactMap { $0 }.joined(separator: ". ")
+            [headline, body].compactMap { $0 }.joined(separator: " ")
         }
     }
 
     /// Pure so it can be unit tested. A person with no logged touch reads
-    /// "Not logged yet" and never "All good" (#395).
+    /// "Not logged yet" and never "All good" (#395); "Last in touch" comes
+    /// only from `lastTouchAt` (I27). Status follows `FrequencyCalculator`,
+    /// so due today is past due (I23).
     nonisolated static func statusLines(for person: Person, cadence: Cadence?, referenceDate: Date) -> StatusLines {
         let calculator = FrequencyCalculator(referenceDate: referenceDate)
         let lastInTouch = person.lastTouchAt.map {
@@ -200,35 +148,52 @@ struct PersonHeroSection: View {
             guard let phrase = person.lastTouchMethod.flatMap(methodPhrase) else { return "Last in touch \(when)" }
             return "Last in touch \(when), \(phrase)"
         } ?? "Not logged yet"
+        let plain = { (headline: String?) in
+            StatusLines(headline: headline, body: "\(lastInTouch).", lastInTouch: lastInTouch, isOverdue: false)
+        }
 
         if person.isPaused {
-            return StatusLines(lastInTouch: lastInTouch, nextDue: "Paused", isOverdue: false)
+            return plain("Tracking paused.")
         }
         if person.isSnoozed(at: referenceDate), let snoozedUntil = person.snoozedUntil {
-            let until = shortDate(snoozedUntil, referenceDate: referenceDate)
-            return StatusLines(lastInTouch: lastInTouch, nextDue: "Snoozed until \(until)", isOverdue: false)
+            return plain("Snoozed until \(shortDate(snoozedUntil, referenceDate: referenceDate)).")
         }
 
         // Keyed by the person's own cadence id: the view model fetched
         // `cadence` for exactly that id.
-        guard let cadence else {
-            return StatusLines(lastInTouch: lastInTouch, nextDue: nil, isOverdue: false)
-        }
+        guard let cadence else { return plain(nil) }
         let byId = [person.cadenceId: cadence]
-        guard let due = calculator.effectiveDueDate(for: person, cadencesById: byId) else {
-            return StatusLines(lastInTouch: lastInTouch, nextDue: nil, isOverdue: false)
-        }
+        guard let due = calculator.effectiveDueDate(for: person, cadencesById: byId) else { return plain(nil) }
 
         if calculator.status(for: person, cadencesById: byId) == .overdue {
             let days = calculator.daysOverdue(for: person, cadencesById: byId)
-            let text = days == 0 ? "Due today" : "\(days) day\(days == 1 ? "" : "s") past due"
-            return StatusLines(lastInTouch: lastInTouch, nextDue: text, isOverdue: true)
+            let lead = days == 0 ? "Due today" : "\(days) day\(days == 1 ? "" : "s") past due"
+            return StatusLines(
+                headline: "Time to reach out.",
+                body: "\(lead). \(lastInTouch).",
+                lastInTouch: lastInTouch,
+                isOverdue: true
+            )
         }
-        return StatusLines(
-            lastInTouch: lastInTouch,
-            nextDue: "Next due \(shortDate(due, referenceDate: referenceDate))",
-            isOverdue: false
-        )
+        return plain("Next due \(shortDate(due, referenceDate: referenceDate)).")
+    }
+
+    /// "Friend, Work. Bi-Weekly.": groups, then the cadence by its own name
+    /// (DESIGN.md Person detail). Nil when there is neither.
+    nonisolated static func subtitle(groupNames: [String], cadenceName: String?) -> String? {
+        let parts = [groupNames.isEmpty ? nil : groupNames.joined(separator: ", "), cadenceName]
+            .compactMap { $0 }
+        return parts.isEmpty ? nil : parts.map { "\($0)." }.joined(separator: " ")
+    }
+
+    /// "Birthday today", "Birthday tomorrow", otherwise "Birthday Jan 13".
+    /// A Feb 29 birthday is observed on Feb 28 in common years (I14).
+    nonisolated static func birthdayText(_ birthday: Birthday, referenceDate: Date) -> String {
+        switch birthday.daysUntil(from: referenceDate) {
+        case 0: return "Birthday today"
+        case 1: return "Birthday tomorrow"
+        default: return "Birthday \(birthday.formatted)"
+        }
     }
 
     /// How a touch happened, for "Last in touch ..., by text" (DESIGN.md
