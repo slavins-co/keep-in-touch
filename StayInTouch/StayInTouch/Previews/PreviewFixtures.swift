@@ -234,6 +234,14 @@ enum PreviewStore {
                 )
             )
             try? deps.personRepository.save(person)
+            // One event per logged spec, matching the headline fields, so
+            // store-backed screens show a postmark and a ledger (#454).
+            if let last, let method = spec.method {
+                try? deps.touchEventRepository.save(TouchEvent(
+                    id: UUID(), personId: person.id, at: last, method: method, notes: nil,
+                    timeOfDay: nil, createdAt: last, modifiedAt: last
+                ))
+            }
         }
         return stack
     }
