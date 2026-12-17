@@ -18,9 +18,14 @@ struct WelcomeView: View {
             message: "Remember to reach out to the people who matter. All of it stays on this phone.",
             showsAppName: true
         ) {
-            // Uncancelled until the postmark component (#454) lands; then the
-            // hero takes the cancelled stamp DESIGN.md names.
-            StampView(initials: "KB", colorHex: "#FF6B6B", width: StampSize.onboardingHero.base)
+            // Decorative: a sample stamp, cancelled by a sample postmark.
+            CancelledStampView(
+                cnIdentifier: nil,
+                displayName: "Kate Bell",
+                avatarColor: "#FF6B6B",
+                width: StampSize.onboardingHero.base,
+                postmark: PostmarkContent(method: "TEXT", date: "NOV 21")
+            )
         } content: {
             WelcomeRegisterSample()
         } secondary: {
