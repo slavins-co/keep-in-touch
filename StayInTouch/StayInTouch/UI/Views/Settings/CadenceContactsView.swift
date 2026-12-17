@@ -31,10 +31,13 @@ struct CadenceContactsView: View {
                         .font(DS.Typography.contactName)
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
-                                if cadence.isDefault {
+                                // Off a non-default frequency, the person moves
+                                // straight to the default; off the default, ask
+                                // where (#468).
+                                if let destination = viewModel.removalDestinationId {
+                                    viewModel.movePerson(person, to: destination)
+                                } else {
                                     removeTarget = person
-                                } else if let defaultId = viewModel.otherCadences.first(where: { $0.isDefault })?.id {
-                                    viewModel.movePerson(person, to: defaultId)
                                 }
                             } label: {
                                 Label("Remove", systemImage: "person.badge.minus")
@@ -44,6 +47,7 @@ struct CadenceContactsView: View {
             }
         }
         .navigationTitle(cadence.name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Add") { showAddContacts = true }

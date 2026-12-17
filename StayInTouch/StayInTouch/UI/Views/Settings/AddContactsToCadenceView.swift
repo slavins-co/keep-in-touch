@@ -22,6 +22,7 @@ struct AddContactsToCadenceView: View {
                 Text(person.displayName)
             }
             .navigationTitle("Add contacts")
+            .navigationBarTitleDisplayMode(.inline)
             .environment(\.editMode, .constant(.active))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

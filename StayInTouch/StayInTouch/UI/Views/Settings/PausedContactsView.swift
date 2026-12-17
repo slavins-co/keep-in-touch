@@ -27,41 +27,45 @@ struct PausedContactsView: View {
                 NavigationLink {
                     PersonDetailView(person: person)
                 } label: {
-                    HStack {
-                        Text(person.displayName)
-                            .font(DS.Typography.contactName)
-                        Spacer()
-                        if person.isPaused {
-                            Text("Paused")
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(DS.Colors.secondaryText)
-                        }
-                    }
+                    // The title already says Paused, so the row doesn't (P28).
+                    ManageStampRow(person: person)
                 }
                 .tag(person.id)
             }
         }
-        .navigationTitle("Paused contacts")
+        .overlay {
+            if viewModel.people.isEmpty {
+                ContentUnavailableView {
+                    Label("No one is paused.", systemImage: SettingsSymbol.paused)
+                } description: {
+                    Text("Paused people stay off Home until you resume them.")
+                }
+            }
+        }
+        .navigationTitle("Paused")
+        .navigationBarTitleDisplayMode(.inline)
         // Hide the tab bar on this pushed sub-screen so the bottom-bar bulk
         // actions aren't obscured by the floating tab bar (iOS 26).
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                EditButton()
-            }
-            ToolbarItem(placement: .bottomBar) {
-                Button("Resume all") {
-                    resumeTargets = viewModel.people
-                    showResumePrompt = true
+            // Edit and the bulk bar do nothing on an empty list, so they hide (P28).
+            if !viewModel.people.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
                 }
-                .disabled(viewModel.people.isEmpty)
-            }
-            ToolbarItem(placement: .bottomBar) {
-                Button("Resume selected") {
-                    resumeTargets = viewModel.people.filter { selection.contains($0.id) }
-                    showResumePrompt = true
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Resume all") {
+                        resumeTargets = viewModel.people
+                        showResumePrompt = true
+                    }
                 }
-                .disabled(selection.isEmpty)
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Resume selected") {
+                        resumeTargets = viewModel.people.filter { selection.contains($0.id) }
+                        showResumePrompt = true
+                    }
+                    .disabled(selection.isEmpty)
+                }
             }
         }
         .confirmationDialog(ResumeChoice.promptTitle, isPresented: $showResumePrompt, titleVisibility: .visible) {
@@ -77,6 +81,8 @@ struct PausedContactsView: View {
                 DatePicker("Last connection", selection: $pickedDate, in: ...Date(), displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .padding()
+                    .navigationTitle("Last connection")
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("Save") {

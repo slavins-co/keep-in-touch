@@ -21,41 +21,47 @@ struct SnoozedContactsView: View {
                 NavigationLink {
                     PersonDetailView(person: person)
                 } label: {
-                    HStack {
-                        Text(person.displayName)
-                            .font(DS.Typography.contactName)
-                        Spacer()
-                        if let snoozedUntil = person.snoozedUntil {
-                            Text("Snoozed until \(snoozedUntil.shortDisplay())")
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(DS.Colors.secondaryText)
-                        }
-                    }
+                    ManageStampRow(
+                        person: person,
+                        detail: person.snoozedUntil.map { ManageListText.snoozedUntil($0) }
+                    )
                 }
                 .tag(person.id)
             }
         }
-        .navigationTitle("Snoozed contacts")
+        .overlay {
+            if viewModel.people.isEmpty {
+                ContentUnavailableView {
+                    Label("No one is snoozed.", systemImage: SettingsSymbol.snoozed)
+                } description: {
+                    Text("Snoozed people get no reminders until their snooze ends.")
+                }
+            }
+        }
+        .navigationTitle("Snoozed")
+        .navigationBarTitleDisplayMode(.inline)
         // Hide the tab bar on this pushed sub-screen so the bottom-bar bulk
         // actions aren't obscured by the floating tab bar (iOS 26).
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                EditButton()
-            }
-            ToolbarItem(placement: .bottomBar) {
-                Button("Remove all snoozes") {
-                    unsnoozeTargets = viewModel.people
-                    showUnsnoozeConfirm = true
+            // Edit and the bulk bar do nothing on an empty list, so they hide (P28).
+            if !viewModel.people.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
                 }
-                .disabled(viewModel.people.isEmpty)
-            }
-            ToolbarItem(placement: .bottomBar) {
-                Button("Remove selected") {
-                    unsnoozeTargets = viewModel.people.filter { selection.contains($0.id) }
-                    showUnsnoozeConfirm = true
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Remove all snoozes") {
+                        unsnoozeTargets = viewModel.people
+                        showUnsnoozeConfirm = true
+                    }
                 }
-                .disabled(selection.isEmpty)
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Remove selected") {
+                        unsnoozeTargets = viewModel.people.filter { selection.contains($0.id) }
+                        showUnsnoozeConfirm = true
+                    }
+                    .disabled(selection.isEmpty)
+                }
             }
         }
         .alert("Remove these snoozes?", isPresented: $showUnsnoozeConfirm) {

@@ -173,4 +173,31 @@ final class CadenceContactsViewModelTests: XCTestCase {
         let newSaves = Array(personRepo.savedPersons.dropFirst(saveCountBefore))
         XCTAssertTrue(newSaves.isEmpty, "Unknown UUID should not produce any saves")
     }
+
+    // MARK: - Removal follows the effective default (#468, from #477's review)
+
+    private func seededFour() -> [Cadence] {
+        ["Weekly", "Bi-Weekly", "Monthly", "Quarterly"].enumerated().map { index, name in
+            var cadence = TestFactory.makeCadence(name: name, isDefault: true)
+            cadence.sortOrder = index
+            return cadence
+        }
+    }
+
+    func testRemovalDestination_seededNonDefault_movesStraightToEffectiveDefault() {
+        let seeded = seededFour()
+        cadenceRepo.cadences = seeded
+        let vm = CadenceContactsViewModel(cadence: seeded[1], personRepository: personRepo, cadenceRepository: cadenceRepo)
+
+        XCTAssertEqual(vm.removalDestinationId, seeded[0].id,
+                       "Bi-Weekly carries isDefault from the seeder but isn't the default; no question to ask")
+    }
+
+    func testRemovalDestination_effectiveDefault_asksWhichFrequency() {
+        let seeded = seededFour()
+        cadenceRepo.cadences = seeded
+        let vm = CadenceContactsViewModel(cadence: seeded[0], personRepository: personRepo, cadenceRepository: cadenceRepo)
+
+        XCTAssertNil(vm.removalDestinationId, "Leaving the default asks where to move the person")
+    }
 }
