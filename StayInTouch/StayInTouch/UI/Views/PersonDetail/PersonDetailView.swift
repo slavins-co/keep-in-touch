@@ -47,6 +47,9 @@ struct PersonDetailView: View {
     /// The quick-action Undo toast on screen or waiting, so a newer quick
     /// action can take it back (#369).
     @State private var quickActionToastID: UUID?
+    /// The name in the title block is on screen; the inline navigation
+    /// title shows only once it has scrolled away (P17).
+    @State private var isNameVisible = true
 
     init(person: Person, mode: PersonDetailViewModel.Mode = .normal) {
         _viewModel = StateObject(wrappedValue: PersonDetailViewModel(
@@ -85,8 +88,8 @@ struct PersonDetailView: View {
     var body: some View {
         ScrollViewReader { scrollProxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    // TIER 1: Hero Zone
+                VStack(alignment: .leading, spacing: DS.Spacing.block) {
+                    // Title block and status (P17)
                     PersonHeroSection(
                         viewModel: viewModel,
                         onBirthdayEdit: { activeSheet = .birthdayEditor },
@@ -96,7 +99,8 @@ struct PersonDetailView: View {
                             ContactPickerPresenter.present { cnIdentifier in
                                 viewModel.relinkContact(cnIdentifier: cnIdentifier)
                             }
-                        }
+                        },
+                        onNameVisibilityChange: { isNameVisible = $0 }
                     )
                     .tutorialAnchor(TutorialAnchor.personHero)
                     .tutorialScrollID(TutorialAnchor.personHero, isPreview: viewModel.isPreview)
@@ -107,19 +111,15 @@ struct PersonDetailView: View {
                         onMessageWith: { openMessage(with: $0) },
                         onFaceTime: { faceTime() }
                     )
-                    .opacity(viewModel.person.contactUnavailable ? 0.4 : 1.0)
+                    // Quick actions are off while the contact is unavailable (I4).
                     .disabled(viewModel.person.contactUnavailable)
                     .tutorialAnchor(TutorialAnchor.personQuickActions)
                     .tutorialScrollID(TutorialAnchor.personQuickActions, isPreview: viewModel.isPreview)
 
-                    SubtleDivider()
-
-                    // TIER 2: Context Zone
+                    // "For next time" and the ledger (P19)
                     PersonConversationContextCard(viewModel: viewModel)
                         .tutorialAnchor(TutorialAnchor.personNextTouchNotes)
                         .tutorialScrollID(TutorialAnchor.personNextTouchNotes, isPreview: viewModel.isPreview)
-
-                    SubtleDivider()
 
                     PersonTouchHistorySection(
                         viewModel: viewModel,
@@ -133,8 +133,6 @@ struct PersonDetailView: View {
                     // TIER 3: Settings Zone. Walkthrough only; normal mode
                     // opens it from the toolbar's Edit button.
                     if Self.showsInlineSettings(for: viewModel.mode) {
-                        SubtleDivider()
-
                         PersonSettingsSection(
                             viewModel: viewModel,
                             settingsExpanded: $settingsExpanded,
@@ -142,7 +140,9 @@ struct PersonDetailView: View {
                         )
                     }
                 }
-                .padding(.horizontal, DS.Spacing.lg)
+                .padding(.horizontal, DS.Spacing.xxl)
+                .padding(.top, DS.Spacing.sm)
+                .padding(.bottom, DS.Spacing.xxl)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(DS.Colors.paper)
@@ -224,6 +224,17 @@ struct PersonDetailView: View {
 
     @ToolbarContentBuilder
     private var detailToolbar: some ToolbarContent {
+        // The navigation title stays for VoiceOver and the app switcher;
+        // the bar shows the name only once the title block's has scrolled
+        // away, so the screen never says it twice (P17).
+        ToolbarItem(placement: .principal) {
+            Text(viewModel.person.displayName)
+                .font(DS.Typography.button)
+                .lineLimit(1)
+                .opacity(isNameVisible ? 0 : 1)
+                .motion(Motion.fade, value: isNameVisible)
+                .accessibilityHidden(isNameVisible)
+        }
         if !viewModel.isPreview {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Edit") { showContactSettings = true }
@@ -247,9 +258,12 @@ struct PersonDetailView: View {
         Button {
             activeSheet = .logTouch
         } label: {
+            // No Dynamic Type cap; wraps to two lines rather than truncating.
             Text("Log a connection")
-                .font(DS.Typography.ctaButton)
+                .font(DS.Typography.button)
                 .foregroundStyle(DS.Colors.onInk)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
@@ -257,8 +271,10 @@ struct PersonDetailView: View {
         .controlSize(.large)
         .accessibilityLabel("Log connection with \(viewModel.person.displayName)")
         .tutorialAnchor(TutorialAnchor.personLogTouch)
-        .padding(.horizontal, DS.Spacing.lg)
-        .padding(.vertical, DS.Spacing.md)
+        // 24 pt page margin; 8 pt above and below the 50 pt capsule, which
+        // the detail toast's 74 pt clearance counts on (DESIGN.md Toasts).
+        .padding(.horizontal, DS.Spacing.xxl)
+        .padding(.vertical, DS.Spacing.sm)
     }
 
     // MARK: - Contact Settings Sheet

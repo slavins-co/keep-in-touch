@@ -44,44 +44,26 @@ struct PersonConversationContextCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Notes for next time")
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            Text("For next time")
                 .font(DS.Typography.sectionLabel)
                 .foregroundStyle(DS.Colors.secondaryText)
                 .accessibilityAddTraits(.isHeader)
 
-            TextField(
-                "Notes for next time",
-                text: $nextTouchNotesText,
-                prompt: Text("What to talk about"),
-                axis: .vertical
-            )
-            .font(DS.Typography.notesBody)
-            .lineLimit(3...6)
-            .focused($isNextTouchNotesFocused)
-            .padding(DS.Spacing.md)
-            .frame(minHeight: DS.Spacing.tapTarget)
-            .background(Color(.secondarySystemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
-            .onChange(of: nextTouchNotesText) { oldValue, newValue in
-                let normalized = Self.normalizedEdit(newValue, previous: oldValue, loaded: loadedNotes)
-                guard normalized == newValue else {
-                    nextTouchNotesText = normalized
-                    return
-                }
-                draft.update(newValue)
-            }
-            .onChange(of: isNextTouchNotesFocused) { _, focused in
-                if !focused { draft.flush() }
-            }
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done", action: endEditing)
-                }
+            // Top-aligned: an empty vertical field reports its baseline
+            // under the placeholder, so firstTextBaseline drops the mark.
+            HStack(alignment: .top, spacing: DS.Spacing.md) {
+                Text("P.S.")
+                    .font(DS.Typography.psMark)
+                    .foregroundStyle(DS.Colors.ink)
+                    .accessibilityHidden(true)
+                notesField
             }
         }
-        .padding(.vertical, DS.Spacing.md)
+        .padding(.vertical, DS.Spacing.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Hairline() }
+        .overlay(alignment: .bottom) { Hairline() }
         .onAppear {
             loadedNotes = viewModel.person.nextTouchNotes ?? ""
             nextTouchNotesText = loadedNotes
@@ -94,6 +76,39 @@ struct PersonConversationContextCard: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { draft.flush() }
+        }
+    }
+
+    /// The same inline field as before (3-6 lines, scrolls inside, draft
+    /// autosave), restyled: New York italic on paper, no fill (P19).
+    private var notesField: some View {
+        TextField(
+            "For next time",
+            text: $nextTouchNotesText,
+            prompt: Text("What to talk about next time").foregroundStyle(DS.Colors.secondaryText),
+            axis: .vertical
+        )
+        .font(DS.Typography.psNote)
+        .foregroundStyle(DS.Colors.primaryText)
+        .lineLimit(3...6)
+        .frame(minHeight: DS.Spacing.tapTarget, alignment: .topLeading)
+        .focused($isNextTouchNotesFocused)
+        .onChange(of: nextTouchNotesText) { oldValue, newValue in
+            let normalized = Self.normalizedEdit(newValue, previous: oldValue, loaded: loadedNotes)
+            guard normalized == newValue else {
+                nextTouchNotesText = normalized
+                return
+            }
+            draft.update(newValue)
+        }
+        .onChange(of: isNextTouchNotesFocused) { _, focused in
+            if !focused { draft.flush() }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done", action: endEditing)
+            }
         }
     }
 
