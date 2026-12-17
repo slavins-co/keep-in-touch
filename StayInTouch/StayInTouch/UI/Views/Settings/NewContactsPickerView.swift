@@ -9,7 +9,6 @@ import SwiftUI
 
 struct NewContactsPickerView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var purchaseManager: PurchaseManager
 
     let contacts: [ContactSummary]
@@ -26,6 +25,11 @@ struct NewContactsPickerView: View {
     @State private var paywallTrigger: PaywallTrigger?
 
     private var groupedContacts: [(String, [ContactSummary])] {
+        Self.groupedContacts(contacts, searchText: searchText)
+    }
+
+    /// Name search, then A-Z sections with "#" last, each sorted by name.
+    nonisolated static func groupedContacts(_ contacts: [ContactSummary], searchText: String) -> [(String, [ContactSummary])] {
         let filtered = searchText.isEmpty ? contacts : contacts.filter { contact in
             contact.displayName.localizedCaseInsensitiveContains(searchText)
         }
@@ -46,37 +50,24 @@ struct NewContactsPickerView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                TextField("Search contacts...", text: $searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.horizontal)
-                    .padding(.vertical, DS.Spacing.sm)
-
-                ScrollViewReader { proxy in
-                    HStack(spacing: 0) {
-                        List(selection: $selection) {
-                            ForEach(groupedContacts, id: \.0) { section in
-                                Section(header: Text(section.0).id(section.0)) {
-                                    ForEach(section.1, id: \.identifier) { contact in
-                                        HStack {
-                                            Text(contact.displayName)
-                                            Spacer()
-                                        }
-                                    }
-                                }
+            let sections = groupedContacts
+            List(selection: $selection) {
+                ForEach(sections, id: \.0) { section in
+                    Section(header: Text(section.0)) {
+                        ForEach(section.1, id: \.identifier) { contact in
+                            HStack {
+                                Text(contact.displayName)
+                                Spacer()
                             }
                         }
-                        .listStyle(.plain)
-
-                        SectionIndexView(sections: groupedContacts.map { $0.0 }) { section in
-                            MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) {
-                                proxy.scrollTo(section, anchor: .top)
-                            }
-                        }
-                        .padding(.trailing, 4)
                     }
+                    .sectionIndexLabel(section.0)
                 }
             }
+            .listStyle(.plain)
+            // The system A-Z index (P30), hidden with one section.
+            .listSectionIndexVisibility(SectionIndex.visibility(sectionCount: sections.count))
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
             .navigationTitle("Add contacts")
             .environment(\.editMode, .constant(.active))
             .toolbar {
