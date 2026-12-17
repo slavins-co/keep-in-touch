@@ -19,6 +19,8 @@ struct PersonHeroSection: View {
     /// Reports whether the name is on screen, so the inline navigation
     /// title can appear only once it has scrolled away.
     var onNameVisibilityChange: (Bool) -> Void = { _ in }
+    /// True while the postmark is landing (P37).
+    var postmarkIsLanding = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -66,7 +68,8 @@ struct PersonHeroSection: View {
             displayName: viewModel.person.displayName,
             avatarColor: viewModel.person.avatarColor,
             width: StampSize.detail.width(scaled: scaledStampWidth),
-            postmark: viewModel.postmark
+            postmark: viewModel.shownPostmark,
+            isLanding: postmarkIsLanding
         )
     }
 
@@ -113,7 +116,7 @@ struct PersonHeroSection: View {
     }
 
     private var statusLines: StatusLines {
-        Self.statusLines(for: viewModel.person, cadence: viewModel.cadence, referenceDate: Date())
+        Self.statusLines(for: viewModel.shownStatusPerson, cadence: viewModel.cadence, referenceDate: Date())
     }
 
     // MARK: - Status (#407, P17)

@@ -197,6 +197,53 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         PostmarkContent.newest(in: touchEvents)
     }
 
+    /// P37: what the title block shows before a pending landing plays. A
+    /// display snapshot only: every write still reads `person`.
+    private struct HeldPostmark: Equatable {
+        let postmark: PostmarkContent?
+        let person: Person
+    }
+
+    /// Set when the log sheet saves; the stamp keeps the previous postmark
+    /// until the sheet has closed and the landing starts.
+    @Published private var heldPostmark: HeldPostmark?
+
+    var hasPendingLanding: Bool { heldPostmark != nil }
+
+    /// What the stamp shows: during a pending landing, the postmark from
+    /// before the log; otherwise the newest touch's.
+    var shownPostmark: PostmarkContent? {
+        if let heldPostmark { return heldPostmark.postmark }
+        return postmark
+    }
+
+    /// The person the status lines describe: during a pending landing, as
+    /// they were before the log, so their change in place starts with the
+    /// landing rather than under the closing sheet.
+    var shownStatusPerson: Person {
+        heldPostmark?.person ?? person
+    }
+
+    /// The log sheet's save (P37). Writes now (I2); on success the landing
+    /// waits for the sheet's `onDismiss`. Quick actions use `saveNewTouch`
+    /// and never land (I4).
+    @discardableResult
+    func logTouchFromSheet(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) -> Bool {
+        let before = HeldPostmark(postmark: postmark, person: person)
+        guard logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) else { return false }
+        heldPostmark = before
+        return true
+    }
+
+    /// Releases a pending landing, so the stamp switches to the new postmark.
+    /// Returns true when one was pending: the caller animates the switch.
+    @discardableResult
+    func startPendingLanding() -> Bool {
+        guard heldPostmark != nil else { return false }
+        heldPostmark = nil
+        return true
+    }
+
     func setBirthday(_ birthday: Birthday?) {
         if isPreview { return }
         var updated = person

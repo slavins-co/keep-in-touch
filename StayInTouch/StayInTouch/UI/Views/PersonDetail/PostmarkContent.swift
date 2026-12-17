@@ -12,7 +12,7 @@
 
 import Foundation
 
-struct PostmarkContent: Equatable, Sendable {
+struct PostmarkContent: Hashable, Sendable {
     /// Uppercased method word: "TEXT", "IN PERSON".
     let method: String
     /// Uppercased date: "NOV 21" this calendar year, "NOV 2025" before it.

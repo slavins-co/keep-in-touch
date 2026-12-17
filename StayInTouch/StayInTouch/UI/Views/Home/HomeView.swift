@@ -192,7 +192,6 @@ struct HomeView: View {
         .scrollContentBackground(.hidden)
         .background(DS.Colors.paper)
         .environment(\.defaultMinListRowHeight, 0)
-        .sensoryFeedback(.selection, trigger: selectionCoordinator.selection)
         .overlay {
             if !hasAnyPeople && isSearching {
                 ContentUnavailableView.search

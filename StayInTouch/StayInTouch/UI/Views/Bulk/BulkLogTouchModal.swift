@@ -125,6 +125,7 @@ struct BulkLogTouchModal: View {
             .toolbar(removing: .title)
             .toolbar { toolbarContent }
         }
+        .sensoryFeedback(.error, trigger: showSaveFailed) { _, failed in failed }
         .alert("Couldn't save", isPresented: $showSaveFailed) {
             Button("OK", role: .cancel) {}
         } message: {
