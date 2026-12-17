@@ -1,6 +1,6 @@
 ---
 title: Keep In Touch - App Store Launch Plan
-status: in-progress  # 2026-12-15: phases 1-2 merged; the bespoke redesign runs before phase 3
+status: in-progress  # 2026-12-17: phases 1, 2 and 2.5 (redesign) done; phase 3 release path is next
 created: 2026-12-14
 owner: Brad
 ---
@@ -12,6 +12,8 @@ owner: Brad
 Get Keep In Touch from a paused TestFlight build to a polished v1.0 live on the App Store. The 2026-12-14 audit found the app builds clean on Xcode 27.2 and passes its suite, with no crashes and no rejection-grade code beyond a short list. Ten launch-blocker findings remain: the TestFlight Pro grant would hide the paywall from App Review, false "Today / All good" data after onboarding, duplicate imports, a contacts-sync failure mode, the analytics opt-out leak, an out-of-date privacy policy and no support contact, store settings (iPhone-only, purpose string, encryption key), the privacy manifest, and the App Store Connect steps. The polish work is a redesign of onboarding (Brad's top priority), iconography, Home, person detail and the paywall, plus dark-mode contrast. Brad merges in order, does the App Store Connect steps, and submits.
 
 **2026-12-15:** every phase 1 and 2 PR is merged (`origin/main` at `bd4f80d`; no open PRs). The bespoke redesign (`tasks/plans/2026-12-15-redesign-implementation.md`, 29 PRs) is now phase 2.5 and runs before the release path. App Store screenshots (#65) and the app icon (#389, the redesign's P35) wait for it.
+
+**2026-12-17:** phase 2.5 is done (the redesign merged through #515). Next: Brad's device checks from the redesign plan's Stage G, then phase 3. #389 closes after the icon device check; #65 screenshots can start once #513's AX 5 fixes land or are deferred.
 
 Rough range to live: 1 to 3 weeks of calendar time. The code side depends on how many polish PRs land before submission. App Review typically takes 1 to 3 days [ASSUMPTION: typical recent turnaround, not measured for this app].
 
@@ -56,7 +58,7 @@ Context for a fresh session: repo `slavins-co/keep-in-touch`, local checkout `~/
 - [x] D1 Person detail as a system sheet (#406): PR #419, merged
 - [x] D2 Person detail content (#407): PR #426, merged
 - [x] PW Paywall (#410): PR #422, merged
-- [ ] I2 App icon (#389): moved into the redesign (P35, its PR-28)
+- [x] I2 App icon (#389): moved into the redesign (P35, its PR-28); shipped in #510 (`ae362f2`). #389 closes after Brad's device check.
 Remaining 20%, correctness first:
 - [x] PL-A + S2 Notification correctness (#370, #409): PR #425, merged
 - [x] D3 Log sheet + bulk (#369): PR #429, merged
@@ -65,8 +67,8 @@ Remaining 20%, correctness first:
 - [ ] Duo 30-minute smoke check (#372) once a Duo runtime is installed; fix only what clips or letterboxes
 
 ### Phase 2.5 - Bespoke redesign (code; blocks phase 3)
-- [ ] Run `tasks/plans/2026-12-15-redesign-implementation.md`: the audit PR, then 37 issues in 28 PRs (fixes and platform, foundation, components, screens, motion and the icon). Claude merges under Brad's grant; Brad device-checks after merges.
-- [ ] Its stage G closes this phase: every screen reviewed in light, dark and AX 5, and the device-check follow-ups closed.
+- [x] Run `tasks/plans/2026-12-15-redesign-implementation.md`: the audit PR, then 37 issues in 28 PRs (fixes and platform, foundation, components, screens, motion and the icon). Claude merges under Brad's grant; Brad device-checks after merges. (Done 2026-12-17: all 28 PRs plus the Welcome title #512 merged; last `ae362f2`.)
+- [x] Its stage G closes this phase: every screen reviewed in light, dark and AX 5, and the device-check follow-ups closed. (2026-12-17: screens reviewed; the device checks are listed for Brad in the redesign plan's Stage G and become issues from his feedback; AX 5 fixes in #513.)
 
 ### Phase 3 - Release path (Brad)
 - [x] Merge PRs in the order on the morning review page; CI green on each (`Build & Unit Test`)

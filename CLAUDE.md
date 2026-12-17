@@ -14,7 +14,7 @@ Privacy-first iOS app that tracks "last touch" dates, organizes contacts into SL
 ## Key Documents
 
 - **[FINAL-PRD.md](./FINAL-PRD.md)** - Complete product requirements
-- **[Figma Mockup](./Figma%20Mockup/)** - Reference UI patterns
+- **[design/DESIGN.md](./design/DESIGN.md)** - The UI reference: tokens, components, screens and voice (with `design/motion.md`). The old `Figma Mockup/` folder predates the redesign and no longer reflects the app.
 
 ## Build & Test
 
@@ -105,7 +105,7 @@ Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotificatio
 
 ## Testing
 
-- **Unit tests** (722 `func test` across StayInTouchTests; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
+- **Unit tests** (1207 `func test` across StayInTouchTests as of 2026-12-17; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
 - **UI tests**: 3 launch-only smoke/perf tests (`-uiTesting` flag → in-memory store). Flow coverage (onboarding, log touch) does NOT exist yet - planned, see tasks/ARCHITECTURE-REVIEW.md step A5
 - **Manual QA**: See FINAL-PRD.md section 7
 

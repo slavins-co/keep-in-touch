@@ -33,9 +33,9 @@ enum Motion {
 4. **Always interruptible.** Don't sequence with `DispatchQueue.asyncAfter` or a `Task.sleep` sized to an animation (the onboarding finish did until #448); use `withAnimation(_:completionCriteria:_:completion:)`, `PhaseAnimator` or `KeyframeAnimator`. Never block input during a transition.
 5. **Gestures track the finger 1:1** (`.interactiveSpring` while dragging), then hand their velocity to a spring on release. Home's swipe to log is the system's and already does this.
 6. **Spatial continuity.** Person detail is a sheet, so it opens and closes as a system sheet. No zoom from the row is proposed. For in-screen morphs, use `matchedGeometryEffect` with one visible source per id. Exit the way you entered.
-7. **Change in place.** Numbers use `.contentTransition(.numericText())` with `Motion.quick`: the days column after a log, the detail status lines (today), the contact picker count (today). Symbols use `.contentTransition(.symbolEffect(.replace))`.
+7. **Change in place.** Numbers use `.contentTransition(.numericText())` with `Motion.quick`: the days column after a log, the detail status lines, the contact picker count. Symbols use `.contentTransition(.symbolEffect(.replace))`.
 8. **Liquid Glass (iOS 26+):** system components first: toolbars, sheets, the tab bar and the scroll-edge effect under `safeAreaBar`. The app adds no custom glass in this spec.
-9. **Haptics** fire at the moment that causes them, never on their own, and only after the write succeeds (I2). `sensoryFeedback`: `.selection` for ticks, `.impact` for a snap or commit, `.success` or `.error` for an outcome. On person detail the postmark's `.impact(weight: .medium)` replaces today's `Haptics.success()` in the log path, so one log gives one haptic.
+9. **Haptics** fire at the moment that causes them, never on their own, and only after the write succeeds (I2). `sensoryFeedback`: `.selection` for ticks, `.impact` for a snap or commit, `.success` or `.error` for an outcome. On person detail the postmark's `.impact(weight: .medium)` is the log path's only haptic (it replaced `Haptics.success()` in #473), so one log gives one haptic.
 10. **Reduce Motion ships in the same change.** Large motion becomes a `Motion.fade` cross-fade or nothing, and symbol effects use `.symbolEffectsRemoved(reduceMotion)`. The toasts, the select-mode bar, contact settings expand and (since #448) the quick-action Undo and import toasts (one toast since #452) fade (opacity only, `Motion.fade`) with Reduce Motion on, through `MotionPolicy.transition(edge:reduceMotion:)` and `.motion(_:value:fadeWhenReduced: true)`; without `fadeWhenReduced` a change simply appears. System sheets, the navigation push and swipe actions keep their system timing with Reduce Motion on (stock, not ours to change). Check system transitions with Reduce Motion on; don't assume.
 11. **One entrance per screen**, at most 250 ms as perceived. Working screens get no staggered chains. None is proposed.
 12. **Done means recorded.** Record the flow, take frames at its start, middle and end, record one more run with a tap mid-transition, then repeat with Reduce Motion on (recipe below). Frame review is a smoke test for broken or jumpy motion. It doesn't judge feel.
@@ -57,7 +57,7 @@ Shipped in #473 (`PostmarkLanding` in `CancelledStampView.swift`; the hold in `P
 
 ## Flows
 
-"Today" is what `main` ships; "Proposed" rows change it.
+The table describes what `main` ships after the redesign (`ae362f2`, 2026-12-17). "Today" in the Status column means shipped, with the PR that shipped it.
 
 | Flow | Motion | Job | Token | Reduce Motion | Status |
 |---|---|---|---|---|---|

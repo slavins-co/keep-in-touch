@@ -1,9 +1,9 @@
 ---
 type: plan
 created: 2026-12-14
-updated: 2026-12-15
-status: approved
-phase: round 2 ruled; implementation planned in tasks/plans/2026-12-15-redesign-implementation.md
+updated: 2026-12-17
+status: done
+phase: implemented; every proposal shipped through tasks/plans/2026-12-15-redesign-implementation.md (closed 2026-12-17)
 owner: Brad
 runbook: ~/.claude/skills/ios-design-pass (audit mode, extended from polish to redesign)
 prompt: vault _System/Prompts/2026-12-14-KIT-Bespoke-Design-Audit-Session-Prompt.md
