@@ -19,6 +19,8 @@ struct EditTouchModal: View {
     @State private var notes: String
     @State private var selectedTimeOfDay: TimeOfDay?
     @State private var showDeleteConfirm: Bool
+    private let startingDraft: TouchDraft
+    private let confirmingDiscard: Bool
 
     /// `confirmingDelete` opens with the delete dialog up (previews).
     init(
@@ -26,7 +28,8 @@ struct EditTouchModal: View {
         touch: TouchEvent,
         onSave: @escaping (TouchMethod, String?, TimeOfDay?) -> Void,
         onDelete: (() -> Void)? = nil,
-        confirmingDelete: Bool = false
+        confirmingDelete: Bool = false,
+        confirmingDiscard: Bool = false
     ) {
         self.person = person
         self.touch = touch
@@ -36,6 +39,8 @@ struct EditTouchModal: View {
         _notes = State(initialValue: touch.notes ?? "")
         _selectedTimeOfDay = State(initialValue: touch.timeOfDay)
         _showDeleteConfirm = State(initialValue: confirmingDelete && onDelete != nil)
+        startingDraft = Self.startingDraft(for: touch)
+        self.confirmingDiscard = confirmingDiscard
     }
 
     var body: some View {
@@ -82,7 +87,7 @@ struct EditTouchModal: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    DiscardGuardedCancelButton(isDirty: isDirty, confirming: confirmingDiscard) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -93,5 +98,15 @@ struct EditTouchModal: View {
                 }
             }
         }
+        .interactiveDismissDisabled(isDirty)
+    }
+
+    /// A changed method, notes or time of day (P16). The date can't change (I3).
+    private var isDirty: Bool {
+        TouchDraft(method: selectedMethod, notes: notes, date: nil, timeOfDay: selectedTimeOfDay) != startingDraft
+    }
+
+    static func startingDraft(for touch: TouchEvent) -> TouchDraft {
+        TouchDraft(method: touch.method, notes: touch.notes ?? "", date: nil, timeOfDay: touch.timeOfDay)
     }
 }

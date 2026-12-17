@@ -55,7 +55,13 @@ struct BulkLogTouchModal: View {
     @State private var touchDate: Date
     @State private var selectedTimeOfDay: TimeOfDay?
     @State private var showSaveFailed = false
+    /// How the form opened (P16). The chips aren't part of it: removing one
+    /// already updates the selection behind the sheet.
+    private let startingDraft: TouchDraft
+    private let confirmingDiscard: Bool
 
+    /// `typedNotes` and `confirmingDiscard` open the sheet already edited,
+    /// with the discard dialog up (previews).
     init(
         people: [Person],
         initialMethod: TouchMethod = .irl,
@@ -63,6 +69,8 @@ struct BulkLogTouchModal: View {
         initialDate: Date = Date(),
         initialTimeOfDay: TimeOfDay? = nil,
         isBatchEdit: Bool = false,
+        typedNotes: String? = nil,
+        confirmingDiscard: Bool = false,
         onSave: @escaping (TouchMethod, String?, Date, TimeOfDay?, [UUID]) -> Bool,
         onRemove: @escaping (UUID) -> Void
     ) {
@@ -76,9 +84,24 @@ struct BulkLogTouchModal: View {
         self.onRemove = onRemove
         _people = State(initialValue: people)
         _selectedMethod = State(initialValue: initialMethod)
-        _notes = State(initialValue: initialNotes)
+        _notes = State(initialValue: typedNotes ?? initialNotes)
         _touchDate = State(initialValue: initialDate)
         _selectedTimeOfDay = State(initialValue: initialTimeOfDay)
+        self.confirmingDiscard = confirmingDiscard
+        startingDraft = Self.startingDraft(
+            method: initialMethod, notes: initialNotes, date: initialDate, timeOfDay: initialTimeOfDay
+        )
+    }
+
+    /// A changed method, notes, date or time of day (P16).
+    private var isDirty: Bool {
+        TouchDraft(method: selectedMethod, notes: notes, date: touchDate, timeOfDay: selectedTimeOfDay) != startingDraft
+    }
+
+    /// New, the sheet opens on In person and today (I2); a batch edit opens
+    /// on the batch it replaces.
+    static func startingDraft(method: TouchMethod, notes: String, date: Date, timeOfDay: TimeOfDay?) -> TouchDraft {
+        TouchDraft(method: method, notes: notes, date: date, timeOfDay: timeOfDay)
     }
 
     private var title: String { BulkLogCopy.title(isBatchEdit: isBatchEdit) }
@@ -108,12 +131,13 @@ struct BulkLogTouchModal: View {
             Text("Your selection is still here. Try again.")
         }
         .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(isDirty)
     }
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { dismiss() }
+            DiscardGuardedCancelButton(isDirty: isDirty, confirming: confirmingDiscard) { dismiss() }
         }
         ToolbarItem(placement: .confirmationAction) {
             Button(BulkLogCopy.confirmTitle(isBatchEdit: isBatchEdit)) {
