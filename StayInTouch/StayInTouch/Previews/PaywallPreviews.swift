@@ -9,6 +9,8 @@
 //  - PW2 also covers PW9 (copy blocks) and PW8 (the iOS 26+ close role; the
 //    pre-26 xmark label cannot render on this SDK).
 //  - PW4 and PW5 are split by sub-state: each variant has its own preview.
+//  - PW5 also renders at AX 5 (#466): the pinned purchase block keeps the
+//    status line above the price in view.
 //  - Skipped: PW6 (auto-dismiss on unlock leaves no frame), PW10 (presenter
 //    sources, not a paywall render), PW11 (Beta archive never shows it).
 //
@@ -140,5 +142,17 @@ private struct PaywallStage: View {
 #Preview("Paywall, Bold Text, price loaded") {
     PaywallStage()
         .previewBoldText()
+}
+
+// P24 (#466): the purchase block stays pinned at accessibility sizes, so the
+// status line, the price and Restore are in view without scrolling.
+#Preview("Paywall, PW5 waiting for approval at AX 5") {
+    PaywallStage(gateway: ScriptedGateway(purchaseOutcome: .pending), action: .buy)
+        .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Paywall, PW5 purchase could not be completed at AX 5") {
+    PaywallStage(gateway: ScriptedGateway(purchaseOutcome: .fails), action: .buy)
+        .dynamicTypeSize(.accessibility5)
 }
 #endif
