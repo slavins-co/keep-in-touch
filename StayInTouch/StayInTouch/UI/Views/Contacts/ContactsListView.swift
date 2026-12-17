@@ -32,6 +32,7 @@ struct ContactsListView: View {
                         Button(selectionCoordinator.isSelectMode ? "Done" : "Select") {
                             toggleSelectMode()
                         }
+                        .fontWeight(selectionCoordinator.isSelectMode ? .semibold : nil)
                         .disabled(viewModel.allPeople.isEmpty && !selectionCoordinator.isSelectMode)
                         .accessibilityHint(selectionCoordinator.isSelectMode
                                            ? "Leaves selection without logging"
@@ -127,9 +128,10 @@ struct ContactsListView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityHint(inSelectMode
-                                                   ? "Toggles selection"
-                                                   : "Opens contact details")
+                                .selectModeAccessibility(
+                                    isSelecting: inSelectMode,
+                                    isSelected: selectionCoordinator.contains(person.id)
+                                )
                                 .simultaneousGesture(
                                     LongPressGesture(minimumDuration: 0.4).onEnded { _ in
                                         if !selectionCoordinator.isSelectMode {

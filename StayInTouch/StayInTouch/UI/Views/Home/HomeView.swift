@@ -7,7 +7,7 @@
 //  Home shell (#382): a plain register list on paper (P10, #455) led by the
 //  headline block or the filter line (P9, #456), sentence-case section
 //  labels, a toolbar filter menu, system search, swipe-to-log (#34) and
-//  native multi-select for bulk log. With no one to list, a leading empty
+//  select mode for bulk log (P12, #457: the row's own check, no row fill). With no one to list, a leading empty
 //  block replaces the list (P11, #456).
 //
 
@@ -153,7 +153,7 @@ struct HomeView: View {
         let groupsById = viewModel.groupsById
         let isSelecting = selectionCoordinator.isSelectMode
 
-        return List(selection: $selectionCoordinator.selection) {
+        return List {
             if isSelecting && !recentGroups.isEmpty {
                 RecentGroupsSection(
                     groups: recentGroups,
@@ -163,7 +163,6 @@ struct HomeView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(DS.Colors.paper)
                 .listRowSeparator(.hidden)
-                .selectionDisabled()
             }
 
             if !isSelecting {
@@ -175,8 +174,7 @@ struct HomeView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: Self.edge, bottom: DS.Spacing.xxl, trailing: Self.edge))
                     .listRowBackground(DS.Colors.paper)
                     .listRowSeparator(.hidden)
-                    .selectionDisabled()
-            }
+                }
 
             let sections = visibleSections
             ForEach(Array(sections.enumerated()), id: \.element.anchor) { index, section in
@@ -194,7 +192,6 @@ struct HomeView: View {
         .scrollContentBackground(.hidden)
         .background(DS.Colors.paper)
         .environment(\.defaultMinListRowHeight, 0)
-        .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
         .sensoryFeedback(.selection, trigger: selectionCoordinator.selection)
         .overlay {
             if !hasAnyPeople && isSearching {
@@ -253,7 +250,6 @@ struct HomeView: View {
             .listRowInsets(EdgeInsets(top: top, leading: Self.edge, bottom: DS.Spacing.xs, trailing: Self.edge))
             .listRowBackground(DS.Colors.paper)
             .listRowSeparator(.hidden)
-            .selectionDisabled()
     }
 
     // MARK: - Top block (P9)
@@ -287,13 +283,11 @@ struct HomeView: View {
                 .listRowInsets(EdgeInsets(top: DS.Spacing.xs, leading: Self.edge, bottom: DS.Spacing.xxl, trailing: Self.edge))
                 .listRowBackground(DS.Colors.paper)
                 .listRowSeparator(.hidden)
-                .selectionDisabled()
         case let .filter(summary):
             filterLine(summary)
                 .listRowInsets(EdgeInsets(top: 0, leading: Self.edge, bottom: DS.Spacing.lg, trailing: Self.edge))
                 .listRowBackground(DS.Colors.paper)
                 .listRowSeparator(.hidden)
-                .selectionDisabled()
         case .none:
             EmptyView()
         }
@@ -325,37 +319,32 @@ struct HomeView: View {
         cadencesById: [UUID: Cadence],
         groupsById: [UUID: Group]
     ) -> some View {
+        let isSelecting = selectionCoordinator.isSelectMode
+        let isSelected = selectionCoordinator.contains(person.id)
         let card = RegisterRow(
             person: person,
             rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
             groups: person.groupIds.compactMap { groupsById[$0] },
-            showsGroups: viewModel.showsRowGroups
+            showsGroups: viewModel.showsRowGroups,
+            isSelected: isSelecting ? isSelected : nil
         )
 
-        // In select mode the List owns taps (native checkmarks); outside it
-        // a tap opens the person. No `if` inside `.swipeActions` (lesson).
-        return SwiftUI.Group {
-            if selectionCoordinator.isSelectMode {
-                card
+        // In select mode a tap toggles the row's check (P12); outside it a
+        // tap opens the person.
+        return Button {
+            if isSelecting {
+                selectionCoordinator.toggle(person.id)
             } else {
-                Button {
-                    selectPerson(person)
-                } label: {
-                    card
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens contact details")
+                selectPerson(person)
             }
+        } label: {
+            card
         }
-        .tag(person.id)
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button("Log", systemImage: Symbols.done) {
-                personToLog = person
-            }
-            .tint(DS.Colors.accent)
-        }
+        .buttonStyle(.plain)
+        .selectModeAccessibility(isSelecting: isSelecting, isSelected: isSelected)
+        .modifier(LogSwipe(isEnabled: !isSelecting) { personToLog = person })
         // Single-person actions are off during multi-select, so a catch-up
-        // being batch-logged can't also be logged on its own.
+        // being batch-logged can't also be logged on its own (I5).
         .contextMenu {
             if !selectionCoordinator.isSelectMode {
                 Button("Log", systemImage: Symbols.done) {
@@ -468,6 +457,7 @@ struct HomeView: View {
             Button(selectionCoordinator.isSelectMode ? "Done" : "Select") {
                 toggleSelectMode()
             }
+            .fontWeight(selectionCoordinator.isSelectMode ? .semibold : nil)
             .disabled(viewModel.allPeople.isEmpty && !selectionCoordinator.isSelectMode)
             .accessibilityHint(selectionCoordinator.isSelectMode
                                ? "Leaves selection without logging"
@@ -549,6 +539,26 @@ struct HomeView: View {
             } else {
                 ToastCenter.shared.show(ContactAccessAlerts.noNewContactsMessage)
             }
+        }
+    }
+}
+
+/// The leading full swipe "Log" (I5). Off in select mode, as the system's
+/// edit mode turned it off before P12. The condition sits outside
+/// `.swipeActions`: an `if` inside its builder kills the gesture on every
+/// row (lesson).
+private struct LogSwipe: ViewModifier {
+    let isEnabled: Bool
+    let log: () -> Void
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button("Log", systemImage: Symbols.done, action: log)
+                    .tint(DS.Colors.accent)
+            }
+        } else {
+            content
         }
     }
 }

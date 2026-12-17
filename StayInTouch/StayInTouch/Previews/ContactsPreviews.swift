@@ -17,17 +17,14 @@ import SwiftUI
 private struct ContactsStateScreen: View {
     @StateObject private var viewModel: HomeViewModel
     @StateObject private var selection: SelectionCoordinator
-    private let showsActionBar: Bool
     private let showsRecent: Bool
 
     init(
         context: PreviewContext,
         showsRecent: Bool = false,
-        showsActionBar: Bool = false,
         configure: @escaping @MainActor (HomeViewModel, SelectionCoordinator) -> Void = { _, _ in }
     ) {
         self.showsRecent = showsRecent
-        self.showsActionBar = showsActionBar
         let coordinator = SelectionCoordinator()
         _selection = StateObject(wrappedValue: coordinator)
         _viewModel = StateObject(wrappedValue: {
@@ -51,17 +48,12 @@ private struct ContactsStateScreen: View {
         TabView(selection: .constant(1)) {
             Text("Home").tabItem { Label("Home", systemImage: "house") }.tag(0)
             ContactsListView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: recentGroups, selectPerson: { _ in })
+                .selectionCommitBar(selection, onCommit: {})
                 .tabItem { Label("Contacts", systemImage: "person.2") }
                 .tag(1)
             Text("Settings").tabItem { Label("Settings", systemImage: "gearshape") }.tag(2)
         }
         .tint(DS.Colors.accent)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsActionBar {
-                SelectionActionBar(count: selection.count, onCancel: {}, onCommit: {})
-                    .padding(.bottom, 49)
-            }
-        }
     }
 }
 
@@ -74,11 +66,10 @@ private let longNameSpec = PreviewSpec(
 private func contactsScreen(
     _ specs: [PreviewSpec],
     showsRecent: Bool = false,
-    showsActionBar: Bool = false,
     configure: @escaping @MainActor (HomeViewModel, SelectionCoordinator) -> Void = { _, _ in }
 ) -> some View {
     PreviewHost(specs: specs) { context in
-        ContactsStateScreen(context: context, showsRecent: showsRecent, showsActionBar: showsActionBar, configure: configure)
+        ContactsStateScreen(context: context, showsRecent: showsRecent, configure: configure)
     }
 }
 
@@ -96,11 +87,19 @@ private func contactsScreen(
     contactsScreen(PreviewFixtures.allSpecs)
 }
 
-#Preview("Contacts, C5 select mode, recent groups, action bar") {
-    contactsScreen(PreviewFixtures.allSpecs, showsRecent: true, showsActionBar: true) { model, coordinator in
+#Preview("Contacts, C5 select mode, recent groups, commit bar") {
+    contactsScreen(PreviewFixtures.allSpecs, showsRecent: true) { model, coordinator in
         coordinator.enter(origin: .people)
         coordinator.selection = Set(model.allPeople.prefix(3).map(\.id))
     }
+}
+
+#Preview("Contacts, C5 select mode, recent groups, AX5") {
+    contactsScreen(PreviewFixtures.allSpecs, showsRecent: true) { model, coordinator in
+        coordinator.enter(origin: .people)
+        coordinator.selection = Set(model.allPeople.prefix(3).map(\.id))
+    }
+    .dynamicTypeSize(.accessibility5)
 }
 
 #Preview("Contacts, C6 Dynamic Type xLarge, long name") {
