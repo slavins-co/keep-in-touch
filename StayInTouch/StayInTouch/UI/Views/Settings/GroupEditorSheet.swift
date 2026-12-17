@@ -70,6 +70,7 @@ struct GroupEditorSheet: View {
             }
         }
         .navigationTitle(group == nil ? "New group" : "Edit group")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Save") { handleSave() }

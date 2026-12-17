@@ -10,8 +10,11 @@
 import Foundation
 
 /// Settings sections, top to bottom. Pro sits near the bottom, above About.
+/// "Reset last contact dates" has its own section after People (P26), set
+/// apart from the navigation rows because it rewrites every last touch.
 enum SettingsSection: CaseIterable {
     case people
+    case reset
     case general
     case help
     case pro
@@ -70,6 +73,20 @@ enum SettingsProRow {
     /// loaded, otherwise nothing.
     static func trailingText(isPro: Bool, displayPrice: String?) -> String? {
         isPro ? "Active" : displayPrice
+    }
+}
+
+/// The Reset section's one row (P26). Its confirmation stays (I19).
+enum SettingsResetRow {
+    static let title = "Reset last contact dates…"
+    static let footer = "Everyone starts fresh from today. History is kept."
+}
+
+/// Copy for the Manage lists (P28).
+enum ManageListText {
+    /// "until Dec 20", with the year only when it isn't this year.
+    static func snoozedUntil(_ date: Date, relativeTo now: Date = Date(), calendar: Calendar = .current) -> String {
+        "until \(date.shortDisplay(relativeTo: now, calendar: calendar))"
     }
 }
 
