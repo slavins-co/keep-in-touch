@@ -31,7 +31,7 @@ struct DataSettingsView: View {
             privacySection
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Data & Privacy")
+        .navigationTitle("Data & privacy")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $shareItem) { item in
             ShareSheet(items: item.urls) {

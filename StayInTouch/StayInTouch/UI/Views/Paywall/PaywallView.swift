@@ -28,6 +28,8 @@ struct PaywallView: View {
 
     @EnvironmentObject private var purchaseManager: PurchaseManager
     @Environment(\.dismiss) private var dismiss
+    /// One column for the feature glyphs, so the three lines share a leading edge.
+    @ScaledMetric(relativeTo: .body) private var featureIconWidth: CGFloat = 28
 
     private let leadFeatures: [(icon: String, text: LocalizedStringKey)] = [
         ("infinity", "Everyone who matters, no 12-person limit"),
@@ -106,9 +108,15 @@ struct PaywallView: View {
     private var features: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.cardPadding) {
             ForEach(leadFeatures, id: \.icon) { feature in
-                InfoLabel(feature.text, systemImage: feature.icon)
-                    .font(DS.Typography.body)
-                    .foregroundStyle(DS.Colors.primaryText)
+                Label {
+                    Text(feature.text)
+                } icon: {
+                    Image(systemName: feature.icon)
+                        .foregroundStyle(DS.Colors.secondaryText)
+                        .frame(width: featureIconWidth)
+                }
+                .font(DS.Typography.body)
+                .foregroundStyle(DS.Colors.primaryText)
             }
 
             Text("Plus backup import, custom frequencies and due dates, pausing people, and the full widget family.")

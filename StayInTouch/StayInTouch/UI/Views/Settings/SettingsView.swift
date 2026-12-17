@@ -256,7 +256,7 @@ struct SettingsView: View {
 
     // MARK: - General
 
-    /// Notifications, Appearance, Stats and Data & Privacy share one
+    /// Notifications, Appearance, Stats and Data & privacy share one
     /// headerless group instead of one-row sections that repeat their header.
     private var generalSection: some View {
         Section {
@@ -291,7 +291,7 @@ struct SettingsView: View {
             NavigationLink {
                 DataSettingsView(viewModel: viewModel)
             } label: {
-                rowLabel("Data & Privacy", systemImage: SettingsSymbol.dataAndPrivacy)
+                rowLabel("Data & privacy", systemImage: SettingsSymbol.dataAndPrivacy)
             }
         }
     }
