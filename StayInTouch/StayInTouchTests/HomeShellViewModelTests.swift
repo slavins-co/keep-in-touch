@@ -214,6 +214,61 @@ final class HomeShellViewModelTests: XCTestCase {
         XCTAssertEqual(vm.allGoodPeople.map(\.id), [person.id])
     }
 
+    // MARK: - Log continuity (P38, #474)
+
+    func testHeldReload_savesNowButKeepsTheListUntilReleased() {
+        let person = TestFactory.makePerson(name: "Overdue One", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        personRepo.people = [person]
+        let vm = makeViewModel()
+        let summaryBefore = vm.summary
+
+        vm.holdReloads()
+        XCTAssertTrue(vm.logTouch(for: person.id, method: .call, notes: nil, date: Date(), timeOfDay: nil))
+        // The listener for `.personDidChange` reloads too; it is held as well.
+        vm.load()
+
+        // The write happened (I2): the event is saved.
+        XCTAssertEqual(touchRepo.savedEvents.count, 1)
+        // The visible list waits for the sheet to close.
+        XCTAssertEqual(vm.overduePeople.map(\.id), [person.id])
+        XCTAssertEqual(vm.summary, summaryBefore)
+        XCTAssertTrue(vm.hasPendingReload)
+
+        XCTAssertTrue(vm.releaseReloads())
+        XCTAssertTrue(vm.overduePeople.isEmpty)
+        XCTAssertEqual(vm.allGoodPeople.map(\.id), [person.id])
+        XCTAssertFalse(vm.hasPendingReload)
+    }
+
+    func testReleaseReloads_withNothingPending_changesNothing() {
+        let person = TestFactory.makePerson(name: "Overdue One", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        personRepo.people = [person]
+        let vm = makeViewModel()
+
+        vm.holdReloads()
+        XCTAssertFalse(vm.releaseReloads(), "a cancelled sheet has nothing to apply")
+        XCTAssertEqual(vm.overduePeople.map(\.id), [person.id])
+    }
+
+    func testFailedLog_leavesNothingPending() {
+        let vm = makeViewModel()
+        vm.holdReloads()
+        XCTAssertFalse(vm.logTouch(for: UUID(), method: .text, notes: nil, date: Date(), timeOfDay: nil))
+        XCTAssertFalse(vm.hasPendingReload)
+        XCTAssertFalse(vm.releaseReloads())
+    }
+
+    func testAfterRelease_loadsApplyAtOnceAgain() {
+        let person = TestFactory.makePerson(name: "Overdue One", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        personRepo.people = [person]
+        let vm = makeViewModel()
+        vm.holdReloads()
+        _ = vm.releaseReloads()
+
+        XCTAssertTrue(vm.logTouch(for: person.id, method: .call, notes: nil, date: Date(), timeOfDay: nil))
+        XCTAssertTrue(vm.overduePeople.isEmpty, "without a hold, a log reloads at once (bulk, intents)")
+    }
+
     func testLogTouch_unknownPerson_returnsFalse() {
         let vm = makeViewModel()
         XCTAssertFalse(vm.logTouch(for: UUID(), method: .text, notes: nil, date: Date(), timeOfDay: nil))

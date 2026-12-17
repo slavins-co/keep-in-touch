@@ -23,6 +23,8 @@ struct HomeHeadlineBlock: View {
                 .font(DS.Typography.homeHeadline)
                 .foregroundStyle(DS.Colors.primaryText)
                 .monospacedDigit()
+                // The count changes in place after a log (P38, rule 7).
+                .contentTransition(.numericText())
                 .fixedSize(horizontal: false, vertical: true)
             if let subline, !dynamicTypeSize.isAccessibilitySize {
                 Text(subline)
