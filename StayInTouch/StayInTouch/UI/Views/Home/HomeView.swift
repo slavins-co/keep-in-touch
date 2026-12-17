@@ -58,7 +58,7 @@ struct HomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: .contactsDidSync)) { _ in
             viewModel.load()
         }
-        .sheet(item: $personToLog) { person in
+        .sheet(item: $personToLog, onDismiss: applyHeldReload) { person in
             LogTouchModal(person: person) { method, notes, date, timeOfDay in
                 logTouch(for: person, method: method, notes: notes, date: date, timeOfDay: timeOfDay)
             }
@@ -466,12 +466,24 @@ struct HomeView: View {
     /// Returns false when the save failed: the sheet then stays open with its
     /// own "Couldn't save" alert and the typed notes (#369).
     private func logTouch(for person: Person, method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay?) -> Bool {
+        // The list update waits for the sheet to close (P38).
+        viewModel.holdReloads()
         guard viewModel.logTouch(for: person.id, method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
+            viewModel.releaseReloads()
             return false
         }
         ToastCenter.shared.show("Logged a connection with \(person.displayName)")
         personToLog = nil
         return true
+    }
+
+    /// P38: once the log sheet has closed, the row moves between sections and
+    /// the numbers change in place, with `Motion.quick` (a fade with Reduce
+    /// Motion on).
+    private func applyHeldReload() {
+        MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion, fadeWhenReduced: true) {
+            _ = viewModel.releaseReloads()
+        }
     }
 
     private func addContactsFromEmptyState() {

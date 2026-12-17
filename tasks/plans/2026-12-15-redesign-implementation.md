@@ -185,7 +185,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | E-15 #469 | Stats and insights | P29 | M | PR-22 ✅ merged #499 `5417239` | C-4 |
 | E-16 #470 | Widgets | P31 | L | PR-23 ✅ merged #501 `3e1c53a` | D-1; New York names (Q6b); I46 untouched |
 | E-17 #471 | Walkthrough card | P32 | M | PR-24 ✅ merged #506 `067f8c0` | C-4 |
-| E-18 #472 | Protect unsaved changes | P16 | M | PR-25 | PR-10, PR-15, PR-17, PR-21 (it touches their editors) |
+| E-18 #472 | Protect unsaved changes | P16 | M | PR-25 ✅ merged #503 `2281341` | PR-10, PR-15, PR-17, PR-21 (it touches their editors) |
 
 ### Stage F: motion and the icon
 | # | Issue | Covers | Size | PR | Depends on |

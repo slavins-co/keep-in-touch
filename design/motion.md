@@ -65,7 +65,7 @@ Proposed, Round 2: everything in this table beyond H4's sentence. The phase A pr
 | Detail status lines after a log | Text changes in place, `numericText` | Feedback | `Motion.quick` | No animation | Today (#448) |
 | Quick action (Message, Call, FaceTime, Email) | The Undo toast arrives from the bottom, above the Log button; the postmark is in place on return | Feedback | `Motion.standard` | Opacity only | Today (#448, #452) |
 | Undo or delete the latest touch | Postmark swaps back | Continuity | `Motion.fade` | Same | Proposed |
-| Log from Home (swipe, context menu, VoiceOver action) | System swipe, log sheet, success haptic, toast; the row moves between sections; the days number changes in place | Feedback | System; `Motion.quick` for the number | System; number not animated | Today, number change proposed |
+| Log from Home (swipe, context menu, VoiceOver action) | System swipe, log sheet, success haptic and toast at save; the list update waits for the sheet's `onDismiss`, then the row moves between sections and the headline count and days number change in place (`numericText`) | Continuity, feedback | System; `Motion.quick` for the move and numbers | `Motion.fade` cross-fade | Today (#474, P38) |
 | Bulk log commit | Sheet closes, success haptic, toast | Feedback | System | System | Today |
 | Enter and leave select mode | Commit bar (in `safeAreaBar`, above the tab bar) from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (#444, #448; the bar's new place since #457) |
 | Open and close person detail | System sheet | Continuity | System | System: same timing with Reduce Motion on | Today |
