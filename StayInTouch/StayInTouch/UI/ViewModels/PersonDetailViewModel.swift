@@ -183,6 +183,12 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         person.birthday ?? contactBirthday
     }
 
+    /// The postmark cancelling the stamp: the newest logged touch, read from
+    /// the events so a fresh start (no event, I19) never moves it (Q1, #454).
+    var postmark: PostmarkContent? {
+        PostmarkContent.newest(in: touchEvents)
+    }
+
     func setBirthday(_ birthday: Birthday?) {
         if isPreview { return }
         var updated = person
