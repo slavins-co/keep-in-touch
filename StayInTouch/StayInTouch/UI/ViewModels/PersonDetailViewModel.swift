@@ -201,6 +201,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// display snapshot only: every write still reads `person`.
     private struct HeldPostmark: Equatable {
         let postmark: PostmarkContent?
+        let eventID: UUID?
         let person: Person
     }
 
@@ -217,6 +218,13 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         return postmark
     }
 
+    /// The identity of the ring on the stamp: the newest touch's id, held
+    /// with the postmark during a pending landing.
+    var shownPostmarkEventID: UUID? {
+        if let heldPostmark { return heldPostmark.eventID }
+        return PostmarkContent.newestEvent(in: touchEvents)?.id
+    }
+
     /// The person the status lines describe: during a pending landing, as
     /// they were before the log, so their change in place starts with the
     /// landing rather than under the closing sheet.
@@ -229,7 +237,11 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// and never land (I4).
     @discardableResult
     func logTouchFromSheet(method: TouchMethod, notes: String?, date: Date, timeOfDay: TimeOfDay? = nil) -> Bool {
-        let before = HeldPostmark(postmark: postmark, person: person)
+        let before = HeldPostmark(
+            postmark: postmark,
+            eventID: PostmarkContent.newestEvent(in: touchEvents)?.id,
+            person: person
+        )
         guard logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) else { return false }
         heldPostmark = before
         return true

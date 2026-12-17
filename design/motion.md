@@ -53,7 +53,7 @@ enum Motion {
 | VoiceOver | The postmark is hidden. The status lines change in place and carry the news. |
 | Interrupted | A tap or scroll during the landing goes through; the spring retargets. Opening the log sheet again mid-landing jumps the postmark to its end state. |
 
-Shipped in #473 (`PostmarkLanding` in `CancelledStampView.swift`; the hold in `PersonDetailViewModel.logTouchFromSheet`). Recordings are in the PR. The status lines wait for the same `onDismiss` (`shownStatusPerson`, a display snapshot).
+Shipped in #473 (`PostmarkLanding` in `CancelledStampView.swift`; the hold in `PersonDetailViewModel.logTouchFromSheet`). Recordings are in the PR. The status lines wait for the same `onDismiss` (`shownStatusPerson`, a display snapshot). On the first-ever log the stamp slides to make room for its first ring, inside the same spring; after that it stays put.
 
 ## Flows
 

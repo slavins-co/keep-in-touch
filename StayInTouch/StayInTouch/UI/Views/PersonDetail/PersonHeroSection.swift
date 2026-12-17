@@ -69,7 +69,8 @@ struct PersonHeroSection: View {
             avatarColor: viewModel.person.avatarColor,
             width: StampSize.detail.width(scaled: scaledStampWidth),
             postmark: viewModel.shownPostmark,
-            isLanding: postmarkIsLanding
+            isLanding: postmarkIsLanding,
+            postmarkEventID: viewModel.shownPostmarkEventID
         )
     }
 

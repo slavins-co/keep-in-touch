@@ -65,6 +65,17 @@ final class PostmarkLandingTests: XCTestCase {
         XCTAssertEqual(sut.shownStatusPerson.lastTouchAt, sut.person.lastTouchAt)
     }
 
+    func test_sameLookingTouch_stillGetsANewRingIdentity() {
+        XCTAssertTrue(sut.logTouchFromSheet(method: .text, notes: nil, date: Date()))
+        sut.startPendingLanding()
+        let first = sut.shownPostmarkEventID
+
+        XCTAssertTrue(sut.logTouchFromSheet(method: .text, notes: nil, date: Date()))
+        XCTAssertEqual(sut.shownPostmarkEventID, first, "held while the sheet closes")
+        sut.startPendingLanding()
+        XCTAssertNotEqual(sut.shownPostmarkEventID, first, "a second TEXT today still lands")
+    }
+
     func test_failedSheetSave_armsNoLanding() {
         touchRepo.saveError = NSError(domain: "test", code: 1)
         XCTAssertFalse(sut.logTouchFromSheet(method: .call, notes: nil, date: Date()))

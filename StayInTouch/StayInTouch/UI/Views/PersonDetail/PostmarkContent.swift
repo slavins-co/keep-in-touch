@@ -27,14 +27,19 @@ struct PostmarkContent: Hashable, Sendable {
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> PostmarkContent? {
-        let newest = events.max { lhs, rhs in
-            lhs.at == rhs.at ? lhs.createdAt < rhs.createdAt : lhs.at < rhs.at
-        }
-        guard let newest else { return nil }
+        guard let newest = newestEvent(in: events) else { return nil }
         return PostmarkContent(
             method: newest.method.displayName.uppercased(with: locale),
             date: dateText(newest.at, now: now, calendar: calendar, locale: locale).uppercased(with: locale)
         )
+    }
+
+    /// The touch the postmark records. Its id gives each landing its own
+    /// ring (P37): two touches can read the same, "TEXT / DEC 17".
+    static func newestEvent(in events: [TouchEvent]) -> TouchEvent? {
+        events.max { lhs, rhs in
+            lhs.at == rhs.at ? lhs.createdAt < rhs.createdAt : lhs.at < rhs.at
+        }
     }
 
     /// "Nov 21" for a date in `now`'s calendar year, "Nov 2025" otherwise.

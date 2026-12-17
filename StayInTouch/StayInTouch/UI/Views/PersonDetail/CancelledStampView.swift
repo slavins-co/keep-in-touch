@@ -21,6 +21,9 @@ struct CancelledStampView: View {
     /// True while the postmark changes because of a landing (P37): the new
     /// ring flies in. Otherwise a change (undo, delete) cross-fades.
     var isLanding = false
+    /// The touch the ring records, so each landing inserts a new ring even
+    /// when two touches read the same. Nil uses the postmark's text.
+    var postmarkEventID: UUID?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -36,7 +39,7 @@ struct CancelledStampView: View {
                 PostmarkView(method: postmark.method, date: postmark.date, size: width * Self.ringScale)
                     // A new identity per postmark, so the old ring fades out
                     // underneath while the new one lands (P37).
-                    .id(postmark)
+                    .id(postmarkEventID.map(AnyHashable.init) ?? AnyHashable(postmark))
                     .transition(PostmarkLanding.transition(
                         isLanding: isLanding,
                         reduceMotion: reduceMotion,
