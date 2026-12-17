@@ -18,7 +18,7 @@ struct FreshStartPromptView: View {
 
     @State private var showConfirmation = false
 
-    private static let facts = [
+    private static let facts: [LocalizedStringKey] = [
         "Resets the clock on all your contacts",
         "Touch history and groups are preserved",
         "Everything starts clean from today",
@@ -32,8 +32,8 @@ struct FreshStartPromptView: View {
             OnboardingStepStamp()
         } content: {
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                ForEach(Self.facts, id: \.self) { fact in
-                    Text(fact)
+                ForEach(Self.facts.indices, id: \.self) { index in
+                    Text(Self.facts[index])
                         .font(DS.Typography.body)
                         .fixedSize(horizontal: false, vertical: true)
                 }

@@ -36,16 +36,7 @@ struct OnboardingChoiceList<Value: Hashable>: View {
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             .onboardingListRow(bottom: DS.Spacing.lg)
 
-            ForEach(people) { person in
-                PersonChoiceRow(
-                    name: person.displayName,
-                    options: options,
-                    title: title,
-                    selection: selection(person)
-                )
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                .onboardingListRow()
-            }
+            peopleRows
 
             Text("You can change this anytime on their page.")
                 .font(DS.Typography.meta)
@@ -66,6 +57,22 @@ struct OnboardingChoiceList<Value: Hashable>: View {
                     .onInkProminentLabel()
                     .disabled(isContinueDisabled)
             }
+        }
+    }
+}
+
+extension OnboardingChoiceList {
+    /// One plain row per person, hairlines from the name.
+    private var peopleRows: some View {
+        ForEach(people) { person in
+            PersonChoiceRow(
+                name: person.displayName,
+                options: options,
+                title: title,
+                selection: selection(person)
+            )
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            .onboardingListRow()
         }
     }
 }
