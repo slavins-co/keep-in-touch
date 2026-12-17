@@ -283,9 +283,10 @@ private let manyEvents: [PreviewTouch] = [
 }
 
 #Preview("Detail, P22 edit connection sheet") {
-    let touch = detailData(events: manyEvents).1.touchEvents[0]
+    let data = detailData(events: manyEvents)
+    let touch = data.1.touchEvents[0]
     return PreviewHost(specs: []) { _ in
-        EditTouchModal(touch: touch, onSave: { _, _, _ in }, onDelete: {})
+        EditTouchModal(person: data.0, touch: touch, onSave: { _, _, _ in }, onDelete: {})
     }
 }
 
@@ -453,9 +454,10 @@ private let manyEvents: [PreviewTouch] = [
 
 // The dialog itself is a system presentation; a live preview shows it.
 #Preview("Detail, P8 delete connection dialog host") {
-    let touch = detailData(events: manyEvents).1.touchEvents[0]
+    let data = detailData(events: manyEvents)
+    let touch = data.1.touchEvents[0]
     return PreviewHost(specs: []) { _ in
-        EditTouchModal(touch: touch, onSave: { _, _, _ in }, onDelete: {}, confirmingDelete: true)
+        EditTouchModal(person: data.0, touch: touch, onSave: { _, _, _ in }, onDelete: {}, confirmingDelete: true)
     }
 }
 #endif
