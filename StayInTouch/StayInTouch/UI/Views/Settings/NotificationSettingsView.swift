@@ -80,7 +80,7 @@ struct NotificationSettingsView: View {
                     .accessibilityLabel("Open Settings")
                     .accessibilityHint("Opens iOS Settings to turn notifications on")
             } footer: {
-                Text("Notifications are off in iOS Settings")
+                Text("Notifications are off in iOS Settings.")
             }
         }
     }
