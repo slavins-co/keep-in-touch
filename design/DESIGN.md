@@ -53,7 +53,7 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 | No due date (no cadence, nothing to count from) | none | "Not logged yet." or the last-in-touch line | | no |
 | Paused | "Tracking paused." | Resume, in ink | cancelled | no |
 | Snoozed | "Snoozed until Jan 13." | the last-in-touch line | cancelled | no |
-| Contact unavailable | "Contact unavailable" with `exclamationmark.triangle` in secondary text | "This contact may have been deleted or merged." Link to Contact and Remove, in ink; Remove asks first (P21). Quick actions disabled (I4). | initials, no photo | no |
+| Contact unavailable | "Contact unavailable" in `text`, after `exclamationmark.triangle` in `secondaryText` (kept as shipped, Brad 2026-12-17) | "This contact may have been deleted or merged." Link to Contact and Remove, in ink; Remove asks first (P21). Quick actions disabled (I4). | initials, no photo | no |
 | Birthday | a "Birthday Jan 13" line with `gift`, in ink, opens the editor; "Birthday today" on the day, "Birthday tomorrow" the day before (P17, #461); a Feb 29 birthday counts Feb 28 in common years (I14) | | | no |
 | No touches yet | the ledger says "No connections yet" | | | no |
 
