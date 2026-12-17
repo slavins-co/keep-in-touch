@@ -36,6 +36,8 @@ enum DS {
         static let background = Color(.systemBackground)
         static let secondaryBackground = Color(.secondarySystemBackground)
         static let groupedBackground = Color(.systemGroupedBackground)
+        /// The neutral track under Stats bars (P29, `AS.barTrack`): no status color.
+        static let barTrack = Color(.tertiarySystemFill)
         /// Rows inside grouped sheets; the stamp remove badge's ring.
         static let secondaryGroupedBackground = Color(.secondarySystemGroupedBackground)
 
