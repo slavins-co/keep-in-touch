@@ -180,10 +180,10 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | E-10 #464 | Onboarding step layout | P22 | L | PR-18 ✅ merged #495 `e6fb99f` | D-1; disclosure footnote (Q4) |
 | E-11 #465 | Onboarding choice steps and fresh start | P23, P13 | M | PR-19 ✅ merged #504 `db9015e` | PR-18; device check after merge: the picker pill |
 | E-12 #466 | Paywall | P24 | M | PR-20 ✅ merged #491 `8fb7762` | B-4, B-7, C-1, C-2 (pinned block) |
-| E-13 #467 | Settings restyle, Reset gets its own section | P25, P26 | M | PR-21 | D-2, PR-10 |
-| E-14 #468 | Manage lists | P28 | M | PR-21 | PR-10, B-3 |
+| E-13 #467 | Settings restyle, Reset gets its own section | P25, P26 | M | PR-21 ✅ merged #496 `6fc3c58` | D-2, PR-10 |
+| E-14 #468 | Manage lists | P28 | M | PR-21 ✅ merged #496 `6fc3c58` | PR-10, B-3 |
 | E-15 #469 | Stats and insights | P29 | M | PR-22 | C-4 |
-| E-16 #470 | Widgets | P31 | L | PR-23 | D-1; New York names (Q6b); I46 untouched |
+| E-16 #470 | Widgets | P31 | L | PR-23 ✅ merged #501 `3e1c53a` | D-1; New York names (Q6b); I46 untouched |
 | E-17 #471 | Walkthrough card | P32 | M | PR-24 | C-4 |
 | E-18 #472 | Protect unsaved changes | P16 | M | PR-25 | PR-10, PR-15, PR-17, PR-21 (it touches their editors) |
 
