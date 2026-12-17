@@ -22,7 +22,8 @@ struct GroupEditorSheet: View {
     @State private var name: String
     @State private var color: Color
     /// How the form opened (P16).
-    private let startingDraft: GroupDraft
+    private let startingName: String
+    private let startingColor: Color
 
     init(
         group: Group?,
@@ -39,19 +40,26 @@ struct GroupEditorSheet: View {
         self.onSave = onSave
         self.onCancel = onCancel
         _name = State(initialValue: group?.name ?? "")
-        _color = State(initialValue: group.map { Color(hex: $0.colorHex) } ?? .blue)
-        startingDraft = Self.startingDraft(group: group)
+        let start = Self.startingColor(for: group)
+        _color = State(initialValue: start)
+        startingName = group?.name ?? ""
+        startingColor = start
     }
 
-    /// The color goes through the same hex round trip as the edited one, so an
-    /// untouched color compares equal.
-    static func startingDraft(group: Group?) -> GroupDraft {
-        GroupDraft(name: group?.name ?? "", colorHex: (group.map { Color(hex: $0.colorHex) } ?? .blue).toHex())
+    static func startingColor(for group: Group?) -> Color {
+        group.map { Color(hex: $0.colorHex) } ?? .blue
     }
 
-    /// A changed name or color (P16).
+    /// A changed name or color (P16). Both colors resolve to hex at the same
+    /// moment, so the new-group `.blue` (dynamic) compares equal in either
+    /// appearance.
+    static func isDirty(name: String, color: Color, startingName: String, startingColor: Color) -> Bool {
+        GroupDraft(name: name, colorHex: color.toHex())
+            != GroupDraft(name: startingName, colorHex: startingColor.toHex())
+    }
+
     private var isDirty: Bool {
-        GroupDraft(name: name, colorHex: color.toHex()) != startingDraft
+        Self.isDirty(name: name, color: color, startingName: startingName, startingColor: startingColor)
     }
 
     var body: some View {
@@ -85,6 +93,10 @@ struct GroupEditorSheet: View {
         }
         // Pushed, this holds the Contact Settings sheet in place too.
         .interactiveDismissDisabled(isDirty)
+        .discardGuardedBack(isPushed: isPushed, isDirty: isDirty) {
+            onCancel()
+            dismiss()
+        }
         .navigationTitle(group == nil ? "New group" : "Edit group")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

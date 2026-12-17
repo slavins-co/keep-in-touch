@@ -281,6 +281,7 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 | Paused, snoozed | "Paused"; "Tracking paused."; "Snoozed"; "Snoozed until Jan 13." | |
 | Birthdays | "Birthday Jan 13"; "Birthday today"; "Anna's birthday is today." | |
 | Notes for next time | Heading "For next time", the note after a "P.S." mark (today "Notes for next time") | |
+| Unsaved changes (P16) | While an editor sheet differs from how it opened, swipe-down is held and Cancel (or Back, in a pushed editor) asks with a dialog: "Discard changes" in system red, "Keep editing" | discarding typed notes or edits without asking |
 | Removing a person (P21, I17) | More menu "Remove from Keep In Touch"; then a confirmation dialog titled "Remove Kate Bell?" with the message "This removes them and their history from Keep In Touch. You can undo for a few seconds." and the action "Remove from Keep In Touch" in system red; then the toast "Removed Kate Bell" with Undo | removing without the confirmation |
 
 **Onboarding copy (H6).** Each description fits in two lines at the default text size on a 6.3-inch iPhone (iPhone 18 Pro, 402 pt wide, so a 354 pt column inside the margins). That is about 90 characters of plain English. Line counts below were measured with CoreText (SF Pro 17 pt, iOS body tracking); the render decides.

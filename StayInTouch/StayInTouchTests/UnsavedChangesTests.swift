@@ -97,17 +97,18 @@ final class UnsavedChangesTests: XCTestCase {
 
     // MARK: - Group editor (I10)
 
-    func test_groupEditor_newStartsBlank() {
-        let start = GroupEditorSheet.startingDraft(group: nil)
-        XCTAssertEqual(start, GroupDraft(name: "", colorHex: Color.blue.toHex()))
+    func test_groupEditor_newIsCleanUntilNamed() {
+        let start = GroupEditorSheet.startingColor(for: nil)
+        XCTAssertFalse(GroupEditorSheet.isDirty(name: "", color: start, startingName: "", startingColor: start))
+        XCTAssertTrue(GroupEditorSheet.isDirty(name: "Book club", color: start, startingName: "", startingColor: start))
     }
 
-    func test_groupEditor_unchangedColorIsClean_renameIsDirty() {
+    func test_groupEditor_unchangedIsClean_renameOrRecolorIsDirty() {
         let group = TestFactory.makeGroup(name: "Work")
-        let start = GroupEditorSheet.startingDraft(group: group)
-        let unchanged = GroupDraft(name: "Work", colorHex: Color(hex: group.colorHex).toHex())
-        XCTAssertEqual(unchanged, start)
-        XCTAssertNotEqual(GroupDraft(name: "Work friends", colorHex: unchanged.colorHex), start)
+        let start = GroupEditorSheet.startingColor(for: group)
+        XCTAssertFalse(GroupEditorSheet.isDirty(name: "Work", color: start, startingName: "Work", startingColor: start))
+        XCTAssertTrue(GroupEditorSheet.isDirty(name: "Work friends", color: start, startingName: "Work", startingColor: start))
+        XCTAssertTrue(GroupEditorSheet.isDirty(name: "Work", color: Color(hex: "#FF9F0A"), startingName: "Work", startingColor: start))
     }
 
     // MARK: - Birthday editor (I14)

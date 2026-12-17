@@ -94,6 +94,7 @@ struct BirthdayEditorSheet: View {
         }
         // Pushed, this holds the Contact Settings sheet in place too.
         .interactiveDismissDisabled(isDirty)
+        .discardGuardedBack(isPushed: isPushed, isDirty: isDirty) { dismiss() }
         .navigationTitle("Birthday")
         .navigationBarTitleDisplayMode(.inline)
         .tint(DS.Colors.ink)
