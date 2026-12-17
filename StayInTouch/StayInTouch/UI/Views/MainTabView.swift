@@ -248,6 +248,7 @@ struct MainTabView: View {
             initialNotes: state.notes,
             initialDate: state.date,
             initialTimeOfDay: state.timeOfDay,
+            isBatchEdit: batchEditContext != nil,
             onSave: { method, notes, date, timeOfDay, peopleIds in
                 handleBulkSave(
                     method: method,

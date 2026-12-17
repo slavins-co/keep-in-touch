@@ -119,7 +119,7 @@ struct ContactsListView: View {
                                         selectPerson(person)
                                     }
                                 } label: {
-                                    ContactCard(
+                                    RegisterRow(
                                         person: person,
                                         rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
                                         groups: personGroups,
