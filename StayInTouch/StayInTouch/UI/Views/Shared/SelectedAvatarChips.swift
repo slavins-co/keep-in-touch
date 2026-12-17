@@ -8,7 +8,7 @@ import SwiftUI
 /// The selected people at the top of the bulk-log modal, each with a remove
 /// badge so a mistake can be fixed without going back to the picker.
 /// DESIGN.md Stamp spacing, "Bulk log sheet chip" (#450): a column 88-104 pt
-/// wide, 10 pt of room above a 24 pt stamp for the badge on its top-trailing
+/// wide, 10 pt of room above a 36 pt stamp for the badge on its top-trailing
 /// corner, 6 pt, then the first name. At accessibility sizes the chips become
 /// a list of full names, each with the same badge at the row's trailing edge.
 struct SelectedAvatarChips: View {
