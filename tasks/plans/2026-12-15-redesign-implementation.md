@@ -168,8 +168,8 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 ### Stage E: screens
 | # | Issue | Covers | Size | PR | Depends on |
 |---|---|---|---|---|---|
-| E-1 #455 | Home register rows | P10 | L | PR-12 | D-1; groups only while searching or filtering (Q2); days in `secondaryText` (Q7) |
-| E-2 #456 | Home top and empty states | P9, P11 | M | PR-12 | E-1 (same PR) |
+| E-1 #455 | Home register rows | P10 | L | PR-12 ✅ merged #500 `e4a1494` | D-1; groups only while searching or filtering (Q2); days in `secondaryText` (Q7) |
+| E-2 #456 | Home top and empty states | P9, P11 | M | PR-12 ✅ merged #500 `e4a1494` | E-1 (same PR) |
 | E-3 #457 | Select mode and the bulk bar | P12 | M | PR-13 | PR-12; stamp chips per the spacing section, corner X |
 | E-4 #458 | Contacts tab and pickers | P30 | L | PR-14 | PR-12 |
 | E-5 #459 | Log sheet and method picker | P14 | M | PR-15 | D-1 |
