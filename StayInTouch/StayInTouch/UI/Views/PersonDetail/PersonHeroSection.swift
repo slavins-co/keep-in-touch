@@ -34,11 +34,12 @@ struct PersonHeroSection: View {
 
     private var header: some View {
         VStack(alignment: .center, spacing: DS.Spacing.sm) {
-            ContactStampView(
+            CancelledStampView(
                 cnIdentifier: viewModel.person.cnIdentifier,
                 displayName: viewModel.person.displayName,
                 avatarColor: viewModel.person.avatarColor,
-                width: StampSize.detail.width(scaled: scaledStampWidth)
+                width: StampSize.detail.width(scaled: scaledStampWidth),
+                postmark: viewModel.postmark
             )
 
             Text(viewModel.person.displayName)
