@@ -67,9 +67,12 @@ struct ManageGroupsView: View {
                     Label("No groups yet.", systemImage: SettingsSymbol.groups)
                 } description: {
                     Text("Groups let you filter Home, like Family or Work.")
+                        .foregroundStyle(DS.Colors.secondaryText)
                 } actions: {
                     Button("New group") { showNewGroup = true }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(DS.Colors.groupedBackground)
             }
         }
         .navigationTitle("Groups")

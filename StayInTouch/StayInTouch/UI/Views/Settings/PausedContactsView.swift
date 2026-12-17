@@ -10,6 +10,7 @@ import SwiftUI
 struct PausedContactsView: View {
     @StateObject private var viewModel = PausedContactsViewModel()
     @State private var selection: Set<UUID> = []
+    @Environment(\.editMode) private var editMode
 
     @State private var resumeTargets: [Person] = []
     @State private var showResumePrompt: Bool
@@ -39,7 +40,10 @@ struct PausedContactsView: View {
                     Label("No one is paused.", systemImage: SettingsSymbol.paused)
                 } description: {
                     Text("Paused people stay off Home until you resume them.")
+                        .foregroundStyle(DS.Colors.secondaryText)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(DS.Colors.groupedBackground)
             }
         }
         .navigationTitle("Paused")
@@ -119,6 +123,8 @@ struct PausedContactsView: View {
         showDatePicker = false
         showResumePrompt = false
         selection.removeAll()
+        // Edit hides on an empty list, so leave it off rather than stuck on.
+        editMode?.wrappedValue = .inactive
         resumeTargets = []
         viewModel.load()
     }

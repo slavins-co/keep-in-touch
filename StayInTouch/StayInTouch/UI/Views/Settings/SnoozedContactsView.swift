@@ -11,6 +11,7 @@ import SwiftUI
 struct SnoozedContactsView: View {
     @StateObject private var viewModel = SnoozedContactsViewModel()
     @State private var selection: Set<UUID> = []
+    @Environment(\.editMode) private var editMode
 
     @State private var unsnoozeTargets: [Person] = []
     @State private var showUnsnoozeConfirm = false
@@ -35,7 +36,10 @@ struct SnoozedContactsView: View {
                     Label("No one is snoozed.", systemImage: SettingsSymbol.snoozed)
                 } description: {
                     Text("Snoozed people get no reminders until their snooze ends.")
+                        .foregroundStyle(DS.Colors.secondaryText)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(DS.Colors.groupedBackground)
             }
         }
         .navigationTitle("Snoozed")
@@ -83,6 +87,8 @@ struct SnoozedContactsView: View {
     private func cleanupAfterUnsnooze() {
         showUnsnoozeConfirm = false
         selection.removeAll()
+        // Edit hides on an empty list, so leave it off rather than stuck on.
+        editMode?.wrappedValue = .inactive
         unsnoozeTargets = []
         viewModel.load()
     }
