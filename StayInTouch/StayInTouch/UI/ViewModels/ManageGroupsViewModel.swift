@@ -83,8 +83,8 @@ final class ManageGroupsViewModel: ObservableObject, ViewModelErrorHandling {
         }
     }
 
-    /// "1 contact" / "2 contacts" (#442).
-    func contactCountText(for group: Group) -> String {
-        String.inflected("^[\(countsByGroup[group.id, default: 0]) contact](inflect: true)")
+    /// "1 person" / "2 people" (#442, P28).
+    func peopleCountText(for group: Group) -> String {
+        String.inflected("^[\(countsByGroup[group.id, default: 0]) person](inflect: true)")
     }
 }

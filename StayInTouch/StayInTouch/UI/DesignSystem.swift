@@ -138,17 +138,6 @@ enum DS {
             light: UIColor.secondaryLabel,
             dark: UIColor(Color(hex: "6B7280"))
         )
-        /// Row labels and section labels in Contact Settings (#446: was
-        /// system secondary, 3.4:1 in light).
-        static let settingsItemLabel = secondaryText
-        static let settingsItemValue = adaptiveColor(
-            light: UIColor.label,
-            dark: UIColor(Color(hex: "D1D5DB"))
-        )
-        static let settingsSeparator = adaptiveColor(
-            light: UIColor.separator,
-            dark: UIColor.white.withAlphaComponent(0.05)
-        )
         static let settingsRemoveText = adaptiveColor(
             light: UIColor.systemRed,
             dark: UIColor(Color(hex: "F87171"))
@@ -156,14 +145,6 @@ enum DS {
         static let settingsCardBg = adaptiveColor(
             light: UIColor.systemGray6,
             dark: UIColor(Color(hex: "1C1C1E"))
-        )
-        static let settingsIconCircle = adaptiveColor(
-            light: UIColor.systemGray5,
-            dark: UIColor.white.withAlphaComponent(0.10)
-        )
-        static let settingsSnoozePillBorder = adaptiveColor(
-            light: UIColor.systemGray4,
-            dark: UIColor.white.withAlphaComponent(0.15)
         )
         // MARK: Group Badge
 
@@ -355,20 +336,6 @@ enum DS {
         /// intentional and not the same as `tapTarget` (44)** — see PR #312
         /// Q12 trade-off. Used across PersonSettingsSection rows.
         static let menuRowHeight: CGFloat = 48
-
-        // MARK: Adaptive Layout Values
-        // Font sizes and CGFloat values cannot use UIColor trait-based adaptation,
-        // so these functions accept `scheme:` as a pragmatic alternative.
-
-        // DESIGN: Light/dark structural difference — contact row padding: 14px light / 16px dark
-        static func contactCardVerticalPadding(scheme: ColorScheme) -> CGFloat {
-            scheme == .dark ? lg : cardPadding
-        }
-
-        // DESIGN: Light/dark structural difference — avatar-to-text spacing: 14px light / 16px dark
-        static func contactCardAvatarSpacing(scheme: ColorScheme) -> CGFloat {
-            scheme == .dark ? lg : cardPadding
-        }
     }
 
     // MARK: - Corner Radius

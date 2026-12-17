@@ -96,7 +96,7 @@ private struct NotesLimitDemo: View {
     @State private var timeOfDay: TimeOfDay? = .evening
     var body: some View {
         Form {
-            TouchTimeAndNotesFields(selectedTimeOfDay: $timeOfDay, notes: $notes)
+            TouchTimeAndNotesFields(selectedTimeOfDay: $timeOfDay, notes: $notes) { EmptyView() }
         }
     }
 }
@@ -140,7 +140,7 @@ private struct MethodPickerDemo: View {
     }
 }
 
-#Preview("Home, H8 all caught up banner") {
+#Preview("Home, H8 all caught up") {
     singleStateHome([
         PreviewSpec(name: "Fixture Snoozed A", cadence: "Weekly", daysSince: 20, method: .call, snoozedForDays: 5, avatarHex: "#FFC6FF"),
         PreviewSpec(name: "Fixture Snoozed B", cadence: "Monthly", daysSince: 50, method: .text, snoozedForDays: 9, avatarHex: "#A0C4FF"),
@@ -156,14 +156,57 @@ private struct MethodPickerDemo: View {
     ])
 }
 
+// The filter line reads "Showing Monthly, Friend", and the group filter
+// turns on each row's groups line (Q2).
 #Preview("Home, H11 filter active (frequency and group)") {
     PreviewHost { context in
         HomeStateScreen(context: context) { model, _ in
-            model.selectedCadenceId = model.cadences.first { $0.name == "Bi-Weekly" }?.id
+            model.selectedCadenceId = model.cadences.first { $0.name == "Monthly" }?.id
             model.selectedGroupId = model.groups.first { $0.name == "Friend" }?.id
             model.applyFilters()
         }
     }
+}
+
+#Preview("Home, H11b filter active, frequency only") {
+    PreviewHost { context in
+        HomeStateScreen(context: context) { model, _ in
+            model.selectedCadenceId = model.cadences.first { $0.name == "Monthly" }?.id
+            model.applyFilters()
+        }
+    }
+}
+
+// A search by group name: the groups line shows why each row matched (Q2).
+#Preview("Home, H4b search by group name") {
+    PreviewHost(specs: PreviewFixtures.allSpecs + [longNameSpec]) { context in
+        HomeStateScreen(context: context) { model, _ in
+            model.searchText = "Work"
+            model.applyFilters()
+        }
+    }
+}
+
+#Preview("Home, H6 typical, AX5") {
+    PreviewHost { context in
+        HomeStateScreen(context: context)
+    }
+    .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Home, H6 typical, long name") {
+    PreviewHost(specs: PreviewFixtures.allSpecs + [longNameSpec]) { context in
+        HomeStateScreen(context: context)
+    }
+}
+
+#Preview("Home, H2 empty, no people, AX5") {
+    singleStateHome([])
+        .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Home, H2b empty, everyone paused") {
+    singleStateHome([spec("David Taylor"), PreviewSpec(name: "Fixture Paused B", cadence: "Monthly", daysSince: 30, paused: true)])
 }
 
 #Preview("Home, H13 select mode, recent groups, selection") {
@@ -236,7 +279,7 @@ private struct MethodPickerDemo: View {
 
 #Preview("Home, H27 log sheet, typical form") {
     PreviewHost { _ in
-        LogTouchModal { _, _, _, _ in true }
+        LogTouchModal(person: PreviewStore.kateDetail().0) { _, _, _, _ in true }
     }
 }
 
@@ -265,6 +308,7 @@ private struct MethodPickerDemo: View {
             initialMethod: .call,
             initialNotes: "Lodge dinner, everyone showed up",
             initialTimeOfDay: .evening,
+            isBatchEdit: true,
             onSave: { _, _, _, _, _ in true },
             onRemove: { _ in }
         )
@@ -351,7 +395,7 @@ private struct MethodPickerDemo: View {
 
 #Preview("Home, Bold Text, log sheet") {
     PreviewHost { _ in
-        LogTouchModal { _, _, _, _ in true }
+        LogTouchModal(person: PreviewStore.kateDetail().0) { _, _, _, _ in true }
     }
     .previewBoldText()
 }

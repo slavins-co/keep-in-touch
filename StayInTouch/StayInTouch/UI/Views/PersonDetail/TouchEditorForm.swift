@@ -2,41 +2,112 @@
 //  TouchEditorForm.swift
 //  KeepInTouch
 //
-//  Shared form rows used by `LogTouchModal` (creating a touch) and
-//  `EditTouchModal` (editing an existing touch). Covers the contiguous
-//  "Time of day" + "Notes" pair plus the 500-char notes clamp that was
-//  duplicated across both modals (audit finding Q7, issue #313).
-//
-//  Why not also include the `TouchMethodPicker`? Both modals already
-//  call it as a single line; LogTouchModal interleaves a `DatePicker`
-//  between the method picker and the time picker, so the time+notes
-//  pair is the only contiguous shared block.
+//  Shared form sections used by `LogTouchModal`, `EditTouchModal` and
+//  `BulkLogTouchModal` (P14, P15): the method section (whatever the sheet
+//  puts first, then time of day) and the Notes section with its one
+//  500-character limit (I2). Also the log sheets' header row.
 //
 
 import SwiftUI
 
-struct TouchTimeAndNotesFields: View {
+/// The notes field's limit and the remaining-count line (P14).
+enum TouchNotes {
+    /// Notes are capped at this many characters in the UI (I2).
+    static let characterLimit = 500
+    /// The remaining count shows once this few characters are left.
+    static let remainingThreshold = 50
+
+    /// "50 left" from 450 characters on; nil before that.
+    static func remainingLabel(forCount count: Int, limit: Int = characterLimit) -> String? {
+        let remaining = max(limit - count, 0)
+        guard remaining <= remainingThreshold else { return nil }
+        return "\(remaining) left"
+    }
+}
+
+struct TouchTimeAndNotesFields<Leading: View>: View {
     @Binding var selectedTimeOfDay: TimeOfDay?
     @Binding var notes: String
+    let leading: Leading
 
-    /// Notes field clamps to this many characters. Both call sites used
-    /// 500 pre-extraction — exposed as a parameter so the constant lives
-    /// in exactly one place.
-    var notesCharacterLimit: Int = 500
+    init(
+        selectedTimeOfDay: Binding<TimeOfDay?>,
+        notes: Binding<String>,
+        @ViewBuilder leading: () -> Leading
+    ) {
+        _selectedTimeOfDay = selectedTimeOfDay
+        _notes = notes
+        self.leading = leading()
+    }
 
     var body: some View {
-        Picker("Time of day", selection: $selectedTimeOfDay) {
-            Text("None").tag(TimeOfDay?.none)
-            ForEach(TimeOfDay.allCases, id: \.self) { time in
-                Text(time.rawValue).tag(TimeOfDay?.some(time))
+        Section {
+            leading
+            Picker("Time of day", selection: $selectedTimeOfDay) {
+                Text("None").tag(TimeOfDay?.none)
+                ForEach(TimeOfDay.allCases, id: \.self) { time in
+                    Text(time.rawValue).tag(TimeOfDay?.some(time))
+                }
             }
         }
 
-        TextField("Notes", text: $notes, axis: .vertical)
-            .onChange(of: notes) { _, newValue in
-                if newValue.count > notesCharacterLimit {
-                    notes = String(newValue.prefix(notesCharacterLimit))
+        Section {
+            TextField("What did you talk about?", text: $notes, axis: .vertical)
+                .lineLimit(3...)
+                .accessibilityLabel("Notes")
+                .onChange(of: notes) { _, newValue in
+                    if newValue.count > TouchNotes.characterLimit {
+                        notes = String(newValue.prefix(TouchNotes.characterLimit))
+                    }
+                }
+        } header: {
+            Text("Notes")
+                .font(DS.Typography.sectionLabel)
+                .foregroundStyle(DS.Colors.secondaryText)
+                .textCase(nil)
+        } footer: {
+            if let remaining = TouchNotes.remainingLabel(forCount: notes.count) {
+                Text(remaining)
+                    .font(DS.Typography.meta)
+                    .foregroundStyle(DS.Colors.secondaryText)
+            }
+        }
+    }
+}
+
+/// The log sheet's header row (P14): a 36 pt stamp, 14 pt, then the name.
+/// Edit connection adds the touch's date, read-only (I3).
+struct LogSheetHeader: View {
+    let person: Person
+    var date: Date?
+
+    @ScaledMetric(relativeTo: .body) private var scaledStampWidth: CGFloat = StampSize.row.base
+
+    var body: some View {
+        Section {
+            HStack(spacing: StampSpacing.toTextInRows) {
+                ContactStampView(
+                    cnIdentifier: person.cnIdentifier,
+                    displayName: person.displayName,
+                    avatarColor: person.avatarColor,
+                    width: StampSize.row.width(scaled: scaledStampWidth)
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(person.displayName)
+                        .font(DS.Typography.rowName)
+                        .foregroundStyle(DS.Colors.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let date {
+                        Text(date.shortDisplay())
+                            .font(DS.Typography.meta)
+                            .foregroundStyle(DS.Colors.secondaryText)
+                            .accessibilityLabel("Logged \(date.shortDisplay())")
+                    }
                 }
             }
+            .accessibilityElement(children: .combine)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 4, trailing: 20))
+        }
     }
 }
