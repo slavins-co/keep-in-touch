@@ -2,8 +2,13 @@
 //  CadencePerformanceChart.swift
 //  KeepInTouch
 //
+//  "Pace by frequency" (P29): one list section, no cards. Per frequency the
+//  name, an ink bar on a neutral track with a hairline at the target, the
+//  percentage in tabular digits and a word in `text`. No status color.
+//  Frequencies the range can't measure show their name in `secondaryText`
+//  and the section footer says why.
+//
 
-import Charts
 import SwiftUI
 
 struct CadencePerformanceChart: View {
@@ -11,125 +16,115 @@ struct CadencePerformanceChart: View {
     let range: StatsRange
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            sectionHeader
-
+        Section {
             if rows.isEmpty {
-                Text("No frequencies yet. Add one in Settings to start tracking performance.")
-                    .font(DS.Typography.metadata)
+                Text("No frequencies yet.")
                     .foregroundStyle(DS.Colors.secondaryText)
-                    .padding(.vertical, DS.Spacing.md)
             } else {
                 ForEach(rows) { row in
-                    rowView(row)
+                    PaceRow(row: row)
                 }
             }
-        }
-    }
-
-    private var sectionHeader: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+        } header: {
             Text("Pace by frequency")
-                .font(DS.Typography.title)
-            Text("Touches you logged vs. the target for each frequency.")
-                .font(DS.Typography.caption)
-                .foregroundStyle(DS.Colors.secondaryText)
-        }
-    }
-
-    @ViewBuilder
-    private func rowView(_ row: StatsSnapshot.CadenceRow) -> some View {
-        let isMeasurable = row.ratio != nil && row.expected > 0
-
-        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(row.name)
-                    .font(DS.Typography.contactName)
-                    .foregroundStyle(isMeasurable ? DS.Colors.primaryText : DS.Colors.secondaryText)
-                Spacer()
-                trailingLabel(row)
-            }
-
-            if let ratio = row.ratio, row.expected > 0 {
-                bar(ratio: ratio, row: row)
-            } else {
-                infoText(for: row)
-            }
-        }
-        .padding(DS.Spacing.md)
-        .background(isMeasurable ? DS.Colors.background : DS.Colors.secondaryBackground)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous))
-        .opacity(isMeasurable ? 1.0 : 0.7)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabel(for: row))
-    }
-
-    private func bar(ratio: Double, row: StatsSnapshot.CadenceRow) -> some View {
-        let display = min(ratio, 1.0)
-        return Chart {
-            BarMark(
-                xStart: .value("Start", 0),
-                xEnd: .value("End", display),
-                y: .value("Frequency", row.name)
-            )
-            .foregroundStyle(DS.Colors.ink)
-            .cornerRadius(DS.Radius.sm, style: .continuous)
-        }
-        .chartXScale(domain: 0...1)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .frame(height: 22)
-    }
-
-    @ViewBuilder
-    private func trailingLabel(_ row: StatsSnapshot.CadenceRow) -> some View {
-        if let ratio = row.ratio {
-            if ratio > 1.0 {
-                HStack(spacing: DS.Spacing.xxs) {
-                    Image(systemName: Symbols.done)
-                        .foregroundStyle(DS.Colors.secondaryText)
-                    Text("Ahead")
-                }
-                .font(DS.Typography.captionBold)
-            } else {
-                Text("\(Int((ratio * 100).rounded()))%")
-                    .font(DS.Typography.captionBold)
-                    .monospacedDigit()
+        } footer: {
+            if let footer = StatsPace.footer(for: rows, range: range) {
+                Text(footer)
                     .foregroundStyle(DS.Colors.secondaryText)
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func infoText(for row: StatsSnapshot.CadenceRow) -> some View {
-        if row.trackedCount == 0 {
-            Text("No tracked contacts at this frequency.")
-                .font(DS.Typography.caption.italic())
-                .foregroundStyle(DS.Colors.tertiaryText)
-        } else {
-            HStack(spacing: DS.Spacing.xxs) {
-                Image(systemName: "calendar.badge.exclamationmark")
-                    .font(.caption)
-                Text(rangeTooShortMessage(for: row))
-                    .font(DS.Typography.caption.italic())
-            }
-            .foregroundStyle(DS.Colors.tertiaryText)
-        }
-    }
+private struct PaceRow: View {
+    let row: StatsSnapshot.CadenceRow
 
-    private func rangeTooShortMessage(for row: StatsSnapshot.CadenceRow) -> String {
-        let base = "Range shorter than \(row.frequencyDays)-day frequency"
-        return range == .days30 ? "\(base). Switch to 90 days to compare." : "\(base)."
-    }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private func accessibilityLabel(for row: StatsSnapshot.CadenceRow) -> String {
+    var body: some View {
         if let ratio = row.ratio, row.expected > 0 {
-            let pct = Int((ratio * 100).rounded())
-            return "\(row.name) frequency: \(row.actual) of \(row.expected) expected connections, \(pct) percent"
+            measured(ratio: ratio)
+        } else {
+            unmeasured
         }
-        if row.trackedCount == 0 {
-            return "\(row.name) frequency: no tracked contacts"
+    }
+
+    private func measured(ratio: Double) -> some View {
+        let percent = StatsPace.percent(forRatio: ratio)
+        let word = StatsPace.word(forPercent: percent)
+        let fraction = StatsPace.barFraction(forRatio: ratio)
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            if dynamicTypeSize.isAccessibilitySize {
+                Text(verbatim: row.name)
+                PaceBar(fraction: fraction, target: StatsPace.targetFraction)
+                Text("\(word), \(percent)%")
+                    .monospacedDigit()
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: row.name)
+                    Spacer(minLength: DS.Spacing.sm)
+                    Text(word)
+                        .font(DS.Typography.metadata)
+                }
+                HStack(spacing: DS.Spacing.md) {
+                    PaceBar(fraction: fraction, target: StatsPace.targetFraction)
+                    Text("\(percent)%")
+                        .font(DS.Typography.metadata)
+                        .monospacedDigit()
+                        .foregroundStyle(DS.Colors.secondaryText)
+                        .frame(minWidth: 44, alignment: .trailing)
+                }
+            }
         }
-        return "\(row.name) frequency: range too short to compare; \(range == .days30 ? "switch to 90 days" : "no data")"
+        .foregroundStyle(DS.Colors.primaryText)
+        .padding(.vertical, DS.Spacing.xs)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(row.name), \(word), \(percent) percent of target. \(row.actual) of \(row.expected) expected connections")
+    }
+
+    private var unmeasured: some View {
+        LabeledContent {
+            if row.trackedCount == 0 {
+                Text("No one yet")
+                    .foregroundStyle(DS.Colors.secondaryText)
+            }
+        } label: {
+            Text(verbatim: row.name)
+                .foregroundStyle(DS.Colors.secondaryText)
+        }
+        .labeledContentStyle(SettingsValueStyle(minHeight: nil))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.trackedCount == 0
+            ? "\(row.name), no one at this frequency yet"
+            : "\(row.name), not measured in this range")
+    }
+}
+
+/// An ink fill 6 pt tall on a `tertiarySystemFill` track; an optional 1.5 pt
+/// `secondaryText` mark 14 pt tall shows the target (DESIGN.md Stats).
+struct PaceBar: View {
+    let fraction: Double
+    var target: Double?
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Rectangle()
+                    .fill(DS.Colors.barTrack)
+                    .frame(height: 6)
+                Rectangle()
+                    .fill(DS.Colors.ink)
+                    .frame(width: proxy.size.width * min(max(fraction, 0), 1), height: 6)
+                if let target {
+                    Rectangle()
+                        .fill(DS.Colors.secondaryText)
+                        .frame(width: 1.5, height: 14)
+                        .offset(x: proxy.size.width * target - 0.75)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 14)
+        .accessibilityHidden(true)
     }
 }

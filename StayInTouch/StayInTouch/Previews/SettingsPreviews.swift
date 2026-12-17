@@ -377,7 +377,7 @@ private func sampleImportPreview(empty: Bool = false) -> ImportPreview {
 }
 
 #Preview("Settings, S39 cadence performance chart, rows") {
-    ScrollView {
+    List {
         CadencePerformanceChart(
             rows: [
                 cadenceRow("Weekly", days: 7, tracked: 4, expected: 16, actual: 18, ratio: 1.12),
@@ -386,20 +386,17 @@ private func sampleImportPreview(empty: Bool = false) -> ImportPreview {
             ],
             range: .days30
         )
-        .padding()
     }
-    .background(DS.Colors.groupedBackground)
 }
 
 #Preview("Settings, S39 cadence performance chart, no cadences") {
-    ScrollView {
-        CadencePerformanceChart(rows: [], range: .days30).padding()
+    List {
+        CadencePerformanceChart(rows: [], range: .days30)
     }
-    .background(DS.Colors.groupedBackground)
 }
 
-#Preview("Settings, S40 method breakdown chart, donut") {
-    ScrollView {
+#Preview("Settings, S40 method breakdown chart, ranked bars") {
+    List {
         MethodBreakdownChart(
             rows: [
                 StatsSnapshot.MethodRow(method: .text, count: 12, percent: 0.4),
@@ -407,18 +404,16 @@ private func sampleImportPreview(empty: Bool = false) -> ImportPreview {
                 StatsSnapshot.MethodRow(method: .irl, count: 6, percent: 0.2),
                 StatsSnapshot.MethodRow(method: .email, count: 3, percent: 0.1),
             ],
-            totalEvents: 30
+            totalEvents: 30,
+            range: .days30
         )
-        .padding()
     }
-    .background(DS.Colors.groupedBackground)
 }
 
 #Preview("Settings, S40 method breakdown chart, no connections") {
-    ScrollView {
-        MethodBreakdownChart(rows: [], totalEvents: 0).padding()
+    List {
+        MethodBreakdownChart(rows: [], totalEvents: 0, range: .days30)
     }
-    .background(DS.Colors.groupedBackground)
 }
 
 #Preview("Settings, Bold Text, root") {
