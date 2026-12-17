@@ -61,6 +61,19 @@ enum AvatarColors {
         palette.randomElement() ?? "#FF6B6B"
     }
 
+    /// One palette color per contact identifier, the same on every launch
+    /// (FNV-1a over the UTF-8 bytes; `hashValue` is seeded per process). The
+    /// onboarding picker draws a contact's stamp in it and the import stores
+    /// it, so the stamp keeps its color from the picker to Home (P23, #465).
+    static func stableHex(for identifier: String) -> String {
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in identifier.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100000001b3
+        }
+        return palette[Int(hash % UInt64(palette.count))]
+    }
+
     /// Near-black ink for unknown light backgrounds (system label black).
     static let darkInkHex = "1C1C1E"
 
