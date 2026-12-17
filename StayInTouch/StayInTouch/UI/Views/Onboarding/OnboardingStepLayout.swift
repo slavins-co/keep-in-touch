@@ -182,6 +182,8 @@ struct OnboardingStepStamp: View {
 struct OnboardingPrimaryButton: View {
     let title: String
     var busy: String? = nil
+    /// An outcome for VoiceOver, never a gesture.
+    var hint: String? = nil
     let action: () -> Void
 
     /// A large capsule button's height at the default size, so the slot
@@ -221,6 +223,7 @@ struct OnboardingPrimaryButton: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .onInkProminentLabel()
+            .accessibilityHint(hint ?? "")
         }
     }
 }
@@ -236,6 +239,8 @@ private struct OnboardingStaticButtonStyle: ButtonStyle {
 /// A secondary action: ink, plain, on the leading edge, 44 pt tall.
 struct OnboardingSecondaryButton: View {
     let title: String
+    /// An outcome for VoiceOver, never a gesture.
+    var hint: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -249,5 +254,6 @@ struct OnboardingSecondaryButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityHint(hint ?? "")
     }
 }

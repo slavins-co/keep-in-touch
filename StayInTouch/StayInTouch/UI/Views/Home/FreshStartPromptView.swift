@@ -2,6 +2,12 @@
 //  FreshStartPromptView.swift
 //  KeepInTouch
 //
+//  The fresh-start prompt, in the onboarding step layout (P13, #465): a
+//  leading column that scrolls at accessibility sizes, "Start fresh" pinned
+//  as the ink capsule and "Not now" above it as an ink plain button. It stays
+//  a full-screen cover (ruling: option 1), so leaving always takes an explicit
+//  "Not now", which starts the 30-day hold (I19). "Start fresh" confirms first.
+//
 
 import SwiftUI
 
@@ -12,51 +18,41 @@ struct FreshStartPromptView: View {
 
     @State private var showConfirmation = false
 
+    private static let facts: [LocalizedStringKey] = [
+        "Resets the clock on all your contacts",
+        "Touch history and groups are preserved",
+        "Everything starts clean from today",
+    ]
+
     var body: some View {
-        VStack(spacing: DS.Spacing.xxl) {
-            Spacer()
-
-            Image(systemName: "arrow.counterclockwise")
-                .font(DS.Typography.onboardingIcon)
-                .foregroundStyle(DS.Colors.accent)
-
-            Text(titleText)
-                .font(DS.Typography.largeTitle)
-                .multilineTextAlignment(.center)
-
-            Text(bodyText)
-                .font(DS.Typography.metadata)
-                .foregroundStyle(DS.Colors.secondaryText)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-
-            VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                Label("Resets the clock on all your contacts", systemImage: Symbols.done)
-                Label("Touch history and groups are preserved", systemImage: Symbols.done)
-                Label("Everything starts clean from today", systemImage: Symbols.done)
+        OnboardingStepLayout(
+            title: titleText,
+            message: bodyText
+        ) {
+            OnboardingStepStamp()
+        } content: {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                ForEach(Self.facts.indices, id: \.self) { index in
+                    Text(Self.facts[index])
+                        .font(DS.Typography.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .font(DS.Typography.metadata)
-            .foregroundStyle(DS.Colors.secondaryText)
-            .padding()
-
-            Button("Start fresh") {
+        } secondary: {
+            OnboardingSecondaryButton(
+                title: "Not now",
+                hint: "Dismisses this suggestion for 30 days",
+                action: onDismiss
+            )
+        } primary: {
+            OnboardingPrimaryButton(
+                title: "Start fresh",
+                hint: "Opens confirmation before resetting"
+            ) {
                 showConfirmation = true
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-            .accessibilityHint("Opens confirmation before resetting")
-
-            Button("Not now") {
-                onDismiss()
-            }
-            .buttonStyle(.plain)
-            .font(DS.Typography.metadata)
-            .foregroundStyle(DS.Colors.secondaryText)
-            .accessibilityHint("Dismisses this suggestion for 30 days")
-
-            Spacer()
         }
-        .padding()
-        .background(DS.Colors.pageBg.ignoresSafeArea())
+        .tint(DS.Colors.ink)
         .confirmationDialog(
             "Start fresh?",
             isPresented: $showConfirmation,
