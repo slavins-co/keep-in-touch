@@ -207,17 +207,7 @@ agvtool new-marketing-version 1.0.1  # Change version to 1.0.1
 
 ### 2.4 Add App Icon
 
-**Required:** 1024x1024 PNG (no transparency, no alpha channel)
-
-**Location:** `StayInTouch/StayInTouch/Assets.xcassets/AppIcon.appiconset`
-
-**Steps:**
-```
-1. Open Assets.xcassets in Xcode
-2. Select "AppIcon"
-3. Drag 1024x1024 PNG image into "App Store iOS 1024pt" slot
-4. Xcode will automatically generate all required sizes
-```
+**Superseded (#475):** the icon is now an Icon Composer package at `StayInTouch/StayInTouch/AppIcon.icon` (spec: `design/DESIGN.md`, App icon). Edit it in Icon Composer or with the repo's `compose-app-icon` skill; there is no `AppIcon.appiconset` any more.
 
 **If you don't have an icon yet:**
 ```
