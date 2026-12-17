@@ -155,25 +155,32 @@ struct BirthdayMediumView: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Palette.secondaryText)
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(rows, id: \.id) { birthday in
-                            Link(destination: DeepLinkRoute.person(birthday.id).url()) {
-                                WidgetRowView(content: WidgetRowContent(birthday: birthday))
-                            }
-                        }
-                        if overflow > 0 {
-                            Text("and \(overflow) more")
-                                .font(.footnote)
-                                .foregroundStyle(Palette.secondaryText)
-                                .padding(.leading, StampSize.widget.base + StampSpacing.toTextInChips)
-                        }
-                    }
+                    rowList
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
         .dynamicTypeSize(...WidgetMetrics.typeCap)
+    }
+}
+
+extension BirthdayMediumView {
+    /// Each birthday links to its person; "and 2 more" when one day overflows.
+    private var rowList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(rows, id: \.id) { birthday in
+                Link(destination: DeepLinkRoute.person(birthday.id).url()) {
+                    WidgetRowView(content: WidgetRowContent(birthday: birthday))
+                }
+            }
+            if overflow > 0 {
+                Text("and \(overflow) more")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .padding(.leading, StampSize.widget.base + StampSpacing.toTextInChips)
+            }
+        }
     }
 }
 

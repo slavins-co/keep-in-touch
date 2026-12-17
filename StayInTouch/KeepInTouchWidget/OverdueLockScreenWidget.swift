@@ -235,13 +235,8 @@ struct AccessoryRectangularView: View {
         }
         if let featured = snapshot.featured.first {
             let additional = max(0, snapshot.overdueCount + snapshot.dueSoonCount - 1)
-            let primary: String
-            switch featured.status {
-            case .overdue(let days):
-                primary = "\(featured.displayShortName), \(days) \(days == 1 ? "day" : "days") past due"
-            case .dueSoon:
-                primary = "\(featured.displayShortName), \(featured.status.subtitle.lowercased())"
-            }
+            // The due words, as on screen ("5 days past due", "due today").
+            let primary = "\(featured.displayShortName), \(featured.status.subtitle.lowercased())"
             if additional > 0 {
                 return "Keep In Touch. \(primary). \(additional) more \(additional == 1 ? "person" : "people") need a reach-out."
             }

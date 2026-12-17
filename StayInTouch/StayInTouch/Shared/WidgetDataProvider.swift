@@ -29,6 +29,8 @@ extension WidgetPersonStatus {
     var subtitle: String {
         switch self {
         case .overdue(let days):
+            // Due today counts as overdue (I23) and stays brick, but in words.
+            if days <= 0 { return "Due today" }
             return "\(days) \(days == 1 ? "day" : "days") past due"
         case .dueSoon(let days):
             switch days {
@@ -93,7 +95,10 @@ extension BirthdaySummary {
     }
 
     /// The day words alone: "today", "tomorrow", "in 3 days".
-    var dayPhrase: String {
+    var dayPhrase: String { Self.dayPhrase(daysUntil: daysUntil) }
+
+    /// Shared with the Lock Screen's birthday line.
+    static func dayPhrase(daysUntil: Int) -> String {
         switch daysUntil {
         case 0: return "today"
         case 1: return "tomorrow"

@@ -102,7 +102,7 @@ enum AccessoryWidgetLogic {
         let id: UUID
         let name: String
         let daysUntil: Int
-        /// Overdue people to mention as a trailing "· N overdue" suffix.
+        /// People past due, mentioned after the day words (", 3 past due").
         let overdueCount: Int
         /// Others sharing the same day — rendered as a "+N" on the name. The
         /// monochrome rectangular accessory has no avatars, so the count is
@@ -123,11 +123,7 @@ enum AccessoryWidgetLogic {
         /// Lowercase day phrase: "today" / "tomorrow" / "in N days". Shared by
         /// the subtitle and the accessibility label so the two stay in sync.
         var dayPhrase: String {
-            switch daysUntil {
-            case 0: return "today"
-            case 1: return "tomorrow"
-            default: return "in \(daysUntil) days"
-            }
+            BirthdaySummary.dayPhrase(daysUntil: daysUntil)
         }
     }
 

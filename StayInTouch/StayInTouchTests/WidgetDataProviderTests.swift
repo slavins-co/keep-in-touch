@@ -586,6 +586,8 @@ final class WidgetDataProviderTests: XCTestCase {
     func testStatusSubtitle_onePhraseSet() {
         XCTAssertEqual(WidgetPersonStatus.overdue(daysOverdue: 5).subtitle, "5 days past due")
         XCTAssertEqual(WidgetPersonStatus.overdue(daysOverdue: 1).subtitle, "1 day past due")
+        // Due today is in the overdue bucket (I23): brick, but in words.
+        XCTAssertEqual(WidgetPersonStatus.overdue(daysOverdue: 0).subtitle, "Due today")
         XCTAssertEqual(WidgetPersonStatus.dueSoon(daysUntilDue: 0).subtitle, "Due today")
         XCTAssertEqual(WidgetPersonStatus.dueSoon(daysUntilDue: 1).subtitle, "Due tomorrow")
         XCTAssertEqual(WidgetPersonStatus.dueSoon(daysUntilDue: 3).subtitle, "Due in 3 days")
