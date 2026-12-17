@@ -26,6 +26,7 @@
           "name": "envelope"
         }
       ],
+      "lighting": "combined",
       "name": "mark",
       "shadow": {
         "kind": "neutral",
