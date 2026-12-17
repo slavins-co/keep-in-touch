@@ -190,7 +190,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 ### Stage F: motion and the icon
 | # | Issue | Covers | Size | PR | Depends on |
 |---|---|---|---|---|---|
-| F-1 #473 | The postmark lands, and haptics | P37, P39 | M | PR-26 | PR-16, PR-11, C-3; device checks after merge: haptics, a tap during the landing |
+| F-1 #473 | The postmark lands, and haptics | P37, P39 | M | PR-26 ✅ merged #509 `1814685` | PR-16, PR-11, C-3; device checks after merge: haptics, a tap during the landing |
 | F-2 #474 | Home log continuity | P38 | M | PR-27 ✅ merged #508 `d414600` | PR-12, PR-13, C-3 |
 | F-3 #475 | App icon | P35 | M | PR-28 | none (kept last per the audit plan); device check after merge: beside Mail, dark edge |
 
