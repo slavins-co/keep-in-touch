@@ -67,7 +67,7 @@ Proposed, Round 2: everything in this table beyond H4's sentence. The phase A pr
 | Undo or delete the latest touch | Postmark swaps back | Continuity | `Motion.fade` | Same | Proposed |
 | Log from Home (swipe, context menu, VoiceOver action) | System swipe, log sheet, success haptic, toast; the row moves between sections; the days number changes in place | Feedback | System; `Motion.quick` for the number | System; number not animated | Today, number change proposed |
 | Bulk log commit | Sheet closes, success haptic, toast | Feedback | System | System | Today |
-| Enter and leave select mode | Action bar from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (#444, #448) |
+| Enter and leave select mode | Commit bar (in `safeAreaBar`, above the tab bar) from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (#444, #448; the bar's new place since #457) |
 | Open and close person detail | System sheet | Continuity | System | System: same timing with Reduce Motion on | Today |
 | Contact settings expand | Opacity and slide | Continuity | `Motion.quick` | Opacity only | Today (#444, #448) |
 | Success, Undo and error toasts | From the bottom with opacity (from the top on onboarding and the fresh-start cover) | Feedback | `Motion.standard` | Opacity only | Today (#444, #448, #452) |

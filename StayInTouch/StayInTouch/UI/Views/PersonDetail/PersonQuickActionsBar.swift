@@ -5,6 +5,9 @@
 
 import SwiftUI
 
+/// Quick actions as ink labels sized to their content, 28 pt apart, with
+/// 44 pt targets; stacked full width at accessibility sizes (P18, #462).
+/// Off actions turn secondaryText, and one line says why.
 struct PersonQuickActionsBar: View {
     @ObservedObject var viewModel: PersonDetailViewModel
     var onQuickAction: (QuickActionType) -> Void
@@ -13,28 +16,60 @@ struct PersonQuickActionsBar: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Three equal actions in a row (#407); stacked full width at
-    /// accessibility text sizes so labels never truncate.
     private var actionsLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: DS.Spacing.sm))
-            : AnyLayout(HStackLayout(spacing: DS.Spacing.sm))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: DS.Spacing.block))
+    }
+
+    /// Why some or all quick actions are off, or nil when none are. A
+    /// contact that is unavailable says so in its own block above (I4).
+    /// Nothing is known to be missing until the Contacts fetch succeeds.
+    nonisolated static func unavailableReason(
+        hasPhone: Bool,
+        hasEmail: Bool,
+        contactUnavailable: Bool,
+        contactInfoLoaded: Bool = true
+    ) -> String? {
+        if contactUnavailable || !contactInfoLoaded { return nil }
+        switch (hasPhone, hasEmail) {
+        case (true, true): return nil
+        case (false, false): return "No phone number or email in Contacts."
+        case (false, true): return "No phone number in Contacts."
+        case (true, false): return "No email in Contacts."
+        }
     }
 
     var body: some View {
         // A failed quick action reports through the toast (#452), not inline.
-        actionsLayout {
-            messageActionCard
-            callActionCard
-            emailActionCard
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+            actionsLayout {
+                messageActionCard
+                callActionCard
+                emailActionCard
+            }
+            .buttonStyle(.plain)
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+
+            if let reason = Self.unavailableReason(
+                hasPhone: hasPhone, hasEmail: hasEmail, contactUnavailable: isContactUnavailable,
+                contactInfoLoaded: viewModel.contactInfoLoaded
+            ) {
+                Text(reason)
+                    .font(DS.Typography.meta)
+                    .foregroundStyle(DS.Colors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .buttonStyle(.bordered)
-        .menuStyle(.button)
-        .controlSize(.large)
-        .padding(.vertical, DS.Spacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Private
+
+    private var isContactUnavailable: Bool {
+        viewModel.person.contactUnavailable
+    }
 
     private var hasPhone: Bool {
         viewModel.phone != nil || !viewModel.phoneNumbers.isEmpty
@@ -43,6 +78,10 @@ struct PersonQuickActionsBar: View {
     private var hasEmail: Bool {
         viewModel.email != nil || !viewModel.emailAddresses.isEmpty
     }
+
+    /// Unavailable contacts can't be reached at all (I4).
+    private var canPhone: Bool { hasPhone && !isContactUnavailable }
+    private var canEmail: Bool { hasEmail && !isContactUnavailable }
 
     private var messengerOptions: [PreferredMessenger] {
         viewModel.availableMessengers
@@ -54,9 +93,9 @@ struct PersonQuickActionsBar: View {
         actionCardButton(
             icon: Symbols.email,
             label: "Email",
-            enabled: hasEmail,
+            enabled: canEmail,
             hint: "Emails this contact",
-            disabledHint: "No email address on file"
+            disabledHint: "No email in Contacts"
         ) {
             onQuickAction(.email)
         }
@@ -85,13 +124,13 @@ struct PersonQuickActionsBar: View {
                 }
             }
         } label: {
-            actionCardLabel(icon: Symbols.phone, label: "Call", badgeVisible: false)
+            actionCardLabel(icon: Symbols.phone, label: "Call", badgeVisible: false, enabled: canPhone)
         } primaryAction: {
             onQuickAction(.call)
         }
-        .disabled(!hasPhone)
-        .accessibilityLabel(hasPhone ? "Call" : "Call, unavailable")
-        .accessibilityHint(hasPhone ? "Calls this contact" : "No phone number on file")
+        .disabled(!canPhone)
+        .accessibilityLabel(canPhone ? "Call" : "Call, unavailable")
+        .accessibilityHint(canPhone ? "Calls this contact" : disabledHint(missing: "No phone number in Contacts"))
     }
 
     // MARK: - Message card — tap routes via resolved messenger, long-press picks one
@@ -116,13 +155,13 @@ struct PersonQuickActionsBar: View {
                 }
             }
         } label: {
-            actionCardLabel(icon: Symbols.message, label: label, badgeVisible: badgeVisible)
+            actionCardLabel(icon: Symbols.message, label: label, badgeVisible: badgeVisible, enabled: canPhone)
         } primaryAction: {
             onQuickAction(.message)
         }
-        .disabled(!hasPhone)
-        .accessibilityLabel(hasPhone ? label : "\(label), unavailable")
-        .accessibilityHint(hasPhone ? resolved.actionHint : "No phone number on file")
+        .disabled(!canPhone)
+        .accessibilityLabel(canPhone ? label : "\(label), unavailable")
+        .accessibilityHint(canPhone ? resolved.actionHint : disabledHint(missing: "No phone number in Contacts"))
     }
 
     // MARK: - Action card primitives
@@ -137,40 +176,48 @@ struct PersonQuickActionsBar: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            actionCardLabel(icon: icon, label: label, badgeVisible: false)
+            actionCardLabel(icon: icon, label: label, badgeVisible: false, enabled: enabled)
         }
         .accessibilityLabel(enabled ? label : "\(label), unavailable")
-        .accessibilityHint(enabled ? hint : disabledHint)
+        .accessibilityHint(enabled ? hint : self.disabledHint(missing: disabledHint))
         .disabled(!enabled)
     }
 
-    /// Visual presentation of the action (symbol over label, plus a dot
-    /// when a messenger preference is set). Used as a Button's content
-    /// (Email) or a Menu's label (Call, Message); the system `.bordered`
-    /// style draws the button.
+    /// Why an action is off, for VoiceOver.
+    private func disabledHint(missing: String) -> String {
+        isContactUnavailable ? "Contact unavailable" : missing
+    }
+
+    /// The outline glyph and word in ink (secondaryText when off), plus a
+    /// dot when a messenger preference is set. Used as a Button's content
+    /// (Email) or a Menu's label (Call, Message).
     private func actionCardLabel(
         icon: String,
         label: String,
-        badgeVisible: Bool
+        badgeVisible: Bool,
+        enabled: Bool
     ) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(HStackLayout(spacing: DS.Spacing.sm))
-            : AnyLayout(VStackLayout(spacing: DS.Spacing.xs))
-        return layout {
+        Label {
+            Text(label)
+        } icon: {
             Image(systemName: icon)
-                .font(.title3)
                 .overlay(alignment: .topTrailing) {
                     if badgeVisible {
                         Circle()
-                            .fill(DS.Colors.accent)
-                            .frame(width: 8, height: 8)
-                            .offset(x: 6, y: -2)
+                            .fill(DS.Colors.ink)
+                            .frame(width: 6, height: 6)
+                            .offset(x: 4, y: -2)
                             .accessibilityHidden(true)
                     }
                 }
-            Text(label)
-                .font(DS.Typography.contactCardMeta)
         }
-        .frame(maxWidth: .infinity, minHeight: DS.Spacing.tapTarget)
+        .font(DS.Typography.sectionLabel)
+        .foregroundStyle(enabled ? DS.Colors.ink : DS.Colors.secondaryText)
+        .frame(
+            maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil,
+            minHeight: DS.Spacing.tapTarget,
+            alignment: .leading
+        )
+        .contentShape(.rect)
     }
 }

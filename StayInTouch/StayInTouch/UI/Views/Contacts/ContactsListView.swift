@@ -44,6 +44,7 @@ struct ContactsListView: View {
                         Button(selectionCoordinator.isSelectMode ? "Done" : "Select") {
                             toggleSelectMode()
                         }
+                        .fontWeight(selectionCoordinator.isSelectMode ? .semibold : nil)
                         .disabled(viewModel.allPeople.isEmpty && !selectionCoordinator.isSelectMode)
                         .accessibilityHint(selectionCoordinator.isSelectMode
                                            ? "Leaves selection without logging"
@@ -217,7 +218,7 @@ struct ContactsListView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityHint(isSelecting ? "Toggles selection" : "Opens contact details")
+        .selectModeAccessibility(isSelecting: isSelecting, isSelected: selectionCoordinator.contains(person.id))
         // Long press enters select mode with this person picked; the
         // "Select" action gives VoiceOver the same path.
         .simultaneousGesture(

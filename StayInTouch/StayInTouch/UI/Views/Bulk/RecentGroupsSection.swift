@@ -2,17 +2,25 @@
 //  RecentGroupsSection.swift
 //  KeepInTouch
 //
+//  "Recent" at the top of Home and Contacts in select mode (P12, #457):
+//  the label in the section-label style, then chips that each select a
+//  past batch in one tap. A chip is a 44 pt capsule with a hairline, up to
+//  three 24 pt stamps and the first names (DESIGN.md Stamp spacing). The
+//  chips scroll sideways from the 24 pt edge; at accessibility sizes they
+//  stack as lines whose names wrap. Chips select people, so no remove badge.
+//
 
 import SwiftUI
 
-/// Horizontally scrolling row of recent group selections shown at the
-/// top of any picker while select mode is active. Tapping a chip fills
-/// the selection in one tap — the seed for "persistent named groups"
-/// down the road (#293 v2).
 struct RecentGroupsSection: View {
     let groups: [RecentGroup]
     let peopleById: [UUID: Person]
     let onSelect: ([UUID]) -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The page margin (DESIGN.md Layout).
+    private static let edge: CGFloat = DS.Spacing.xxl
 
     var body: some View {
         if visibleGroups.isEmpty {
@@ -22,21 +30,49 @@ struct RecentGroupsSection: View {
                 Text("Recent")
                     .font(DS.Typography.sectionLabel)
                     .foregroundStyle(DS.Colors.secondaryText)
-                    .padding(.horizontal, DS.Spacing.lg)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, Self.edge)
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: DS.Spacing.md) {
-                        ForEach(visibleGroups) { group in
-                            chip(for: group)
-                        }
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        chips
                     }
-                    .padding(.horizontal, DS.Spacing.lg)
+                    .padding(.horizontal, Self.edge)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: DS.Spacing.sm) {
+                            chips
+                        }
+                        .padding(.horizontal, Self.edge)
+                    }
                 }
             }
-            .padding(.vertical, DS.Spacing.sm)
-            .background(DS.Colors.secondaryBackground)
+            .padding(.top, DS.Spacing.sm)
+            .padding(.bottom, DS.Spacing.xxl)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DS.Colors.paper)
         }
     }
+
+    // MARK: - Words
+
+    /// "Kate, Maximiliana, Mom", then "+2" for anyone past the three stamps.
+    nonisolated static func chipNames(_ displayNames: [String]) -> String {
+        let shown = displayNames.prefix(StampSpacing.maxChipStamps).map(firstName).joined(separator: ", ")
+        let rest = displayNames.count - StampSpacing.maxChipStamps
+        return rest > 0 ? "\(shown) +\(rest)" : shown
+    }
+
+    /// VoiceOver reads every full name: "Select Kate Bell, Mom".
+    nonisolated static func chipAccessibilityLabel(_ displayNames: [String]) -> String {
+        "Select \(displayNames.joined(separator: ", "))"
+    }
+
+    private nonisolated static func firstName(_ name: String) -> String {
+        name.split(separator: " ").first.map(String.init) ?? name
+    }
+
+    // MARK: - Chips
 
     /// Filter out any RecentGroup whose members no longer all exist —
     /// surfacing a chip that selects ghost UUIDs would just produce a
@@ -48,11 +84,16 @@ struct RecentGroupsSection: View {
         }
     }
 
+    private var chips: some View {
+        ForEach(visibleGroups) { group in
+            chip(for: group)
+        }
+    }
+
     private func chip(for group: RecentGroup) -> some View {
         let members = group.personIds.compactMap { peopleById[$0] }
-        let label = members.prefix(StampSpacing.maxChipStamps).map { firstName($0.displayName) }.joined(separator: ", ")
-        let shown = StampSpacing.maxChipStamps
-        let suffix = members.count > shown ? " +\(members.count - shown)" : ""
+        let names = members.map(\.displayName)
+        let isStacked = dynamicTypeSize.isAccessibilitySize
 
         return Button {
             onSelect(group.personIds)
@@ -61,24 +102,24 @@ struct RecentGroupsSection: View {
             // DESIGN.md Stamp spacing, "Recent-group chip" (#450).
             HStack(spacing: StampSpacing.recentChipStampsToNames) {
                 stamps(members: Array(members.prefix(StampSpacing.maxChipStamps)))
-                Text("\(label)\(suffix)")
-                    .font(DS.Typography.metadata)
+                Text(Self.chipNames(names))
+                    .font(DS.Typography.meta)
                     .foregroundStyle(DS.Colors.primaryText)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
+                    // One line while the chips scroll sideways; the names
+                    // wrap once they stack at accessibility sizes.
+                    .fixedSize(horizontal: !isStacked, vertical: true)
             }
             .padding(.leading, StampSpacing.recentChipLeading)
             .padding(.trailing, StampSpacing.recentChipTrailing)
             .padding(.vertical, DS.Spacing.xs)
-            .frame(minHeight: 44)
-            .background(DS.Colors.pageBg)
-            .clipShape(Capsule())
-            .overlay(
-                Capsule().stroke(DS.Colors.separator, lineWidth: 1)
-            )
+            .frame(minHeight: DS.Spacing.tapTarget)
+            .overlay(Capsule().strokeBorder(DS.Colors.separator, lineWidth: 1))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Recent group: \(members.map(\.displayName).joined(separator: ", "))")
-        .accessibilityHint("Fills selection with this group")
+        .accessibilityLabel(Self.chipAccessibilityLabel(names))
+        .accessibilityHint("Replaces the selection with these people")
     }
 
     /// Up to three 24 pt stamps, 6 pt apart, never overlapping.
@@ -93,9 +134,5 @@ struct RecentGroupsSection: View {
                 )
             }
         }
-    }
-
-    private func firstName(_ name: String) -> String {
-        name.split(separator: " ").first.map(String.init) ?? name
     }
 }

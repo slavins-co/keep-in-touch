@@ -20,8 +20,9 @@ struct RegisterRow: View {
     /// Shows the groups line under the status. Home turns it on while
     /// searching or filtering by group, so a match by group shows why (Q2).
     var showsGroups: Bool = false
-    /// When non-nil, renders a leading select-mode check (Contacts tab).
-    /// `nil` = not in select mode (default).
+    /// When non-nil, renders the leading select-mode check (P12): an ink
+    /// `checkmark.circle.fill` when selected, an outline circle in
+    /// `secondaryText` when not. `nil` = not in select mode (default).
     var isSelected: Bool? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -82,7 +83,6 @@ struct RegisterRow: View {
         .accessibilityLabel(Self.accessibilityLabel(
             name: person.displayName,
             nickname: person.displayNickname,
-            isSelected: isSelected,
             birthdayToday: isBirthdayToday,
             rowStatus: rowStatus,
             groupNames: groups.map(\.name)
@@ -177,20 +177,16 @@ struct RegisterRow: View {
     /// One combined VoiceOver label: "Sample Person, last in touch 3 weeks
     /// ago, due in 2 days". A past-due row keeps the section's words
     /// ("reach out, 3 days past due"), which the visible row drops. The tap
-    /// hint lives on the call site's Button.
+    /// hint lives on the call site's Button. In select mode the selection is
+    /// the `.isSelected` trait, not words (`selectModeAccessibility`).
     nonisolated static func accessibilityLabel(
         name: String,
         nickname: String?,
-        isSelected: Bool?,
         birthdayToday: Bool,
         rowStatus: ContactRowStatus,
         groupNames: [String]
     ) -> String {
-        var parts: [String] = []
-        if let isSelected {
-            parts.append(isSelected ? "Selected" : "Not selected")
-        }
-        parts.append(name)
+        var parts: [String] = [name]
         if let nickname {
             parts.append("also known as \(nickname)")
         }
@@ -209,6 +205,24 @@ struct RegisterRow: View {
             parts.append(groupNames.count == 1 ? "group \(joined)" : "groups \(joined)")
         }
         return parts.joined(separator: ", ")
+    }
+
+    /// The select-mode hint says what a tap does to this row's selection.
+    nonisolated static func selectHint(isSelected: Bool) -> String {
+        isSelected ? "Removes from the selection" : "Adds to the selection"
+    }
+}
+
+extension View {
+    /// A register row's button in select mode: the `.isSelected` trait on
+    /// selected rows and an outcome hint. Outside select mode, the hint
+    /// says the tap opens the person.
+    func selectModeAccessibility(isSelecting: Bool, isSelected: Bool) -> some View {
+        self
+            .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
+            .accessibilityHint(isSelecting
+                               ? RegisterRow.selectHint(isSelected: isSelected)
+                               : "Opens contact details")
     }
 }
 
