@@ -118,7 +118,7 @@ final class PersonDetailPostmarkTests: XCTestCase {
 
     /// Fresh start moves `lastTouchAt` and writes no event (I19): the
     /// postmark stays on the newest real touch.
-    func test_freshStartHeadline_doesNotMoveThePostmark() throws {
+    func test_freshStartHeadline_doesNotMoveThePostmark() {
         let old = TestFactory.makeTouchEvent(personId: person.id, at: Date().addingTimeInterval(-86_400 * 40), method: .email)
         touchRepo.events = [old]
         var freshStarted = person!

@@ -29,8 +29,12 @@ struct PostmarkView: View {
                 Circle().stroke(color, lineWidth: max(1, size * 0.035))
                 Circle().stroke(color, lineWidth: max(0.6, size * 0.018)).padding(size * 0.09)
                 VStack(spacing: size * 0.03) {
+                    // Narrower than the date line: the method sits higher,
+                    // where the inner ring's chord is shorter, so a long word
+                    // ("IN PERSON") shrinks instead of touching the ring.
                     Text(method)
                         .font(.system(size: size * 0.15, weight: .bold).width(.condensed))
+                        .frame(maxWidth: size * 0.62)
                     Rectangle().frame(width: size * 0.5, height: max(0.6, size * 0.018))
                     Text(date)
                         .font(.system(size: size * 0.19, weight: .heavy).width(.compressed))
