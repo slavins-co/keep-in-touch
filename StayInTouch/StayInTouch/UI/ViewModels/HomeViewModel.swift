@@ -37,7 +37,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     /// the list is narrowed (search, cadence filter, group filter), because
     /// an empty overdue/due-soon list could be a filter artifact while other
     /// people are due (parallels PR #282 for the widget). Also suppressed on
-    /// a fresh install (use `EmptyStateView`), when nobody tracked has a
+    /// a fresh install (Home shows its empty block), when nobody tracked has a
     /// logged touch yet (#395: nothing has been caught up on), and while the
     /// "Next up" summary is showing, so the two never stack (#382 review).
     var showsAllCaughtUpBanner: Bool {
@@ -58,6 +58,24 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     /// the filled toolbar filter symbol.
     var isFilterActive: Bool {
         selectedCadenceId != nil || selectedGroupId != nil
+    }
+
+    /// The filter line Home shows instead of the headline while a filter
+    /// is on (P9): "Showing Monthly, Friend", the frequency then the group.
+    /// Nil when no filter is on.
+    var filterSummary: String? {
+        let names = [
+            selectedCadenceId.flatMap { cadencesById[$0]?.name },
+            selectedGroupId.flatMap { groupsById[$0]?.name }
+        ].compactMap { $0 }
+        guard isFilterActive, !names.isEmpty else { return nil }
+        return "Showing \(names.joined(separator: ", "))"
+    }
+
+    /// Register rows show their groups line only while searching or while a
+    /// group filter is on, so a match by group shows why (Q2).
+    var showsRowGroups: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedGroupId != nil
     }
 
     /// How many filters are on, for the filter button's badge (P34).

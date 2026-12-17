@@ -24,11 +24,11 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 | Someone past due | "3 people to reach out to"; one person: "Reach out to Kate." (the nickname when one is set, otherwise the first name; since #449; "reach out" since #487) | "Reach out" rows: "11 days past due" or "Due today", with no section word on the row; each row's VoiceOver label keeps "reach out" | Subline "2 more coming up soon" (today) | Brick on each past-due row's status line, "Due today" included. Not on the headline. |
 | Due soon only | "2 people coming up soon" (today) | "Coming up" rows: "Due tomorrow", "Due in 3 days" | none | no |
 | Nobody due | "Next up: Kate Bell, in 4 days" (today) | "Later" rows: "Due in 12 days", "Snoozed" | none | no |
-| Caught up | "All caught up." (today) | "No one needs a nudge today." | "Later" rows | no |
-| Searching or filtering | no headline (today) | matching rows; while searching or filtering by group, a groups line under the status, so a match by group shows why (Q2) | | no |
-| No one tracked | "No people yet" (today) | "Add the people you want to keep in touch with." | Add from Contacts | no |
-| Everyone paused | "Everyone is paused." (since #442; styling with P11) | "Paused people are on the Contacts tab." | none | no |
-| Filter matches nobody | "No matches" (today) | "No one matches these filters." | Clear filters | no |
+| Caught up | "All caught up." in the headline block (#456) | "No one needs a nudge today." as its subline | "Later" rows | no |
+| Searching or filtering | no headline; with a filter on, the filter line "Showing Monthly, Friend" with Clear in ink, which resets both filters (#456) | matching rows; while searching or filtering by group, a groups line under the status, so a match by group shows why (Q2) | | no |
+| No one tracked | "No people yet" (leading block, #456) | "Add the people you want to keep in touch with." | Add from Contacts | no |
+| Everyone paused | "Everyone is paused." (since #442; leading block, #456) | "Paused people are on the Contacts tab." | none | no |
+| Filter matches nobody | "No matches" (leading block, #456) | "No one matches these filters." | Clear filters | no |
 | Search matches nobody | system search empty state (today) | | | no |
 | Contacts denied, after Add from Contacts | alert "Contacts Access Required" (today) | "Enable Contacts access in Settings to import contacts." | Open Settings, Cancel | no |
 | Fresh start | "Welcome back" or "Feeling behind?" (since #449) | the body asks whether to reset the clock | Start fresh, Not now. Stays a full-screen cover, so only "Not now" starts the 30-day hold (P13). If the reset fails, the cover stays up with the error toast over it and no hold is recorded (#441). | no |
@@ -39,6 +39,7 @@ One headline per state, in plain words; color comes after the words. Brick (`pas
 - Caught up shows only when nobody is due, someone has a logged touch, no search or filter is on, and there is no Next up line, which in practice means everyone left is snoozed (`HomeViewModel.showsAllCaughtUpBanner`). It never claims the user reached out to anyone (I27).
 - Sections: "Reach out" (since #487), "Coming up", "Later". The section names the bucket, so its rows say only "11 days past due" or "Due today". The prototype's "This week" is out: due soon comes from each cadence's `warningDays` (Quarterly warns 10 days ahead, and a custom cadence up to its frequency minus 1), so "this week" can be false.
 - The days column counts calendar days since `lastTouchAt` only, never the cadence anchor (I27).
+- Empty states (P11, #456) replace the list with a scrolling leading block at the 24 pt edge: the headline, 8 pt, the line in `secondaryText`, then the action as a full-width ink capsule 16 pt below (`controlSize(.large)`, label wraps). The toolbar and search stay.
 - Paused people are not on Home (I12). On the Contacts tab their row says "Paused".
 
 ### Person detail
@@ -90,7 +91,7 @@ System faces only (P4): New York, Apple's serif, through `Font.Design.serif`, an
 | P.S. mark, note for next time | New York | 17 bold in ink; 17 italic | headline; body | 53 | |
 | App name on onboarding | New York | 17 semibold, ink | headline | 53 | |
 | Home subline, detail body, onboarding description | SF Pro | 17 regular, secondary | body | 53 | |
-| Row nickname and status line, section labels, quick action labels | SF Pro | 15 regular; labels semibold | subheadline | 49 | "Goes by Max" on its own line (today "(Max)" after the name). |
+| Row nickname and status line, section labels, quick action labels | SF Pro | 15 regular; labels semibold | subheadline | 49 | "Goes by Max" on its own line (since #455). |
 | Ledger method; ledger note | SF Pro | 17 semibold; 15 regular, secondary | body; subheadline | 53; 49 | "Text, morning". |
 | "days" label | SF Pro | 12 regular, secondary | caption | 43 | |
 | Button labels | SF Pro | 17 semibold | headline | 53 | |
@@ -162,8 +163,8 @@ iPhone only (`TARGETED_DEVICE_FAMILY = 1`), one column.
 | Where | Rule |
 |---|---|
 | Page margin | 24 pt on Home, Contacts, person detail and onboarding. Every block aligns to it. |
-| Home, top | Toolbar: Select leading, Filter trailing, no large navigation title. Then the headline and subline as the first list row, 24 pt from the subline to the first section label (P9). |
-| Register (Home, Contacts tab) | `List` with `.listStyle(.plain)` on paper (`scrollContentBackground(.hidden)`). No cards, no row backgrounds. A row is the stamp (top-aligned to the name's first line, Stamp spacing), the name block (name, "Goes by" line, status line), then the days column on the trailing edge, on the name's first baseline (number over "days", both in `secondaryText`). While searching or filtering by group, a groups line in `secondaryText` follows the status line (Q2). Stamp to text 14 pt, name block to days column at least 8 pt, row padding 8 pt, row height at least 44 pt. Hairlines start at the name's leading edge (`alignmentGuide(.listRowSeparatorLeading)`). Section labels: SF Pro subheadline semibold in `secondaryText`. |
+| Home, top | Toolbar: Select leading, Filter trailing, no visible navigation title ("Home" stays for VoiceOver and the app switcher, `toolbar(removing: .title)`). Then the headline and subline as the first list row (insets 4 top, 24 bottom), 24 pt from the subline to the first section label; the subline is dropped at accessibility sizes (P9, shipped in #456). |
+| Register (Home, Contacts tab) | `List` with `.listStyle(.plain)` on paper (`scrollContentBackground(.hidden)`). No cards, no row backgrounds. A row is the stamp (top-aligned to the name's first line, Stamp spacing), the name block (name, "Goes by" line, status line), then the days column on the trailing edge, on the name's first baseline (number over "days", both in `secondaryText`). While searching or filtering by group, a groups line in `secondaryText` follows the status line (Q2). Stamp to text 14 pt, name block to days column at least 8 pt, row padding 8 pt, row height at least 44 pt. Hairlines start at the name's leading edge (`alignmentGuide(.listRowSeparatorLeading)`). Section labels: SF Pro subheadline semibold in `secondaryText`, as list rows (24 pt above between sections, 4 pt below). Shipped in #455 (`RegisterRow`). |
 | Register at accessibility sizes | From `isAccessibilitySize` the row stacks: stamp, name block, then "9 days since last touch" as a line. Names wrap. |
 | Row actions | Unchanged (I5): the leading full swipe "Log", the context menu with Log and Open, the VoiceOver action "Log connection", one combined VoiceOver label per row. |
 | Select mode | The tab bar stays while selecting (P12). Selected: an ink `checkmark.circle.fill` (title3) at the 24 pt edge, 14 pt before the stamp and centered on it. Unselected: an outline `circle` in `secondaryText`, since a control's state needs 3:1 (WCAG 1.4.11) and `stampEdge` is 2.1:1 on paper; the ink check and the `.isSelected` trait carry the state. No row fill. Recent-group chips: Stamp spacing. |
@@ -293,7 +294,7 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 | Contact picker, none in Contacts | "There is no one in Contacts yet. You can add people later." (2) | Under the new title "No one in Contacts yet": "You can add people later from Settings." (1; the old first sentence repeated the title) |
 
 - The Contacts permission step carries one footnote under its description, SF Pro footnote in `secondaryText`: "Phone numbers and emails are looked up only when you reach out." (Q4)
-- The UI launch test passes on the "Keep In Touch" title or the "Get Started" button (I60). Home loses its navigation title and onboarding's button becomes "Get started", so `StayInTouchUITests.swift` changes in the same PR.
+- The UI launch test passes on the Home tab button or the "Get started" button (I60; since #456, when Home lost its visible title).
 
 **Notifications (P33).** The same rules: no emoji, no "!", no em dashes, bodies under about 80 characters, and a body never repeats its title. The templates follow them since #449. Every template has a nameless version for hidden names (I41); the action title "Log Connection" and every identifier stay (I42, I59).
 

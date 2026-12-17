@@ -1,40 +1,41 @@
 //
-//  ContactCard.swift
+//  RegisterRow.swift
 //  KeepInTouch
 //
-//  Created by Codex on 2/2/26.
-//
-//  One contact row for Home and the Contacts tab (#405): stamp, name,
-//  when they were last logged, and when they are due. Brick appears only
-//  on the due text for past due, due today included (#446). From xxLarge text the row
-//  stacks (stamp above the name block) so the name and due text wrap instead
-//  of truncating. Below that, the due text keeps its full width beside or
-//  under the name. The stamp follows DESIGN.md Stamp spacing (#450).
+//  One register row for Home and the Contacts tab (P10, #455; replaces
+//  ContactCard): the stamp, the name block (name, "Goes by" line, status
+//  line, and the groups line while searching or filtering by group), then
+//  the days column on the trailing edge, on the name's first baseline.
+//  Brick only on past-due status lines, due today included (Q5). At
+//  accessibility sizes the row stacks and the days column becomes a line.
+//  Layout and spacing: DESIGN.md Layout (Register) and Stamp spacing.
 //
 
 import SwiftUI
 
-struct ContactCard: View {
+struct RegisterRow: View {
     let person: Person
     let rowStatus: ContactRowStatus
     let groups: [Group]
-    /// When non-nil, renders a leading select-mode checkmark (Contacts tab).
+    /// Shows the groups line under the status. Home turns it on while
+    /// searching or filtering by group, so a match by group shows why (Q2).
+    var showsGroups: Bool = false
+    /// When non-nil, renders a leading select-mode check (Contacts tab).
     /// `nil` = not in select mode (default).
     var isSelected: Bool? = nil
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var scaledStampWidth: CGFloat = StampSize.row.base
 
     private var stampWidth: CGFloat { StampSize.row.width(scaled: scaledStampWidth) }
 
-    /// From xxLarge up the row stacks vertically, the stamp above the name
-    /// block, so the name and due text get the full width. Side by side, the
-    /// due text squeezed names to "J..." on narrow phones from xxLarge
-    /// (#405 review).
+    /// At accessibility sizes the row stacks: stamp, name block, then the
+    /// days as a line, so names wrap instead of truncating.
     nonisolated static func usesStackedLayout(for size: DynamicTypeSize) -> Bool {
-        size >= .xxLarge
+        size.isAccessibilitySize
     }
+
+    private var isStacked: Bool { Self.usesStackedLayout(for: dynamicTypeSize) }
 
     var body: some View {
         // The select check centers on the stamp (DESIGN.md Select mode),
@@ -48,15 +49,15 @@ struct ContactCard: View {
                     .transition(.opacity)
             }
 
-            if Self.usesStackedLayout(for: dynamicTypeSize) {
+            if isStacked {
                 VStack(alignment: .leading, spacing: StampSpacing.aboveNameAtAccessibilitySizes) {
                     stamp
                         .alignmentGuide(.stampCenter) { $0[VerticalAlignment.center] }
-                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                        nameLine
-                        lastLoggedLine
-                        dueLine
-                    }
+                    nameBlock
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                    Text(rowStatus.daysSinceLastTouchText)
+                        .font(DS.Typography.meta)
+                        .foregroundStyle(DS.Colors.secondaryText)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -65,28 +66,17 @@ struct ContactCard: View {
                         .stampFirstLineGuide(capHeight: nameCapHeight)
                         .alignmentGuide(.stampCenter) { $0[VerticalAlignment.center] }
 
-                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                        // The due text is never squeezed: it shares the name's
-                        // line when both fit whole, and drops below it otherwise.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
-                                nameLine
-                                Spacer(minLength: 0)
-                                dueLine
-                            }
-                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                                nameLine
-                                dueLine
-                            }
-                        }
-                        lastLoggedLine
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
+                        nameBlock
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                        daysColumn
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .padding(.vertical, DS.Spacing.contactCardVerticalPadding(scheme: colorScheme))
-        .frame(minHeight: 44)
+        .padding(.vertical, DS.Spacing.sm)
+        .frame(minHeight: DS.Spacing.tapTarget)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(
@@ -97,6 +87,7 @@ struct ContactCard: View {
             rowStatus: rowStatus,
             groupNames: groups.map(\.name)
         ))
+        .accessibilityAddTraits(isSelected == true ? .isSelected : [])
     }
 
     private var stamp: some View {
@@ -118,52 +109,49 @@ struct ContactCard: View {
         person.birthday?.isToday == true
     }
 
-    // MARK: - Lines
+    // MARK: - Name block
 
-    private var nameLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
-            nameText
-                .font(DS.Typography.rowName)
-                .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 2)
-            if isBirthdayToday {
-                Image(systemName: Symbols.gift)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                    .accessibilityLabel("Birthday today")
+    private var nameBlock: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+            nameLine
+            if let nickname = person.displayNickname {
+                metaLine("Goes by \(nickname)")
+            }
+            if let dueText = rowStatus.dueText {
+                Text(dueText)
+                    .font(DS.Typography.meta)
+                    .foregroundStyle(dueColor)
+            }
+            if showsGroups, !groups.isEmpty {
+                metaLine(groups.map(\.name).joined(separator: ", "))
             }
         }
     }
 
-    private var nameText: Text {
-        let name = Text(person.displayName).foregroundStyle(DS.Colors.primaryText)
-        guard let nickname = person.displayNickname else { return name }
-        return Text("\(name) \(Text("(\(nickname))").foregroundStyle(DS.Colors.secondaryText))")
-    }
-
-    private var lastLoggedLine: some View {
-        Text(secondaryText)
-            .font(DS.Typography.meta)
-            .foregroundStyle(DS.Colors.secondaryText)
-            .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 2)
-    }
-
-    /// "Last in touch 3 weeks ago", plus group names as plain text.
-    private var secondaryText: String {
-        guard !groups.isEmpty else { return rowStatus.lastLoggedText }
-        return ([rowStatus.lastLoggedText] + groups.map(\.name)).joined(separator: ", ")
-    }
-
-    @ViewBuilder
-    private var dueLine: some View {
-        if let dueText = rowStatus.dueText {
-            Text(dueText)
-                .font(DS.Typography.meta)
-                .foregroundStyle(dueColor)
+    private var nameLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
+            Text(person.displayName)
+                .font(DS.Typography.rowName)
+                .foregroundStyle(DS.Colors.primaryText)
+                .lineLimit(isStacked ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
+            if isBirthdayToday {
+                Image(systemName: Symbols.gift)
+                    .font(DS.Typography.meta)
+                    .foregroundStyle(DS.Colors.secondaryText)
+            }
         }
     }
 
+    private func metaLine(_ text: String) -> some View {
+        Text(text)
+            .font(DS.Typography.meta)
+            .foregroundStyle(DS.Colors.secondaryText)
+            .lineLimit(isStacked ? nil : 2)
+    }
+
     /// Brick only on past-due lines (due today included, Q5). Due soon
-    /// keeps its emphasis flag but reads in `secondaryText` (I27 allows
-    /// dropping it from due soon; DESIGN.md: no orange).
+    /// keeps its emphasis flag but reads in `secondaryText` (no orange).
     private var dueColor: Color {
         switch rowStatus.emphasis {
         case .overdue: return DS.Colors.pastDue
@@ -171,11 +159,26 @@ struct ContactCard: View {
         }
     }
 
+    /// Calendar days since the last logged touch (I27), "–" when nothing is
+    /// logged; the number in `secondaryText` regular so the brick status
+    /// leads (Q7).
+    private var daysColumn: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(rowStatus.daysColumnText)
+                .font(DS.Typography.daysNumber)
+            Text("days")
+                .font(DS.Typography.daysLabel)
+        }
+        .foregroundStyle(DS.Colors.secondaryText)
+        .fixedSize()
+    }
+
     // MARK: - Accessibility
 
     /// One combined VoiceOver label: "Sample Person, last in touch 3 weeks
     /// ago, due in 2 days". A past-due row keeps the section's words
-    /// ("reach out, 3 days past due"), which the visible row drops. The tap hint lives on the call site's Button.
+    /// ("reach out, 3 days past due"), which the visible row drops. The tap
+    /// hint lives on the call site's Button.
     nonisolated static func accessibilityLabel(
         name: String,
         nickname: String?,

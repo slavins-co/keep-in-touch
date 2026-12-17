@@ -2,9 +2,9 @@
 //  ContactRowStatus.swift
 //  KeepInTouch
 //
-//  The text a contact row shows (#405): when they were last logged and
-//  when they are due. Color is reserved for the two states that need
-//  attention (overdue, due soon); everything else reads as plain text.
+//  The text a register row shows (#405, #455): when they are due, and the
+//  days column (calendar days since the last logged touch, I27). Brick is
+//  reserved for past due; everything else reads as secondary text.
 //
 
 import Foundation
@@ -24,6 +24,21 @@ struct ContactRowStatus: Equatable {
     /// `nil` when no due date can be resolved.
     let dueText: String?
     let emphasis: Emphasis
+    /// Calendar days since `lastTouchAt`; `nil` when nothing was ever
+    /// logged. Never counted from the cadence anchor (I27).
+    let daysSinceLogged: Int?
+
+    /// The days column's number: "9", or an en dash when nothing is logged.
+    var daysColumnText: String {
+        daysSinceLogged.map(String.init) ?? "\u{2013}"
+    }
+
+    /// The days column as a line, for the stacked row at accessibility
+    /// sizes: "9 days since last touch", "Not logged yet".
+    var daysSinceLastTouchText: String {
+        guard let days = daysSinceLogged else { return "Not logged yet" }
+        return "\(Self.dayCount(days)) since last touch"
+    }
 
     /// - Parameters:
     ///   - daysUntilDue: negative when overdue, 0 when due today.
@@ -31,6 +46,7 @@ struct ContactRowStatus: Equatable {
     ///     when nothing was ever logged.
     init(status: ContactStatus, daysUntilDue: Int?, daysSinceLogged: Int?, isPaused: Bool, isSnoozed: Bool) {
         lastLoggedText = Self.lastLoggedText(daysSinceLogged: daysSinceLogged)
+        self.daysSinceLogged = daysSinceLogged
 
         if isPaused {
             dueText = "Paused"
@@ -53,8 +69,10 @@ struct ContactRowStatus: Equatable {
 
     /// Builds the row status for a person from the shared calculator.
     init(person: Person, calculator: FrequencyCalculator, cadencesById: [UUID: Cadence]) {
+        // Clamped at 0: a touch logged later today (or a clock change) never
+        // shows a negative count.
         let daysSinceLogged = person.lastTouchAt.map {
-            calculator.calendarDaysBetween(from: $0, to: calculator.referenceDate)
+            max(0, calculator.calendarDaysBetween(from: $0, to: calculator.referenceDate))
         }
         self.init(
             status: calculator.status(for: person, cadencesById: cadencesById),

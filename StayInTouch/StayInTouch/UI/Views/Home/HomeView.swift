@@ -4,9 +4,11 @@
 //
 //  Created by Codex on 2/2/26.
 //
-//  Home shell (#382): native List under a collapsing large title, one
-//  summary line, sentence-case sections, a toolbar filter menu, system
-//  search, swipe-to-log (#34) and native multi-select for bulk log.
+//  Home shell (#382): a plain register list on paper (P10, #455) led by the
+//  headline block or the filter line (P9, #456), sentence-case section
+//  labels, a toolbar filter menu, system search, swipe-to-log (#34) and
+//  native multi-select for bulk log. With no one to list, a leading empty
+//  block replaces the list (P11, #456).
 //
 
 import SwiftUI
@@ -29,9 +31,12 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            list
-                .navigationTitle("Keep In Touch")
-                .navigationBarTitleDisplayMode(.large)
+            content
+                // The title is for VoiceOver and the app switcher; the
+                // headline is the visible heading (P9).
+                .navigationTitle("Home")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(removing: .title)
                 .searchable(text: searchText, prompt: "Search")
                 .toolbar { toolbarContent }
         }
@@ -115,6 +120,31 @@ struct HomeView: View {
         )
     }
 
+    // MARK: - Layout
+
+    /// Home's page margin (DESIGN.md Layout): every block aligns to it.
+    private static let edge: CGFloat = DS.Spacing.xxl
+
+    /// The empty block replaces the list when no one is listed for a reason
+    /// other than search (search keeps the system's empty view).
+    private var emptyKind: EmptyKind? {
+        guard !hasAnyPeople, !isSearching else { return nil }
+        if viewModel.isFilterActive { return .noMatches }
+        if viewModel.isEveryonePaused { return .everyonePaused }
+        return .noPeople
+    }
+
+    private var content: some View {
+        SwiftUI.Group {
+            if let emptyKind {
+                emptyBlock(emptyKind)
+            } else {
+                list
+            }
+        }
+        .preference(key: TutorialSectionsKey.self, value: tourSections)
+    }
+
     // MARK: - List
 
     private var list: some View {
@@ -125,56 +155,52 @@ struct HomeView: View {
 
         return List(selection: $selectionCoordinator.selection) {
             if isSelecting && !recentGroups.isEmpty {
-                Section {
-                    RecentGroupsSection(
-                        groups: recentGroups,
-                        peopleById: Dictionary(uniqueKeysWithValues: viewModel.allPeople.map { ($0.id, $0) }),
-                        onSelect: selectionCoordinator.chooseRecentGroup
-                    )
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
+                RecentGroupsSection(
+                    groups: recentGroups,
+                    peopleById: Dictionary(uniqueKeysWithValues: viewModel.allPeople.map { ($0.id, $0) }),
+                    onSelect: selectionCoordinator.chooseRecentGroup
+                )
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(DS.Colors.paper)
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
             }
 
-            if let summary = viewModel.summary, !isSelecting {
-                Section {
-                    summaryView(summary)
-                        .listRowBackground(DS.Colors.paper)
-                }
+            if !isSelecting {
+                topBlock
             }
 
             if tipEligible {
-                Section {
-                    TipView(logCatchUpTip)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
+                TipView(logCatchUpTip)
+                    .listRowInsets(EdgeInsets(top: 0, leading: Self.edge, bottom: DS.Spacing.xxl, trailing: Self.edge))
+                    .listRowBackground(DS.Colors.paper)
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
             }
 
-            if viewModel.showsAllCaughtUpBanner && !isSelecting {
-                Section {
-                    AllCaughtUpView()
-                        .listRowBackground(Color.clear)
+            let sections = visibleSections
+            ForEach(Array(sections.enumerated()), id: \.element.anchor) { index, section in
+                sectionLabel(section.title, anchor: section.anchor, top: labelTop(index: index, isSelecting: isSelecting))
+                ForEach(section.people) { person in
+                    row(for: person, calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
+                        .listRowInsets(EdgeInsets(top: 0, leading: Self.edge, bottom: 0, trailing: Self.edge))
+                        .listRowBackground(DS.Colors.paper)
                 }
             }
-
-            personSection("Reach out", people: viewModel.overduePeople, anchor: TutorialAnchor.sectionOverdue,
-                          calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
-            personSection("Coming up", people: viewModel.dueSoonPeople, anchor: TutorialAnchor.sectionDueSoon,
-                          calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
-
-            personSection("Later", people: viewModel.allGoodPeople, anchor: TutorialAnchor.sectionAllGood,
-                          calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
         }
-        .listStyle(.insetGrouped)
-        // Paper ground (#446). Rows sit on paper too; the register rows
-        // themselves (plain list, stamps, days column) come with P10.
+        // The register (P10): a plain list on paper, no cards. Section labels
+        // are rows, so the gaps around them are exact.
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(DS.Colors.paper)
-        .preference(key: TutorialSectionsKey.self, value: tourSections)
+        .environment(\.defaultMinListRowHeight, 0)
         .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
         .sensoryFeedback(.selection, trigger: selectionCoordinator.selection)
-        .overlay { emptyState }
+        .overlay {
+            if !hasAnyPeople && isSearching {
+                ContentUnavailableView.search
+            }
+        }
         .refreshable {
             await viewModel.refreshFromContacts()
         }
@@ -188,50 +214,110 @@ struct HomeView: View {
         return sections
     }
 
-    private func summaryView(_ summary: HomeViewModel.HomeSummary) -> some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-            Text(summary.headline)
-                .font(DS.Typography.homeHeadline)
-                .foregroundStyle(DS.Colors.primaryText)
-                .monospacedDigit()
-            if let detail = summary.detail {
-                Text(detail)
-                    .font(DS.Typography.body)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                    .monospacedDigit()
-            }
+    private struct PersonSection {
+        let title: String
+        let anchor: String
+        let people: [Person]
+    }
+
+    /// Bucket order is fixed (I26): Reach out, Coming up, Later. Empty
+    /// buckets are left out.
+    private var visibleSections: [PersonSection] {
+        [
+            PersonSection(title: "Reach out", anchor: TutorialAnchor.sectionOverdue, people: viewModel.overduePeople),
+            PersonSection(title: "Coming up", anchor: TutorialAnchor.sectionDueSoon, people: viewModel.dueSoonPeople),
+            PersonSection(title: "Later", anchor: TutorialAnchor.sectionAllGood, people: viewModel.allGoodPeople)
+        ].filter { !$0.people.isEmpty }
+    }
+
+    /// 24 pt between sections. The first label sits right under the top
+    /// block (whose bottom inset is the 24 pt gap), or 8 pt from the top
+    /// when nothing leads the list (searching, select mode).
+    private func labelTop(index: Int, isSelecting: Bool) -> CGFloat {
+        if index > 0 { return DS.Spacing.xxl }
+        let somethingLeads = (!isSelecting && topContent != .none)
+            || tipEligible
+            || (isSelecting && !recentGroups.isEmpty)
+        return somethingLeads ? 0 : DS.Spacing.sm
+    }
+
+    private func sectionLabel(_ title: String, anchor: String, top: CGFloat) -> some View {
+        Text(title)
+            .font(DS.Typography.sectionLabel)
+            .foregroundStyle(DS.Colors.secondaryText)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .accessibilityAddTraits(.isHeader)
+            .tutorialAnchor(anchor)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowInsets(EdgeInsets(top: top, leading: Self.edge, bottom: DS.Spacing.xs, trailing: Self.edge))
+            .listRowBackground(DS.Colors.paper)
+            .listRowSeparator(.hidden)
+            .selectionDisabled()
+    }
+
+    // MARK: - Top block (P9)
+
+    private enum TopContent: Equatable {
+        case none
+        case headline(String, subline: String?)
+        case filter(String)
+    }
+
+    /// What leads the list: the filter line while a filter is on, else the
+    /// headline (or caught up), else nothing (searching).
+    private var topContent: TopContent {
+        if viewModel.isFilterActive {
+            return .filter(viewModel.filterSummary ?? "Filters on")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        if let summary = viewModel.summary {
+            return .headline(summary.headline, subline: summary.detail)
+        }
+        if viewModel.showsAllCaughtUpBanner {
+            return .headline(WidgetDataProvider.caughtUpTitle, subline: WidgetDataProvider.caughtUpDetail)
+        }
+        return .none
     }
 
     @ViewBuilder
-    private func personSection(
-        _ title: String,
-        people: [Person],
-        anchor: String,
-        calculator: FrequencyCalculator,
-        cadencesById: [UUID: Cadence],
-        groupsById: [UUID: Group]
-    ) -> some View {
-        if !people.isEmpty {
-            Section {
-                ForEach(people) { person in
-                    row(for: person, calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
-                        .listRowBackground(DS.Colors.paper)
-                }
-            } header: {
-                Text(title)
-                    .font(DS.Typography.sectionLabel)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                    .textCase(nil)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .tutorialAnchor(anchor)
-            }
+    private var topBlock: some View {
+        switch topContent {
+        case let .headline(headline, subline):
+            HomeHeadlineBlock(headline: headline, subline: subline)
+                .listRowInsets(EdgeInsets(top: DS.Spacing.xs, leading: Self.edge, bottom: DS.Spacing.xxl, trailing: Self.edge))
+                .listRowBackground(DS.Colors.paper)
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+        case let .filter(summary):
+            filterLine(summary)
+                .listRowInsets(EdgeInsets(top: 0, leading: Self.edge, bottom: DS.Spacing.lg, trailing: Self.edge))
+                .listRowBackground(DS.Colors.paper)
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+        case .none:
+            EmptyView()
         }
     }
+
+    /// "Showing Monthly, Friend" with Clear, which resets both filters (I18).
+    private func filterLine(_ summary: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.md) {
+            Text(summary)
+                .font(DS.Typography.body)
+                .foregroundStyle(DS.Colors.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Clear") { clearFilters() }
+                .font(DS.Typography.button)
+                .foregroundStyle(DS.Colors.ink)
+                .buttonStyle(.plain)
+                .frame(minWidth: DS.Spacing.tapTarget, minHeight: DS.Spacing.tapTarget)
+                .contentShape(Rectangle())
+                .fixedSize()
+                .accessibilityHint("Shows everyone")
+        }
+    }
+
+    // MARK: - Rows
 
     private func row(
         for person: Person,
@@ -239,10 +325,11 @@ struct HomeView: View {
         cadencesById: [UUID: Cadence],
         groupsById: [UUID: Group]
     ) -> some View {
-        let card = ContactCard(
+        let card = RegisterRow(
             person: person,
             rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
-            groups: person.groupIds.compactMap { groupsById[$0] }
+            groups: person.groupIds.compactMap { groupsById[$0] },
+            showsGroups: viewModel.showsRowGroups
         )
 
         // In select mode the List owns taps (native checkmarks); outside it
@@ -288,49 +375,89 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Empty states
+    // MARK: - Empty states (P11)
 
-    @ViewBuilder
-    private var emptyState: some View {
-        if !hasAnyPeople {
-            if isSearching {
-                ContentUnavailableView.search
-            } else if viewModel.isFilterActive {
-                ContentUnavailableView {
-                    Label("No matches", systemImage: Symbols.filter)
-                } description: {
-                    Text("No one matches these filters.")
-                } actions: {
-                    Button("Clear filters") { clearFilters() }
-                }
-            } else if viewModel.isEveryonePaused {
-                // Words only; the styling comes with P11.
-                ContentUnavailableView {
-                    Label("Everyone is paused.", systemImage: "pause.circle")
-                } description: {
-                    Text("Paused people are on the Contacts tab.")
-                }
-            } else {
-                ContentUnavailableView {
-                    Label("No people yet", systemImage: Symbols.people)
-                } description: {
-                    Text("Add the people you want to keep in touch with.")
-                } actions: {
-                    Button {
+    private enum EmptyKind {
+        case noPeople
+        case noMatches
+        case everyonePaused
+    }
+
+    /// A leading block at the 24 pt edge that scrolls, so its action never
+    /// sits under the tab bar at accessibility sizes.
+    private func emptyBlock(_ kind: EmptyKind) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                switch kind {
+                case .noPeople:
+                    emptyText("No people yet", line: "Add the people you want to keep in touch with.")
+                    emptyAction(isBusy: isFindingContacts) {
                         addContactsFromEmptyState()
                     } label: {
-                        if isFindingContacts {
-                            ProgressView()
-                        } else {
-                            Text("Add from Contacts")
-                        }
+                        Text("Add from Contacts")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .onInkProminentLabel()
-                    .disabled(isFindingContacts)
+                case .noMatches:
+                    emptyText("No matches", line: "No one matches these filters.")
+                    emptyAction(isBusy: false) {
+                        clearFilters()
+                    } label: {
+                        Text("Clear filters")
+                    }
+                case .everyonePaused:
+                    emptyText("Everyone is paused.", line: "Paused people are on the Contacts tab.")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Self.edge)
+            .padding(.top, DS.Spacing.sm)
+            .padding(.bottom, DS.Spacing.xxxl)
         }
+        .background(DS.Colors.paper)
+        .refreshable {
+            await viewModel.refreshFromContacts()
+        }
+    }
+
+    @ViewBuilder
+    private func emptyText(_ headline: String, line: String) -> some View {
+        Text(headline)
+            .font(DS.Typography.homeHeadline)
+            .foregroundStyle(DS.Colors.primaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+        Text(line)
+            .font(DS.Typography.body)
+            .foregroundStyle(DS.Colors.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One full-width ink capsule; the label wraps rather than truncating.
+    /// While busy it shows a spinner and stays disabled (I15).
+    private func emptyAction<Label: View>(
+        isBusy: Bool,
+        action: @escaping () -> Void,
+        @ViewBuilder label: () -> Label
+    ) -> some View {
+        Button(action: action) {
+            SwiftUI.Group {
+                if isBusy {
+                    ProgressView()
+                        .tint(DS.Colors.onInk)
+                } else {
+                    label()
+                        .font(DS.Typography.button)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .tint(DS.Colors.ink)
+        .onInkProminentLabel()
+        .disabled(isBusy)
+        .padding(.top, DS.Spacing.sm)
     }
 
     // MARK: - Toolbar
