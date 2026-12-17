@@ -90,6 +90,10 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     @Published private(set) var isRefreshing = false
+    /// A reload arrived while held (P38): the log sheet covers the list, so
+    /// the visible update waits for it to close.
+    private(set) var hasPendingReload = false
+    private var isHoldingReloads = false
     @Published var freshStartReason: FreshStartDetector.Reason?
 
     private let personRepository: PersonRepository
@@ -130,6 +134,10 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func load() {
+        if isHoldingReloads {
+            hasPendingReload = true
+            return
+        }
         settings = settingsRepository.fetch()
         cadences = cadenceRepository.fetchAll()
         groups = groupRepository.fetchAll()
@@ -144,6 +152,24 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
         // Row identity is the Person id, so a reload keeps the List's
         // scroll position (#382 removed the refreshToken rebuild).
         applyFilters()
+    }
+
+    /// P38: from the moment Home's log sheet saves until it closes, reloads
+    /// wait, so the user sees the row move and the count change. The write,
+    /// toast and haptic keep their timing (I2).
+    func holdReloads() {
+        isHoldingReloads = true
+    }
+
+    /// Ends the hold and applies a waiting reload. Returns true when one ran,
+    /// so the caller can animate it.
+    @discardableResult
+    func releaseReloads() -> Bool {
+        isHoldingReloads = false
+        guard hasPendingReload else { return false }
+        hasPendingReload = false
+        load()
+        return true
     }
 
     func updateSearchText(_ text: String) {
