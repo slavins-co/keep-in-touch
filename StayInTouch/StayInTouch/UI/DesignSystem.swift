@@ -336,20 +336,6 @@ enum DS {
         /// intentional and not the same as `tapTarget` (44)** — see PR #312
         /// Q12 trade-off. Used across PersonSettingsSection rows.
         static let menuRowHeight: CGFloat = 48
-
-        // MARK: Adaptive Layout Values
-        // Font sizes and CGFloat values cannot use UIColor trait-based adaptation,
-        // so these functions accept `scheme:` as a pragmatic alternative.
-
-        // DESIGN: Light/dark structural difference — contact row padding: 14px light / 16px dark
-        static func contactCardVerticalPadding(scheme: ColorScheme) -> CGFloat {
-            scheme == .dark ? lg : cardPadding
-        }
-
-        // DESIGN: Light/dark structural difference — avatar-to-text spacing: 14px light / 16px dark
-        static func contactCardAvatarSpacing(scheme: ColorScheme) -> CGFloat {
-            scheme == .dark ? lg : cardPadding
-        }
     }
 
     // MARK: - Corner Radius
