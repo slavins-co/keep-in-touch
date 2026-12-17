@@ -71,13 +71,13 @@ extension WidgetDataProvider.Snapshot {
         featured: [
             OverduePerson(id: UUID(), displayName: "Alex Carter", nickname: nil, initials: "AC", avatarColorHex: "#FF6B6B", groupName: "Weekly", groupColorHex: "#4ECDC4", status: .overdue(daysOverdue: 5)),
             OverduePerson(id: UUID(), displayName: "Samantha Park", nickname: "Sam", initials: "SP", avatarColorHex: "#4ECDC4", groupName: "Monthly", groupColorHex: "#FFD166", status: .overdue(daysOverdue: 1)),
-            OverduePerson(id: UUID(), displayName: "Jordan", nickname: nil, initials: "J", avatarColorHex: "#FFD166", groupName: "Quarterly", groupColorHex: "#A78BFA", status: .dueSoon(daysUntilDue: 2)),
+            OverduePerson(id: UUID(), displayName: "Jordan", nickname: nil, initials: "J", avatarColorHex: "#FFD93D", groupName: "Quarterly", groupColorHex: "#A78BFA", status: .dueSoon(daysUntilDue: 2)),
         ],
         hasTrackedPeople: true,
         trackedCount: 8,
         themeOverride: nil,
         upcomingBirthdays: [
-            BirthdaySummary(id: UUID(), displayName: "Mom", nickname: nil, initials: "M", avatarColorHex: "#A78BFA", daysUntil: 1, nextOccurrence: Date()),
+            BirthdaySummary(id: UUID(), displayName: "Mom", nickname: nil, initials: "M", avatarColorHex: "#AA96DA", daysUntil: 1, nextOccurrence: Date()),
         ],
         birthdaysFillWidget: true
     )
@@ -204,11 +204,7 @@ struct SmallWidgetView: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                WidgetAvatarView(
-                    initials: first.initials,
-                    colorHex: first.avatarColorHex,
-                    diameter: 32
-                )
+                StampView(initials: first.initials, colorHex: first.avatarColorHex, width: StampSize.widget.base)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(first.displayName)
                         .font(.caption)
@@ -253,17 +249,17 @@ struct SmallWidgetView: View {
                     .padding(.top, 8)
             }
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                BirthdayCohortAvatars(cohort: cohort, diameter: 32)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(cohort.smallWidgetName)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                    Text("birthday")
-                        .font(.caption2)
-                        .foregroundStyle(Palette.secondaryText)
-                }
+            // Stamps on their own line, as in BirthdaySmallView: three
+            // stamps side by side (they never overlap) would squeeze the name.
+            BirthdayCohortStamps(cohort: cohort)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(cohort.smallWidgetName)
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                Text("birthday")
+                    .font(.caption2)
+                    .foregroundStyle(Palette.secondaryText)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -338,8 +334,8 @@ struct MediumWidgetView: View {
     }
 
     private func birthdayCohortRow(_ cohort: BirthdayCohort) -> some View {
-        HStack(spacing: 10) {
-            BirthdayCohortAvatars(cohort: cohort, diameter: 32)
+        HStack(spacing: StampSpacing.toTextInChips) {
+            BirthdayCohortStamps(cohort: cohort)
             VStack(alignment: .leading, spacing: 1) {
                 Text(cohort.smallWidgetName)
                     .font(.subheadline)
@@ -359,12 +355,8 @@ struct MediumWidgetView: View {
     }
 
     private func personRow(_ person: OverduePerson) -> some View {
-        HStack(spacing: 10) {
-            WidgetAvatarView(
-                initials: person.initials,
-                colorHex: person.avatarColorHex,
-                diameter: 32
-            )
+        HStack(spacing: StampSpacing.toTextInChips) {
+            StampView(initials: person.initials, colorHex: person.avatarColorHex, width: StampSize.widget.base)
             VStack(alignment: .leading, spacing: 1) {
                 Text(person.displayName)
                     .font(.subheadline)

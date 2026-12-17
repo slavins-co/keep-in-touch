@@ -22,7 +22,7 @@ struct BirthdayEntry: TimelineEntry {
     static let placeholder = BirthdayEntry(
         date: Date(),
         birthdays: [
-            BirthdaySummary(id: UUID(), displayName: "Mom", nickname: nil, initials: "M", avatarColorHex: "#A78BFA", daysUntil: 1, nextOccurrence: Date()),
+            BirthdaySummary(id: UUID(), displayName: "Mom", nickname: nil, initials: "M", avatarColorHex: "#AA96DA", daysUntil: 1, nextOccurrence: Date()),
             BirthdaySummary(id: UUID(), displayName: "Alex Carter", nickname: nil, initials: "AC", avatarColorHex: "#FF6B6B", daysUntil: 3, nextOccurrence: Date()),
             BirthdaySummary(id: UUID(), displayName: "Sam Park", nickname: "Sam", initials: "SP", avatarColorHex: "#4ECDC4", daysUntil: 6, nextOccurrence: Date()),
         ],
@@ -105,7 +105,7 @@ struct BirthdaySmallView: View {
                 Spacer(minLength: 0)
                 // Bottom: who. Avatars on their own line, name full-width below
                 // so "Daniel +2" isn't squeezed by the avatar stack.
-                BirthdayCohortAvatars(cohort: cohort, diameter: 38)
+                BirthdayCohortStamps(cohort: cohort)
                     .padding(.bottom, 6)
                 Text(cohort.smallWidgetName)
                     .font(.subheadline)
@@ -165,7 +165,8 @@ struct BirthdayMediumView: View {
                             .fontWeight(.medium)
                             .foregroundStyle(Palette.secondaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading, 40)  // align under names, past the avatar
+                            // Align under the names, past the stamp and its gap.
+                            .padding(.leading, StampSize.widget.base + StampSpacing.toTextInChips)
                     } else if rows.count < Self.maxRows {
                         Spacer(minLength: 0)
                     }
@@ -176,12 +177,8 @@ struct BirthdayMediumView: View {
     }
 
     private func row(_ birthday: BirthdaySummary) -> some View {
-        HStack(spacing: 10) {
-            WidgetAvatarView(
-                initials: birthday.initials,
-                colorHex: birthday.avatarColorHex,
-                diameter: 30
-            )
+        HStack(spacing: StampSpacing.toTextInChips) {
+            StampView(initials: birthday.initials, colorHex: birthday.avatarColorHex, width: StampSize.widget.base)
             Text(birthday.displayName)
                 .font(.subheadline)
                 .fontWeight(.medium)

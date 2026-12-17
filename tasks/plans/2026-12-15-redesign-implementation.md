@@ -154,15 +154,15 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | C-1 #446 | Color tokens and contrast | P1 | M | PR-5 ✅ merged #482 `c46f848` | none (Q5: due today in brick) |
 | C-2 #447 | Type roles | P2 | M | PR-5 ✅ merged #482 `c46f848` | none; device check after merge: Bold Text |
 | C-3 #448 | Motion tokens | P36 | M | PR-6 ✅ merged #483 `379f3af` | B-5; device check after merge: a tap mid-transition |
-| C-4 #449 | Voice pass: app strings and notifications | P3, P33 | M | PR-7 | B-3 (plurals); Decision 1 wording; the launch UI test changes here |
+| C-4 #449 | Voice pass: app strings and notifications | P3, P33 | M | PR-7 ✅ merged #484 `44bdca2` | B-3 (plurals); Decision 1 wording; the launch UI test changes here |
 
 ### Stage D: components
 | # | Issue | Covers | Size | PR | Depends on |
 |---|---|---|---|---|---|
-| D-1 #450 | Stamp component and spacing | P4 | L | PR-8 | C-1; the Decision 5 gate. Muted fields (Q3); 24 pt stamps on chips (Q6). The spacing sheet shows the bulk chips at 24 and 36 pt: the corner badge is about two thirds of a 24 pt stamp, so Brad picks. |
-| D-2 #451 | SF Symbols pass | P34 | M | PR-9 | C-1 |
-| D-3 #452 | One toast | P7 | M | PR-10 | C-1, C-3 |
-| D-5 #453 | Dialogs, Remove keeps its confirmation | P8, P21 | S | PR-10 | D-3 (same PR) |
+| D-1 #450 | Stamp component and spacing | P4 | L | PR-8 (open #489, waiting on Brad's spacing sign-off) | C-1; the Decision 5 gate. Muted fields (Q3); 24 pt stamps on chips (Q6). The spacing sheet shows the bulk chips at 24 and 36 pt: the corner badge is about two thirds of a 24 pt stamp, so Brad picks. |
+| D-2 #451 | SF Symbols pass | P34 | M | PR-9 ✅ merged #485 `8a02204` | C-1 |
+| D-3 #452 | One toast | P7 | M | PR-10 ✅ merged #486 `3b2542b` | C-1, C-3 |
+| D-5 #453 | Dialogs, Remove keeps its confirmation | P8, P21 | S | PR-10 ✅ merged #486 `3b2542b` | D-3 (same PR) |
 | D-4 #454 | Postmark component | P5 | M | PR-11 | D-1; newest `TouchEvent` (Q1) |
 
 ### Stage E: screens

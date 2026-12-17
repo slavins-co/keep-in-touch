@@ -134,18 +134,13 @@ private struct SettingsSheetScreen: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                PersonSettingsSection(
-                    viewModel: viewModel,
-                    settingsExpanded: .constant(true),
-                    onAction: { _ in },
-                    collapsible: false
-                )
-                .padding(.horizontal, DS.Spacing.lg)
-                .padding(.vertical, DS.Spacing.md)
-            }
-            .background(DS.Colors.pageBg)
-            .navigationTitle("Contact Settings")
+            PersonSettingsSection(
+                viewModel: viewModel,
+                settingsExpanded: .constant(true),
+                onAction: { _ in },
+                collapsible: false
+            )
+            .navigationTitle("Contact settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -153,6 +148,25 @@ private struct SettingsSheetScreen: View {
                 }
             }
         }
+        .tint(DS.Colors.ink)
+    }
+}
+
+/// An editor pushed inside the Contact Settings sheet (P20): the sheet's
+/// root under it, the editor on top, as the sheet shows it.
+@MainActor
+private struct PushedSettingsScreen<Destination: View>: View {
+    let route: ContactSettingsRoute
+    @ViewBuilder let destination: () -> Destination
+
+    var body: some View {
+        NavigationStack(path: .constant([route])) {
+            Form { EmptyView() }
+                .navigationTitle("Contact settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(for: ContactSettingsRoute.self) { _ in destination() }
+        }
+        .tint(DS.Colors.ink)
     }
 }
 
@@ -318,30 +332,41 @@ private let manyEvents: [PreviewTouch] = [
 
 #Preview("Detail, P33 cadence picker") {
     PreviewHost { context in
-        CadencePickerSheet(
-            cadences: context.dependencies.cadenceRepository.fetchAll(),
-            selectedId: context.dependencies.cadenceRepository.fetchAll().first?.id ?? UUID(),
-            onSelect: { _ in }
-        )
+        PushedSettingsScreen(route: .frequency) {
+            CadencePickerSheet(
+                cadences: context.dependencies.cadenceRepository.fetchAll(),
+                selectedId: context.dependencies.cadenceRepository.fetchAll().first?.id ?? UUID(),
+                isPushed: true,
+                onSelect: { _ in }
+            )
+        }
     }
 }
 
 #Preview("Detail, P34 groups, none") {
     PreviewHost { _ in
-        GroupManagerSheet(groups: [], selectedIds: [], onAdd: { _ in }, onRemove: { _ in })
+        PushedSettingsScreen(route: .groups) {
+            GroupManagerSheet(groups: [], selectedIds: [], isPushed: true,
+                              onAdd: { _ in }, onRemove: { _ in }, onNewGroup: {})
+        }
     }
 }
 
 #Preview("Detail, P34 groups, selected") {
     PreviewHost { context in
         let groups = context.dependencies.groupRepository.fetchAll()
-        GroupManagerSheet(groups: groups, selectedIds: Set(groups.prefix(2).map(\.id)), onAdd: { _ in }, onRemove: { _ in })
+        PushedSettingsScreen(route: .groups) {
+            GroupManagerSheet(groups: groups, selectedIds: Set(groups.prefix(2).map(\.id)), isPushed: true,
+                              onAdd: { _ in }, onRemove: { _ in })
+        }
     }
 }
 
 #Preview("Detail, P35 birthday editor, new") {
     PreviewHost(specs: []) { _ in
-        BirthdayEditorSheet(birthday: nil, onSave: { _ in }, onClear: {})
+        PushedSettingsScreen(route: .birthday) {
+            BirthdayEditorSheet(birthday: nil, isPushed: true, onSave: { _ in }, onClear: {})
+        }
     }
 }
 
