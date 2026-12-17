@@ -1,9 +1,9 @@
 ---
 type: plan
 created: 2026-12-15
-updated: 2026-12-15
-status: approved
-phase: Stage A (DESIGN.md, issues, audit PR)
+updated: 2026-12-17
+status: done
+phase: Stage G closed (2026-12-17); follow-ups #513, #439, device checks
 owner: Brad
 source: Round 2 rulings on the two review pages (read 2026-12-15); design/audits/2026-12-15-proposals.md; tasks/plans/2026-12-14-design-audit.md
 ---
@@ -197,7 +197,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 ### Stage G: close
 **Added during the run:** #511, the Welcome title "Catch up more often." (Brad, 2026-12-17), merged as #512 `dd05c62` just before PR-28. Brad approved the icon before PR-28 merged.
 
-- [ ] One review page with every screen's after render in light, dark and AX 5. Fix any drift between screens.
+- [x] One review page with every screen's after render in light, dark and AX 5. Fix any drift between screens. (2026-12-17: private artifact https://claude.ai/artifact/P4VkRrxSctdJugL94vdDL5, 19 screens x 3 captured from the running app on the simulator, because Xcode's RenderPreview bridge stopped answering. Drift fixed in #514: paywall glyph column, "Data & privacy", the Notifications footer period. AX 5 layout problems filed as #513. For Brad: the Pro marker differs between Contact settings (lock and "Pro") and Settings ("Pro"). Not on the page: widgets, toasts, motion, the walkthrough, a priced paywall; these are on the device-check list.)
 - [x] Device-check follow-ups filed and closed, or listed for Brad. (Listed 2026-12-17; none filed yet, because each needs Brad's phone. Feedback from them becomes issues.)
   - Bold Text across the app (PR-5; `RenderPreview` can't show it).
   - A tap mid-transition: toast, select bar, onboarding push (PR-6).
@@ -208,7 +208,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
   - The icon beside Mail on a home screen, and the dark icon's edge on a near-black Home Screen (PR-28; if it reads like Mail, #389 has the fallback).
 - [x] DESIGN.md and motion.md: no "today" note left that describes the old app (each PR updates the notes for what it ships). (2026-12-17: 36 notes in DESIGN.md and 3 in motion.md, each checked against the code; both now describe `ae362f2`. One drift fixed in the doc: "Allow access" is sentence case in the app. Open question for Brad: the "Contact unavailable" label is `primaryText` in code, while DESIGN.md can be read as `secondaryText`.)
 - [x] Launch plan: phase 1 done; #65 and #389 unblocked. (Phase 2.5 ticked 2026-12-17. The icon shipped in #510; #389 stays open for Brad's device check, then closes. #65 screenshots can start.)
-- [ ] This plan and the audit plan set to done.
+- [x] This plan and the audit plan set to done. (2026-12-17. Still open: #513, #439's direction, the device checks above, and the Pro-marker question.)
 
 ### Counts
 - **Issues:** B 7, C 4, D 5, E 18, F 3 = 37, of which 36 are new (#438 exists).

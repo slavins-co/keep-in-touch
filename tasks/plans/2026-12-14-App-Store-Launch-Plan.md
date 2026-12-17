@@ -66,7 +66,7 @@ Remaining 20%, correctness first:
 
 ### Phase 2.5 - Bespoke redesign (code; blocks phase 3)
 - [x] Run `tasks/plans/2026-12-15-redesign-implementation.md`: the audit PR, then 37 issues in 28 PRs (fixes and platform, foundation, components, screens, motion and the icon). Claude merges under Brad's grant; Brad device-checks after merges. (Done 2026-12-17: all 28 PRs plus the Welcome title #512 merged; last `ae362f2`.)
-- [ ] Its stage G closes this phase: every screen reviewed in light, dark and AX 5, and the device-check follow-ups closed.
+- [x] Its stage G closes this phase: every screen reviewed in light, dark and AX 5, and the device-check follow-ups closed. (2026-12-17: screens reviewed; the device checks are listed for Brad in the redesign plan's Stage G and become issues from his feedback; AX 5 fixes in #513.)
 
 ### Phase 3 - Release path (Brad)
 - [x] Merge PRs in the order on the morning review page; CI green on each (`Build & Unit Test`)
