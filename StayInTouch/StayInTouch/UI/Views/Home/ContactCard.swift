@@ -4,11 +4,12 @@
 //
 //  Created by Codex on 2/2/26.
 //
-//  One contact row for Home and the Contacts tab (#405): avatar, name,
+//  One contact row for Home and the Contacts tab (#405): stamp, name,
 //  when they were last logged, and when they are due. Brick appears only
 //  on the due text for past due, due today included (#446). From xxLarge text the row
-//  stacks so the name and due text wrap instead of truncating. Below that,
-//  the due text keeps its full width beside or under the name.
+//  stacks (stamp above the name block) so the name and due text wrap instead
+//  of truncating. Below that, the due text keeps its full width beside or
+//  under the name. The stamp follows DESIGN.md Stamp spacing (#450).
 //
 
 import SwiftUI
@@ -23,17 +24,22 @@ struct ContactCard: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .body) private var scaledStampWidth: CGFloat = StampSize.row.base
 
-    /// From xxLarge up the row stacks vertically and drops the avatar so the
-    /// name and due text get the full width. Side by side, the due text
-    /// squeezed names to "J..." on narrow phones from xxLarge (#405 review).
+    private var stampWidth: CGFloat { StampSize.row.width(scaled: scaledStampWidth) }
+
+    /// From xxLarge up the row stacks vertically, the stamp above the name
+    /// block, so the name and due text get the full width. Side by side, the
+    /// due text squeezed names to "J..." on narrow phones from xxLarge
+    /// (#405 review).
     nonisolated static func usesStackedLayout(for size: DynamicTypeSize) -> Bool {
         size >= .xxLarge
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: DS.Spacing.md) {
+        // The select check centers on the stamp (DESIGN.md Select mode),
+        // which sits at the name's first line, not on the whole row.
+        HStack(alignment: .stampCenter, spacing: StampSpacing.checkToStamp) {
             if let isSelected {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
@@ -43,38 +49,40 @@ struct ContactCard: View {
             }
 
             if Self.usesStackedLayout(for: dynamicTypeSize) {
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    nameLine
-                    lastLoggedLine
-                    dueLine
+                VStack(alignment: .leading, spacing: StampSpacing.aboveNameAtAccessibilitySizes) {
+                    stamp
+                        .alignmentGuide(.stampCenter) { $0[VerticalAlignment.center] }
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        nameLine
+                        lastLoggedLine
+                        dueLine
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                ContactPhotoView(
-                    cnIdentifier: person.cnIdentifier,
-                    displayName: person.displayName,
-                    avatarColor: person.avatarColor,
-                    size: avatarSize
-                )
-                .accessibilityHidden(true)
+                HStack(alignment: .firstTextBaseline, spacing: StampSpacing.toTextInRows) {
+                    stamp
+                        .stampFirstLineGuide(capHeight: nameCapHeight)
+                        .alignmentGuide(.stampCenter) { $0[VerticalAlignment.center] }
 
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    // The due text is never squeezed: it shares the name's
-                    // line when both fit whole, and drops below it otherwise.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
-                            nameLine
-                            Spacer(minLength: 0)
-                            dueLine
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        // The due text is never squeezed: it shares the name's
+                        // line when both fit whole, and drops below it otherwise.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
+                                nameLine
+                                Spacer(minLength: 0)
+                                dueLine
+                            }
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                nameLine
+                                dueLine
+                            }
                         }
-                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                            nameLine
-                            dueLine
-                        }
+                        lastLoggedLine
                     }
-                    lastLoggedLine
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.vertical, DS.Spacing.contactCardVerticalPadding(scheme: colorScheme))
@@ -91,6 +99,21 @@ struct ContactCard: View {
         ))
     }
 
+    private var stamp: some View {
+        ContactStampView(
+            cnIdentifier: person.cnIdentifier,
+            displayName: person.displayName,
+            avatarColor: person.avatarColor,
+            width: stampWidth
+        )
+    }
+
+    /// Cap height of `DS.Typography.rowName` (New York title3 semibold) at
+    /// the current text size: the stamp's top sits level with it.
+    private var nameCapHeight: CGFloat {
+        StampLayout.capHeight(of: .title3, serif: true, weight: .semibold, at: dynamicTypeSize)
+    }
+
     private var isBirthdayToday: Bool {
         person.birthday?.isToday == true
     }
@@ -101,7 +124,7 @@ struct ContactCard: View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
             nameText
                 .font(DS.Typography.rowName)
-                .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 1)
+                .lineLimit(Self.usesStackedLayout(for: dynamicTypeSize) ? nil : 2)
             if isBirthdayToday {
                 Image(systemName: Symbols.gift)
                     .foregroundStyle(DS.Colors.secondaryText)

@@ -12,6 +12,9 @@ struct PersonHeroSection: View {
     var onRemoveConfirm: () -> Void
     var onLinkContact: () -> Void
 
+    /// DESIGN.md Stamp sizes: 64 at Large, scaled with `.title`, cap 96.
+    @ScaledMetric(relativeTo: .title) private var scaledStampWidth: CGFloat = StampSize.detail.base
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -31,14 +34,12 @@ struct PersonHeroSection: View {
 
     private var header: some View {
         VStack(alignment: .center, spacing: DS.Spacing.sm) {
-            ContactPhotoView(
+            ContactStampView(
                 cnIdentifier: viewModel.person.cnIdentifier,
                 displayName: viewModel.person.displayName,
                 avatarColor: viewModel.person.avatarColor,
-                size: 96
+                width: StampSize.detail.width(scaled: scaledStampWidth)
             )
-            .overlay(Circle().stroke(DS.Colors.heroAvatarRing, lineWidth: 4))
-            .shadow(color: .black.opacity(0.10), radius: 8, y: 6)
 
             Text(viewModel.person.displayName)
                 .font(DS.Typography.personName)

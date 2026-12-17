@@ -9,14 +9,12 @@ import SwiftUI
 
 /// Avatar color palette. Single source of truth for both:
 ///   1. Random hex assignment (`AvatarColors.randomHex()`)
-///   2. Light/dark-mode resolution (`DS.Colors.avatarColors(for:scheme:)`)
+///   2. The stored key the stamp's muted fields are looked up by
+///      (`StampFields`, #450). The stamp draws `StampFields`' colors, not
+///      this file's light/dark pairs.
 ///
-/// Adding a 9th color is now a single edit here — both light AND dark
-/// resolve correctly without touching DesignSystem.swift. Prior to PR
-/// #312 the palette lived in two places: a `[String]` of 8 light hexes
-/// here and a parallel `switch` over the same 8 normalized hexes in
-/// DesignSystem.swift. A new color silently fell through to "accent
-/// green fallback" in dark mode.
+/// Adding a 9th color takes an entry here and a field in `StampFields`
+/// (`StampViewTests` fails until both exist); a missing field draws lilac.
 enum AvatarColors {
     /// One palette entry. `lightHex` is the stored avatar color (still
     /// written to `Person.avatarColor` and used as the light-mode

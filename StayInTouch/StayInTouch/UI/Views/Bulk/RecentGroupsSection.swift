@@ -50,22 +50,26 @@ struct RecentGroupsSection: View {
 
     private func chip(for group: RecentGroup) -> some View {
         let members = group.personIds.compactMap { peopleById[$0] }
-        let label = members.prefix(3).map { firstName($0.displayName) }.joined(separator: ", ")
-        let suffix = members.count > 3 ? " +\(members.count - 3)" : ""
+        let label = members.prefix(StampSpacing.maxChipStamps).map { firstName($0.displayName) }.joined(separator: ", ")
+        let shown = StampSpacing.maxChipStamps
+        let suffix = members.count > shown ? " +\(members.count - shown)" : ""
 
         return Button {
             onSelect(group.personIds)
             Haptics.medium()
         } label: {
-            HStack(spacing: DS.Spacing.xs) {
-                stackedAvatars(members: Array(members.prefix(3)))
+            // DESIGN.md Stamp spacing, "Recent-group chip" (#450).
+            HStack(spacing: StampSpacing.recentChipStampsToNames) {
+                stamps(members: Array(members.prefix(StampSpacing.maxChipStamps)))
                 Text("\(label)\(suffix)")
                     .font(DS.Typography.metadata)
                     .foregroundStyle(DS.Colors.primaryText)
                     .lineLimit(1)
             }
-            .padding(.horizontal, DS.Spacing.md)
-            .padding(.vertical, DS.Spacing.sm)
+            .padding(.leading, StampSpacing.recentChipLeading)
+            .padding(.trailing, StampSpacing.recentChipTrailing)
+            .padding(.vertical, DS.Spacing.xs)
+            .frame(minHeight: 44)
             .background(DS.Colors.pageBg)
             .clipShape(Capsule())
             .overlay(
@@ -77,16 +81,16 @@ struct RecentGroupsSection: View {
         .accessibilityHint("Fills selection with this group")
     }
 
-    private func stackedAvatars(members: [Person]) -> some View {
-        HStack(spacing: -10) {
+    /// Up to three 24 pt stamps, 6 pt apart, never overlapping.
+    private func stamps(members: [Person]) -> some View {
+        HStack(spacing: StampSpacing.betweenChipStamps) {
             ForEach(members) { person in
-                ContactPhotoView(
+                ContactStampView(
                     cnIdentifier: person.cnIdentifier,
                     displayName: person.displayName,
                     avatarColor: person.avatarColor,
-                    size: 24
+                    width: StampSize.chip.base
                 )
-                .overlay(Circle().stroke(DS.Colors.pageBg, lineWidth: 2))
             }
         }
     }
