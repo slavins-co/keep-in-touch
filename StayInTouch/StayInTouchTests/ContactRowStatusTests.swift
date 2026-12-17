@@ -166,7 +166,6 @@ final class ContactRowStatusTests: XCTestCase {
         let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
             nickname: nil,
-            isSelected: nil,
             birthdayToday: false,
             rowStatus: make(status: .dueSoon, daysUntilDue: 2, daysSinceLogged: 21),
             groupNames: []
@@ -178,7 +177,6 @@ final class ContactRowStatusTests: XCTestCase {
         let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
             nickname: nil,
-            isSelected: nil,
             birthdayToday: false,
             rowStatus: make(status: .overdue, daysUntilDue: -3, daysSinceLogged: 21),
             groupNames: []
@@ -190,15 +188,19 @@ final class ContactRowStatusTests: XCTestCase {
         let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
             nickname: "Sam",
-            isSelected: true,
             birthdayToday: true,
             rowStatus: make(status: .overdue, daysUntilDue: -3, daysSinceLogged: nil),
             groupNames: ["Family", "Book club"]
         )
         XCTAssertEqual(
             label,
-            "Selected, Sample Person, also known as Sam, birthday today, not logged yet, reach out, 3 days past due, groups Family, Book club"
+            "Sample Person, also known as Sam, birthday today, not logged yet, reach out, 3 days past due, groups Family, Book club"
         )
+    }
+
+    func test_selectHint_saysWhatTheTapDoes() {
+        XCTAssertEqual(RegisterRow.selectHint(isSelected: false), "Adds to the selection")
+        XCTAssertEqual(RegisterRow.selectHint(isSelected: true), "Removes from the selection")
     }
 
     // MARK: - Avatar contrast
