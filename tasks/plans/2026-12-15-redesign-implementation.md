@@ -13,7 +13,7 @@ source: Round 2 rulings on the two review pages (read 2026-12-15); design/audits
 ## Summary
 
 All of Brad's Round 2 rulings are in, and every saved ruling matches the recommendation. His decisions on this plan (2026-12-15):
-- "Say hello" replaces "Your turn".
+- "Say hello" replaces "Your turn". Changed 2026-12-16: back to "Reach out" (#487).
 - Stamp spacing gets fixed, with the remove X on the stamp's top corner like a standard avatar. Brad signs off on a spacing sheet before the stamp PR merges.
 - Claude merges under Brad's merge grant.
 - Brad's device checks and feedback come after the merges and become follow-up issues.
@@ -39,7 +39,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | Decision | Claude's recommendation (main pro / main con) | Brad's change |
 |---|---|---|
 | **Close calls** | | |
-| 1. The phrase that replaces "Your turn" (Brad's note on P10) | A, "Due now" (options below). Plain and true; one vocabulary with "Due today", "past due", "Coming up". / Cooler than B or C. | **C, "Say hello"** |
+| 1. The phrase that replaces "Your turn" (Brad's note on P10) | A, "Due now" (options below). Plain and true; one vocabulary with "Due today", "past due", "Coming up". / Cooler than B or C. | **C, "Say hello"**. Changed 2026-12-16: back to 'Reach out' (PR-7 wording rolled back) |
 | 2. How the work splits into PRs | 37 issues grouped by screen. Related small bugs ship together, and small proposals fold into their neighbors: P21 into P8, P26 into P25, P11 into P9, P33 into P3, P39 into P37, P13 into P23. / Bigger diffs. | **37 issues grouped by screen, PRs combined where reasonable**: 28 PRs (the PR table below) |
 | **Only Brad** | | |
 | 3. The 23 visual proposals with no saved ruling (P2-P6, P10, P11, P15, P17-P19, P23, P25, P29, P31-P39), and the Bold Text and mid-transition device checks | Treat them as accepted. | **Accepted unless otherwise indicated** |
@@ -55,20 +55,20 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | **Waiting** | | |
 | 12. #439 (the widget's "Group" option) | Brad picks rename-to-Frequency or list-Groups, separately. P31 leaves that option alone (I46). | |
 
-**Decision 1, as chosen (C).**
+**Decision 1, as chosen (C), changed 2026-12-16 back to "Reach out" (#487).**
 - **Where the words go:**
-  - Home headline: "Say hello to 3 people." (one person: "Say hello to Kate.")
-  - The section: "Say hello", then "Coming up" and "Later".
-  - The detail headline for past due and due today: "Time to say hello."
-  - The notification title: "Say hello".
+  - Home headline: "3 people to reach out to" (one person: "Reach out to Kate.")
+  - The section: "Reach out", then "Coming up" and "Later".
+  - The detail headline for past due and due today: "Time to reach out."
+  - The notification title: "Reach out".
 - **What stays plain:**
   - Rows in the section say only "11 days past due" or "Due today".
   - Widgets say "5 days past due".
   - VoiceOver keeps the section word.
 - **Notification bodies don't repeat the title:**
   - "Time to catch up with %@."
-  - "%@ is due for a hello."
-  - With names hidden: "Someone is due for a hello."
+  - "Reach out to %@."
+  - With names hidden: "Time to reach out to someone."
 
 ## Detailed plan
 
@@ -80,7 +80,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
   - `design/audits/2026-12-14-invariants.md`.
 - **The spec:**
   - the issue's section in `design/audits/2026-12-15-proposals.md`;
-  - the "Rulings" block at the top of that file, which overrides the sections ("Say hello" for "Your turn", the stamp spacing).
+  - the "Rulings" block at the top of that file, which overrides the sections ("Reach out" for "Your turn", the stamp spacing).
 - **Reference code:** the prototype on `design-lab` (commit `f75c139`, files `DesignLab/DLAfter*.swift`, `DLStamp`, `DLPerforated`, `HYStamp`). Read it with `git show design-lab:<path>` and port it without the `DL`/`HY` prefixes. `design-lab` never merges.
 - **PR body:**
   - before and after renders from the area's previews, at the states and variants in the proposal's acceptance line;
@@ -154,15 +154,15 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | C-1 #446 | Color tokens and contrast | P1 | M | PR-5 ✅ merged #482 `c46f848` | none (Q5: due today in brick) |
 | C-2 #447 | Type roles | P2 | M | PR-5 ✅ merged #482 `c46f848` | none; device check after merge: Bold Text |
 | C-3 #448 | Motion tokens | P36 | M | PR-6 ✅ merged #483 `379f3af` | B-5; device check after merge: a tap mid-transition |
-| C-4 #449 | Voice pass: app strings and notifications | P3, P33 | M | PR-7 | B-3 (plurals); Decision 1 wording; the launch UI test changes here |
+| C-4 #449 | Voice pass: app strings and notifications | P3, P33 | M | PR-7 ✅ merged #484 `44bdca2` | B-3 (plurals); Decision 1 wording; the launch UI test changes here |
 
 ### Stage D: components
 | # | Issue | Covers | Size | PR | Depends on |
 |---|---|---|---|---|---|
-| D-1 #450 | Stamp component and spacing | P4 | L | PR-8 | C-1; the Decision 5 gate. Muted fields (Q3); 24 pt stamps on chips (Q6). The spacing sheet shows the bulk chips at 24 and 36 pt: the corner badge is about two thirds of a 24 pt stamp, so Brad picks. |
-| D-2 #451 | SF Symbols pass | P34 | M | PR-9 | C-1 |
-| D-3 #452 | One toast | P7 | M | PR-10 | C-1, C-3 |
-| D-5 #453 | Dialogs, Remove keeps its confirmation | P8, P21 | S | PR-10 | D-3 (same PR) |
+| D-1 #450 | Stamp component and spacing | P4 | L | PR-8 (open #489, waiting on Brad's spacing sign-off) | C-1; the Decision 5 gate. Muted fields (Q3); 24 pt stamps on chips (Q6). The spacing sheet shows the bulk chips at 24 and 36 pt: the corner badge is about two thirds of a 24 pt stamp, so Brad picks. |
+| D-2 #451 | SF Symbols pass | P34 | M | PR-9 ✅ merged #485 `8a02204` | C-1 |
+| D-3 #452 | One toast | P7 | M | PR-10 ✅ merged #486 `3b2542b` | C-1, C-3 |
+| D-5 #453 | Dialogs, Remove keeps its confirmation | P8, P21 | S | PR-10 ✅ merged #486 `3b2542b` | D-3 (same PR) |
 | D-4 #454 | Postmark component | P5 | M | PR-11 | D-1; newest `TouchEvent` (Q1) |
 
 ### Stage E: screens

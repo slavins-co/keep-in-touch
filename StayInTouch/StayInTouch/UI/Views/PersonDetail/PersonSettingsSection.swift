@@ -10,8 +10,9 @@ struct PersonSettingsSection: View {
     @Binding var settingsExpanded: Bool
     var onAction: (PersonSettingsAction) -> Void
     /// True for the inline, collapsible zone (walkthrough preview). False when
-    /// the rows fill the Contact Settings sheet (#406): no gear header, and no
-    /// Remove row because Remove lives in the detail toolbar's menu.
+    /// the rows fill the Contact Settings sheet (#406, P20): a system `Form`,
+    /// no gear header, and no Remove row because Remove lives in the detail
+    /// toolbar's menu.
     var collapsible: Bool = true
     @Environment(\.dependencies) private var dependencies
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -21,9 +22,36 @@ struct PersonSettingsSection: View {
         if collapsible {
             collapsibleBody
         } else {
-            settingsContent
+            formBody
         }
     }
+
+    // MARK: - Contact Settings sheet (P20)
+
+    private var formBody: some View {
+        Form {
+            Section {
+                frequencyRow
+                customDueDateRows
+            }
+
+            Section {
+                detailsRows
+            } header: {
+                sectionHeader(ContactSettingsText.detailsHeader)
+            }
+
+            Section {
+                trackingRows
+            } header: {
+                sectionHeader(ContactSettingsText.trackingHeader)
+            }
+        }
+        .labeledContentStyle(SettingsValueStyle(minHeight: nil))
+        .tint(DS.Colors.ink)
+    }
+
+    // MARK: - Inline zone (walkthrough)
 
     private var collapsibleBody: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -60,326 +88,232 @@ struct PersonSettingsSection: View {
             .tutorialScrollID(TutorialAnchor.personMenuButton, isPreview: viewModel.isPreview)
 
             if settingsExpanded {
-                settingsContent
+                inlineContent
                     .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .slide))
             }
         }
         .padding(.vertical, DS.Spacing.md)
     }
 
-    // MARK: - Settings Content
-
-    private var settingsContent: some View {
+    /// The same rows as the sheet, in cards on the detail page (a `Form`
+    /// can't sit inside the detail's ScrollView).
+    private var inlineContent: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.lg) {
             settingsCard {
-                settingsRowFrequency
-                settingsDivider
-                settingsRowCustomDueDate
+                frequencyRow
+                customDueDateRows
             }
             .tutorialAnchor(TutorialAnchor.personCadenceRow)
             .tutorialScrollID(TutorialAnchor.personCadenceRow, isPreview: viewModel.isPreview)
 
-            settingsSectionHeader("Details")
-            settingsCard {
-                settingsRowBirthday
-                if viewModel.displayBirthday != nil {
-                    settingsDivider
-                    settingsRowBirthdayNotifications
-                }
-                settingsDivider
-                settingsRowCadencesGroups
-            }
+            sectionHeader(ContactSettingsText.detailsHeader)
+            settingsCard { detailsRows }
 
-            settingsSectionHeader("Tracking & notifications")
-            settingsCard {
-                settingsRowNotificationTime
-                settingsDivider
-                settingsRowSnooze
-                settingsDivider
-                settingsRowMuteNotifications
-                settingsDivider
-                settingsRowPauseTracking
-            }
+            sectionHeader(ContactSettingsText.trackingHeader)
+            settingsCard { trackingRows }
 
-            if collapsible {
-                settingsRowRemoveContact
-            }
+            settingsRowRemoveContact
         }
+        .labeledContentStyle(SettingsValueStyle(minHeight: DS.Spacing.menuRowHeight))
+        .tint(DS.Colors.ink)
     }
 
-    // MARK: - Settings Rows
+    /// A Form row is already at least 44 pt; the inline cards set their own.
+    private var rowMinHeight: CGFloat? {
+        collapsible ? DS.Spacing.menuRowHeight : nil
+    }
 
-    // Pro-gated rows: free users see a lock and tapping opens the paywall.
-    // Unpause / clear-due-date stay free (they live on the active variants and
-    // on the resume-prompt path), so a refunded user is never trapped.
+    // MARK: - Row groups
 
     @ViewBuilder
-    private var settingsRowCustomDueDate: some View {
-        // Show the active row when Pro OR already set, so an ex-Pro user can
-        // still Clear it (free). Setting a new one is gated in the handler.
-        if purchaseManager.isPro || viewModel.person.customDueDate != nil {
-            settingsRowCustomDueDateActive
-        } else {
-            proLockedRow("Set a reminder date", source: "custom_due_date")
+    private var detailsRows: some View {
+        birthdayRow
+        if viewModel.displayBirthday != nil {
+            birthdayNotificationsRow
         }
+        groupsRow
     }
 
     @ViewBuilder
-    private var settingsRowNotificationTime: some View {
-        if purchaseManager.isPro || viewModel.person.customBreachTime != nil {
-            settingsRowNotificationTimeActive
-        } else {
-            proLockedRow("Custom notification time", source: "custom_notification_time")
-        }
-    }
-
-    @ViewBuilder
-    private var settingsRowSnooze: some View {
-        if purchaseManager.isPro || viewModel.person.isSnoozed() {
-            settingsRowSnoozeActive
-        } else {
-            proLockedRow("Snooze", source: "snooze")
-        }
-    }
-
-    @ViewBuilder
-    private var settingsRowPauseTracking: some View {
-        // Active (toggle) when Pro OR already paused, so unpause stays free for an
-        // ex-Pro user. Pausing a not-paused contact is gated in the handler.
-        if purchaseManager.isPro || viewModel.person.isPaused {
-            settingsRowPauseTrackingActive
-        } else {
-            proLockedRow("Pause tracking", source: "pause")
-        }
-    }
-
-    private var settingsRowFrequency: some View {
-        Button { onAction(.changeCadence) } label: {
-            HStack {
-                Text("Frequency")
-                    .font(DS.Typography.settingsRowLabel)
-                    .foregroundStyle(DS.Colors.settingsItemLabel)
-                Spacer()
-                Text(viewModel.cadence?.name ?? "Not set")
-                    .font(DS.Typography.settingsRowLabel)
-                    .foregroundStyle(DS.Colors.settingsItemValue)
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(DS.Colors.settingsChevron)
+    private var trackingRows: some View {
+        notificationTimeRow
+        snoozeRows
+        muteRow
+        pauseRow
+        if viewModel.person.customBreachTime != nil {
+            actionRow("Restore defaults", hint: "Clears the custom time and unmutes") {
+                viewModel.restoreNotificationDefaults()
             }
-            .frame(minHeight: DS.Spacing.menuRowHeight)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 
-    private var settingsRowCustomDueDateActive: some View {
-        HStack {
-            Text("Set a reminder date")
-                .font(DS.Typography.settingsRowLabel)
-                .foregroundStyle(DS.Colors.settingsItemLabel)
-            Spacer()
-            if let customDue = viewModel.person.customDueDate {
-                Text(customDue.shortDisplay())
-                    .font(DS.Typography.settingsRowLabel)
-                    .foregroundStyle(DS.Colors.settingsItemValue)
-                Button("Clear") { viewModel.clearCustomDueDate() }
-                    .font(DS.Typography.caption)
-            } else {
-                Button {
-                    onAction(.customDueDatePicker(initialDate: .defaultSnoozeStartDate))
+    // MARK: - Rows
+
+    private var frequencyRow: some View {
+        pushRow("Frequency", hint: "Opens frequency options", action: { onAction(.changeCadence) }) {
+            valueText(viewModel.cadence?.name ?? "Not set")
+        }
+    }
+
+    // Pro-gated rows (I52): free users see "Pro" and tapping opens the
+    // paywall. A value that is already set keeps its active row so a free or
+    // refunded user can still see and clear it (I53); setting a new value is
+    // gated again in the action handler.
+
+    @ViewBuilder
+    private var customDueDateRows: some View {
+        let dueDate = viewModel.person.customDueDate
+        switch ContactSettingsGate.rowMode(isPro: purchaseManager.isPro, hasValue: dueDate != nil) {
+        case .locked:
+            lockedRow("Set a reminder date", source: "custom_due_date")
+        case .active:
+            if let dueDate {
+                LabeledContent {
+                    valueText(dueDate.shortDisplay())
                 } label: {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Text("Not set")
-                            .font(DS.Typography.settingsRowLabel)
-                            .foregroundStyle(DS.Colors.settingsItemValue)
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(DS.Colors.settingsChevron)
-                    }
+                    rowLabel("Set a reminder date")
                 }
-                .buttonStyle(.plain)
+                actionRow("Clear reminder date", hint: "Goes back to the frequency's due date") {
+                    viewModel.clearCustomDueDate()
+                }
+            } else {
+                pushRow("Set a reminder date", hint: "Opens a date picker", action: {
+                    onAction(.customDueDatePicker(initialDate: .defaultSnoozeStartDate))
+                }) {
+                    valueText("Not set")
+                }
             }
         }
-        .frame(minHeight: DS.Spacing.menuRowHeight)
     }
 
-    private var settingsRowSnoozeActive: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            HStack {
-                Text("Snooze")
-                    .font(DS.Typography.settingsRowLabel)
-                    .foregroundStyle(DS.Colors.settingsItemLabel)
-                Spacer()
-                if viewModel.person.isSnoozed(), let snoozedUntil = viewModel.person.snoozedUntil {
-                    Text("Until \(snoozedUntil.shortDisplay())")
-                        .font(DS.Typography.settingsRowLabel)
+    @ViewBuilder
+    private var notificationTimeRow: some View {
+        switch ContactSettingsGate.rowMode(
+            isPro: purchaseManager.isPro,
+            hasValue: viewModel.person.customBreachTime != nil
+        ) {
+        case .locked:
+            lockedRow("Custom notification time", source: "custom_notification_time")
+        case .active:
+            pushRow("Custom notification time", hint: "Opens a time picker", action: { onAction(.reminderTimePicker) }) {
+                valueText(reminderTimeLabel()).monospacedDigit()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var snoozeRows: some View {
+        switch ContactSettingsGate.snoozeMode(isPro: purchaseManager.isPro, isSnoozed: viewModel.person.isSnoozed()) {
+        case .locked:
+            lockedRow("Snooze", source: "snooze")
+        case .snoozed:
+            if let until = viewModel.person.snoozedUntil {
+                LabeledContent {
+                    valueText(ContactSettingsText.snoozedUntil(until))
+                } label: {
+                    rowLabel("Snoozed")
+                }
+            }
+            // Removing a snooze is always free (I11, I53).
+            actionRow("Remove snooze", hint: "Ends the snooze") { viewModel.clearSnooze() }
+        case .presets:
+            snoozeMenu
+        }
+    }
+
+    /// Pro, not snoozed: one row opening the presets (I11: 3, 7 or 14 days,
+    /// or a date from today).
+    private var snoozeMenu: some View {
+        Menu {
+            ForEach(SnoozePreset.allCases) { preset in
+                Button(preset.title) { viewModel.snooze(until: preset.date()) }
+            }
+            Button(ContactSettingsText.pickADate, systemImage: "calendar") {
+                onAction(.snoozeDatePicker(initialDate: .defaultSnoozeStartDate))
+            }
+        } label: {
+            LabeledContent {
+                HStack(spacing: DS.Spacing.xs) {
+                    valueText("Off")
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(DS.Colors.secondaryText)
-                    Button("Remove") { viewModel.clearSnooze() }
-                        .font(DS.Typography.caption)
-                } else {
-                    Text("Not snoozed")
-                        .font(DS.Typography.settingsRowLabel)
-                        .foregroundStyle(DS.Colors.settingsItemValue)
+                        .accessibilityHidden(true)
                 }
+            } label: {
+                rowLabel("Snooze")
             }
-
-            if !viewModel.person.isSnoozed() {
-                HStack(spacing: DS.Spacing.sm) {
-                    snoozePill("3d") { snooze(days: 3) }
-                    snoozePill("7d") { snooze(days: 7) }
-                    snoozePill("14d") { snooze(days: 14) }
-                    snoozePill("Pick date") {
-                        onAction(.snoozeDatePicker(initialDate: .defaultSnoozeStartDate))
-                    }
-                }
-            }
-        }
-        .frame(minHeight: DS.Spacing.menuRowHeight)
-        .padding(.vertical, DS.Spacing.xs)
-    }
-
-    private var settingsRowBirthday: some View {
-        Button { onAction(.birthdayEditor) } label: {
-            HStack(spacing: DS.Spacing.md) {
-                settingsIcon(Symbols.birthday)
-                Text("Birthday")
-                    .font(DS.Typography.settingsRowLabel)
-                    .foregroundStyle(DS.Colors.settingsItemLabel)
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(viewModel.displayBirthday?.formatted ?? "Add")
-                        .font(DS.Typography.settingsRowLabel)
-                        .foregroundStyle(DS.Colors.settingsItemValue)
-                    if viewModel.person.birthday == nil && viewModel.contactBirthday != nil {
-                        Text("from Contacts")
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(DS.Colors.secondaryText)
-                    }
-                }
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(DS.Colors.settingsChevron)
-            }
-            .frame(minHeight: DS.Spacing.menuRowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel("Snooze")
+        .accessibilityValue("Off")
+        .accessibilityHint("Shows snooze lengths")
     }
 
-    private var settingsRowBirthdayNotifications: some View {
+    private var birthdayRow: some View {
+        pushRow("Birthday", hint: "Opens birthday editor", action: { onAction(.birthdayEditor) }) {
+            VStack(alignment: .trailing, spacing: 2) {
+                valueText(viewModel.displayBirthday?.formatted ?? "Add")
+                if viewModel.person.birthday == nil && viewModel.contactBirthday != nil {
+                    Text("from Contacts")
+                        .font(DS.Typography.caption)
+                        .foregroundStyle(DS.Colors.secondaryText)
+                }
+            }
+        }
+    }
+
+    private var birthdayNotificationsRow: some View {
         Toggle(isOn: Binding(
             get: { viewModel.person.birthdayNotificationsEnabled },
             set: { viewModel.setBirthdayNotificationsEnabled($0) }
         )) {
-            Text("Birthday notifications")
-                .font(DS.Typography.settingsRowLabel)
-                .foregroundStyle(DS.Colors.settingsItemLabel)
+            rowLabel("Birthday notifications")
         }
+        .frame(minHeight: rowMinHeight)
         .accessibilityLabel("Birthday notifications for \(viewModel.person.displayName)")
         .accessibilityHint("Sends a reminder on this contact's birthday")
-        .frame(minHeight: DS.Spacing.menuRowHeight)
     }
 
-    private var settingsRowCadencesGroups: some View {
-        HStack(spacing: DS.Spacing.md) {
-            settingsIcon("person.2")
-            Text("Groups")
-                .font(DS.Typography.settingsRowLabel)
-                .foregroundStyle(DS.Colors.settingsItemLabel)
-            Spacer()
-            VStack(alignment: .trailing, spacing: DS.Spacing.xs) {
-                if !personGroups.isEmpty {
-                    HStack(spacing: DS.Spacing.xs) {
-                        ForEach(personGroups.prefix(2), id: \.id) { group in
-                            GroupPill(group: group)
-                        }
-                        if personGroups.count > 2 {
-                            Text("+\(personGroups.count - 2)")
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(DS.Colors.secondaryText)
-                        }
-                    }
+    private var groupsRow: some View {
+        pushRow("Groups", hint: "Opens group manager", action: { onAction(.manageGroups) }) {
+            HStack(spacing: DS.Spacing.sm) {
+                if let first = personGroups.first {
+                    GroupDot(colorHex: first.colorHex)
                 }
-                Button {
-                    onAction(.manageGroups)
-                } label: {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Text("Manage")
-                            .font(DS.Typography.caption)
-                        Image(systemName: "chevron.right")
-                            .font(.caption2)
-                            .foregroundStyle(DS.Colors.settingsChevron)
-                    }
-                }
-                .accessibilityLabel("Manage groups")
-                .accessibilityHint("Opens group manager")
-            }
-        }
-        .frame(minHeight: DS.Spacing.menuRowHeight)
-    }
-
-    private var settingsRowNotificationTimeActive: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-            Button {
-                onAction(.reminderTimePicker)
-            } label: {
-                HStack {
-                    Text("Custom notification time")
-                        .font(DS.Typography.settingsRowLabel)
-                        .foregroundStyle(DS.Colors.settingsItemLabel)
-                    Spacer()
-                    Text(reminderTimeLabel())
-                        .font(DS.Typography.settingsRowLabel)
-                        .foregroundStyle(DS.Colors.settingsItemValue)
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(DS.Colors.settingsChevron)
-                }
-                .frame(minHeight: DS.Spacing.menuRowHeight)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if viewModel.person.customBreachTime != nil {
-                Button("Restore defaults") {
-                    viewModel.restoreNotificationDefaults()
-                }
-                .font(DS.Typography.caption)
-                .foregroundStyle(DS.Colors.secondaryText)
-                .padding(.bottom, DS.Spacing.xs)
+                valueText(ContactSettingsText.groupsSummary(personGroups))
             }
         }
     }
 
-    private var settingsRowMuteNotifications: some View {
+    private var muteRow: some View {
         Toggle(isOn: Binding(
             get: { viewModel.person.notificationsMuted },
             set: { viewModel.setNotificationsMuted($0) }
         )) {
-            Text("Mute notifications")
-                .font(DS.Typography.settingsRowLabel)
-                .foregroundStyle(DS.Colors.settingsItemLabel)
+            rowLabel("Mute notifications")
         }
-        .frame(minHeight: DS.Spacing.menuRowHeight)
+        .frame(minHeight: rowMinHeight)
     }
 
-    private var settingsRowPauseTrackingActive: some View {
-        Toggle(isOn: Binding(
-            get: { viewModel.person.isPaused },
-            set: { newValue in
-                if newValue {
-                    onAction(.requestPause)
-                } else {
-                    onAction(.resumePrompt)
+    @ViewBuilder
+    private var pauseRow: some View {
+        // Active (toggle) when Pro OR already paused, so unpause stays free for an
+        // ex-Pro user. Pausing a not-paused contact is gated in the handler.
+        switch ContactSettingsGate.rowMode(isPro: purchaseManager.isPro, hasValue: viewModel.person.isPaused) {
+        case .locked:
+            lockedRow("Pause tracking", source: "pause")
+        case .active:
+            Toggle(isOn: Binding(
+                get: { viewModel.person.isPaused },
+                set: { newValue in
+                    onAction(newValue ? .requestPause : .resumePrompt)
                 }
+            )) {
+                rowLabel("Pause tracking")
             }
-        )) {
-            Text("Pause tracking")
-                .font(DS.Typography.settingsRowLabel)
-                .foregroundStyle(DS.Colors.settingsItemLabel)
+            .frame(minHeight: rowMinHeight)
         }
-        .frame(minHeight: DS.Spacing.menuRowHeight)
     }
 
     private var settingsRowRemoveContact: some View {
@@ -396,37 +330,94 @@ struct PersonSettingsSection: View {
         .accessibilityHint("Confirms removal")
     }
 
+    // MARK: - Row builders
+
+    /// A row that opens an editor pushed inside the sheet: label, value in
+    /// `secondaryText`, a chevron. A button rather than a NavigationLink so
+    /// the action handler can still gate Pro (I53).
+    private func pushRow<Value: View>(
+        _ title: String,
+        hint: String,
+        action: @escaping () -> Void,
+        @ViewBuilder value: () -> Value
+    ) -> some View {
+        Button(action: action) {
+            LabeledContent {
+                HStack(spacing: DS.Spacing.xs) {
+                    value()
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(DS.Colors.tertiaryText)
+                        .accessibilityHidden(true)
+                }
+            } label: {
+                rowLabel(title)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityHint(hint)
+    }
+
+    /// A full-height row whose title is the action, in ink: Remove snooze,
+    /// Clear reminder date, Restore defaults.
+    private func actionRow(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(DS.Typography.settingsRowLabel)
+                .foregroundStyle(DS.Colors.ink)
+                .frame(maxWidth: .infinity, minHeight: rowMinHeight, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .accessibilityHint(hint)
+    }
+
+    /// A Pro-only row: "Pro" as the value with the lock as a supplement.
+    /// Opens the paywall, as before.
+    private func lockedRow(_ title: String, source: String) -> some View {
+        Button {
+            onAction(.requestPaywall(source: source))
+        } label: {
+            LabeledContent {
+                HStack(spacing: DS.Spacing.xs) {
+                    Image(systemName: Symbols.lock)
+                        .imageScale(.small)
+                        .accessibilityHidden(true)
+                    Text(ContactSettingsText.lockedValue)
+                }
+                .foregroundStyle(DS.Colors.secondaryText)
+            } label: {
+                rowLabel(title)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(ContactSettingsText.lockedAccessibilityValue)
+        .accessibilityHint("Unlocks with Pro")
+    }
+
+    private func rowLabel(_ title: String) -> some View {
+        Text(title)
+            .font(DS.Typography.settingsRowLabel)
+            .foregroundStyle(DS.Colors.primaryText)
+    }
+
+    private func valueText(_ text: String) -> Text {
+        Text(text)
+            .font(DS.Typography.settingsRowLabel)
+            .foregroundStyle(DS.Colors.secondaryText)
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(DS.Typography.sectionLabel)
+            .foregroundStyle(DS.Colors.secondaryText)
+            .textCase(nil)
+    }
+
     // MARK: - Helpers
 
     private var personGroups: [Group] {
         viewModel.groups.filter { viewModel.person.groupIds.contains($0.id) }
-    }
-
-    private func snooze(days: Int) {
-        let date = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
-        viewModel.snooze(until: date)
-    }
-
-    /// A Pro-locked settings row: shows the title with a trailing lock and routes
-    /// taps to the paywall. Mirrors the lock affordance used in Settings.
-    private func proLockedRow(_ title: String, source: String) -> some View {
-        Button {
-            onAction(.requestPaywall(source: source))
-        } label: {
-            HStack {
-                Text(title)
-                    .font(DS.Typography.settingsRowLabel)
-                    .foregroundStyle(DS.Colors.settingsItemLabel)
-                Spacer()
-                Image(systemName: "lock")
-                    .font(.caption)
-                    .foregroundStyle(DS.Colors.settingsChevron)
-            }
-            .frame(minHeight: DS.Spacing.menuRowHeight)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Unlocks with Pro")
     }
 
     private func reminderTimeLabel() -> String {
@@ -439,31 +430,57 @@ struct PersonSettingsSection: View {
         return "Default"
     }
 
-    private var settingsDivider: some View {
-        Rectangle().fill(DS.Colors.settingsSeparator).frame(height: 0.5)
-    }
-
-    private func settingsSectionHeader(_ title: String) -> some View {
-        Text(title).font(DS.Typography.sectionLabel).foregroundStyle(DS.Colors.secondaryText)
-    }
-
     private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .padding(.horizontal, DS.Spacing.lg).background(DS.Colors.settingsCardBg)
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
     }
+}
 
-    private func settingsIcon(_ systemName: String) -> some View {
-        Image(systemName: systemName).font(.footnote).foregroundStyle(DS.Colors.settingsChevron)
-            .frame(width: 32, height: 32).background(DS.Colors.settingsIconCircle).clipShape(Circle())
+// MARK: - Shared pieces
+
+/// Label then value on one line; from accessibility sizes the value drops
+/// under the label instead of breaking words beside it (P20).
+struct SettingsValueStyle: LabeledContentStyle {
+    /// Nil inside a Form, whose rows are already at least 44 pt.
+    let minHeight: CGFloat?
+
+    func makeBody(configuration: Configuration) -> some View {
+        SettingsValueRow(configuration: configuration, minHeight: minHeight)
     }
+}
 
-    private func snoozePill(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(DS.Typography.caption)
-                .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.xs)
-                .overlay(Capsule().stroke(DS.Colors.settingsSnoozePillBorder, lineWidth: 1))
+private struct SettingsValueRow: View {
+    let configuration: LabeledContentStyleConfiguration
+    let minHeight: CGFloat?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                configuration.label
+                configuration.content
+            }
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+        } else {
+            HStack(spacing: DS.Spacing.sm) {
+                configuration.label
+                Spacer(minLength: DS.Spacing.sm)
+                configuration.content
+            }
+            .frame(minHeight: minHeight)
         }
-        .buttonStyle(.plain)
+    }
+}
+
+/// A group's color as a small dot beside its name. Decorative.
+struct GroupDot: View {
+    let colorHex: String
+
+    var body: some View {
+        Circle()
+            .fill(Color(hex: colorHex))
+            .frame(width: 8, height: 8)
+            .accessibilityHidden(true)
     }
 }

@@ -27,6 +27,7 @@ Brad ruled on 2026-12-15. Where this block and a section below disagree, this bl
 - Bugs: B1-B12 filed; B13 not filed (the haptics device check covers it).
 - Q1-Q7 as recommended: DESIGN.md's six open questions, plus the days-column weight (the number in `secondaryText`).
 - "Say hello" replaces "Your turn" everywhere in these proposals: the section "Say hello", the Home headline "Say hello to 3 people.", the detail headline "Time to say hello.", the notification title "Say hello". Rows and widgets drop the section word ("11 days past due", "5 days past due"); VoiceOver keeps it. DESIGN.md's Voice table is the source of truth and overrides any "Your turn" string below.
+- Changed 2026-12-16: back to "Reach out" (PR-7 wording rolled back, #487). DESIGN.md's Voice table has the strings: the section "Reach out", the Home headline "3 people to reach out to" or "Reach out to Kate.", the detail headline "Time to reach out.", the notification title "Reach out".
 - Stamp spacing, the initials' size and the remove X as a badge on the stamp's top-trailing corner follow DESIGN.md's Stamp spacing section, which overrides the stamp and chip details in P4, P12(e) and P15.
 
 ## Decisions for Brad

@@ -331,6 +331,22 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         savePerson(updated)
     }
 
+    /// "New group" from the group manager's empty state (P20): saves the
+    /// group, then adds this person to it. False when the save failed.
+    @discardableResult
+    func createGroup(_ group: Group) -> Bool {
+        if isPreview || isRemoved { return false }
+        let saved: Bool = handleRepositoryWrite("PersonDetailViewModel.createGroup", fallback: .saveFailed("PersonDetail")) {
+            try groupRepository.save(group)
+            return true
+        } ?? false
+        guard saved else { return false }
+        groups = groupRepository.fetchAll()
+        availableGroups = groups.filter { !person.groupIds.contains($0.id) }
+        addGroup(group)
+        return true
+    }
+
     func removeGroup(_ group: Group) {
         if isPreview { return }
         var updated = person

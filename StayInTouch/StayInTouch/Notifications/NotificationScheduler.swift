@@ -19,7 +19,7 @@ final class NotificationScheduler {
     // characters. Every named template has a nameless one for hidden names (I41).
     static let singlePersonTemplates: [String] = [
         "Time to catch up with %@.",
-        "%@ is due for a hello.",
+        "Reach out to %@.",
     ]
 
     static let multiPersonTemplates: [String] = [
@@ -27,7 +27,7 @@ final class NotificationScheduler {
     ]
 
     static let privateSinglePersonTemplates: [String] = [
-        "Someone is due for a hello.",
+        "Time to reach out to someone.",
     ]
 
     static let privateMultiPersonTemplates: [String] = [
@@ -362,7 +362,7 @@ final class NotificationScheduler {
             let content = UNMutableNotificationContent()
             content.title = type.title
             if hideNames {
-                content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Someone is due for a hello."
+                content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Time to reach out to someone."
             } else {
                 content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@.", person.displayName)
             }
@@ -400,7 +400,7 @@ final class NotificationScheduler {
     private func notificationBody(for people: [Person], hideNames: Bool) -> String {
         if hideNames {
             if people.count == 1 {
-                return Self.privateSinglePersonTemplates.randomElement() ?? "Someone is due for a hello."
+                return Self.privateSinglePersonTemplates.randomElement() ?? "Time to reach out to someone."
             }
             let template = Self.privateMultiPersonTemplates.randomElement() ?? "%d people are due."
             return String(format: template, people.count)
@@ -464,7 +464,7 @@ private extension NotificationScheduler {
         let content = UNMutableNotificationContent()
         content.title = type.title
         if hideNames {
-            content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Someone is due for a hello."
+            content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Time to reach out to someone."
         } else {
             content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@.", person.displayName)
         }
@@ -684,7 +684,7 @@ enum DailyNotificationType {
     var title: String {
         switch self {
         case .dueToday: return "Due today"
-        case .overdue: return "Say hello"
+        case .overdue: return "Reach out"
         case .dueSoon: return "Coming up"
         }
     }

@@ -262,13 +262,18 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     /// Pure text rule for the Home summary line. Counts carry no color; the
     /// headline names the work, the detail the next wave.
     /// - Parameter soleOverdueName: the one past-due person's short name
-    ///   ("Say hello to Kate."); used only when `overdueCount` is 1.
+    ///   ("Reach out to Kate."); used only when `overdueCount` is 1.
     static func summary(overdueCount: Int, dueSoonCount: Int, nextUp: NextUp?, soleOverdueName: String? = nil) -> HomeSummary? {
         func people(_ n: Int) -> String { n == 1 ? "1 person" : "\(n) people" }
         if overdueCount > 0 {
-            let who = overdueCount == 1 ? (soleOverdueName ?? people(1)) : people(overdueCount)
+            let headline: String
+            if overdueCount == 1, let who = soleOverdueName {
+                headline = who.hasSuffix(".") ? "Reach out to \(who)" : "Reach out to \(who)."
+            } else {
+                headline = "\(people(overdueCount)) to reach out to"
+            }
             return HomeSummary(
-                headline: who.hasSuffix(".") ? "Say hello to \(who)" : "Say hello to \(who).",
+                headline: headline,
                 detail: dueSoonCount > 0 ? "\(dueSoonCount) more coming up soon" : nil
             )
         }
