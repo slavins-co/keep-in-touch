@@ -35,43 +35,39 @@ struct ImportPreviewView: View {
                 summarySection
 
                 if !preview.newCadences.isEmpty {
-                    Section("New frequencies (\(preview.newCadences.count))") {
-                        ForEach(preview.newCadences, id: \.id) { group in
-                            Label {
-                                HStack {
-                                    Text(group.name)
-                                    Spacer()
-                                    Text("Every \(group.frequencyDays) days")
-                                        .font(DS.Typography.caption)
-                                        .foregroundStyle(DS.Colors.secondaryText)
-                                }
-                            } icon: {
-                                Image(systemName: "arrow.triangle.2.circlepath")
+                    Section("New frequencies") {
+                        ForEach(preview.newCadences, id: \.id) { cadence in
+                            LabeledContent {
+                                Text(String.inflected("Every ^[\(cadence.frequencyDays) day](inflect: true)"))
+                                    .foregroundStyle(DS.Colors.secondaryText)
+                            } label: {
+                                Text(verbatim: cadence.name)
                             }
+                            .labeledContentStyle(SettingsValueStyle(minHeight: nil))
                         }
                     }
                 }
 
                 if !preview.newGroups.isEmpty {
-                    Section("New groups (\(preview.newGroups.count))") {
+                    Section("New groups") {
                         ForEach(preview.newGroups, id: \.id) { group in
-                            Label(group.name, systemImage: "person.3")
+                            GroupNameLabel(name: group.name, colorHex: group.colorHex)
                         }
                     }
                 }
 
                 if !preview.newPeople.isEmpty {
-                    Section("New contacts (\(preview.newPeople.count))") {
+                    Section("New contacts") {
                         ForEach(preview.newPeople, id: \.id) { person in
-                            Label(person.displayName, systemImage: "person.badge.plus")
+                            Text(verbatim: person.displayName)
                         }
                     }
                 }
 
                 if !preview.updatedPeople.isEmpty {
-                    Section("Matched contacts (\(preview.updatedPeople.count))") {
+                    Section("Matched contacts") {
                         ForEach(preview.updatedPeople, id: \.id) { person in
-                            Label(person.displayName, systemImage: "arrow.triangle.2.circlepath")
+                            Text(verbatim: person.displayName)
                         }
                     }
                 }
@@ -98,38 +94,20 @@ struct ImportPreviewView: View {
 
     // MARK: - Summary
 
+    /// Counts in `text` with outline symbols; brick only on the one line that
+    /// needs attention, the skipped entries (P25).
     private var summarySection: some View {
         Section {
-            if !preview.newPeople.isEmpty {
-                InfoLabel("\(preview.newPeople.count) new contact\(preview.newPeople.count == 1 ? "" : "s") will be added", systemImage: "plus.circle")
-            }
-            if !preview.updatedPeople.isEmpty {
-                InfoLabel("\(preview.updatedPeople.count) existing contact\(preview.updatedPeople.count == 1 ? "" : "s") will be updated", systemImage: "arrow.triangle.2.circlepath.circle")
-            }
-            if !preview.ambiguousPeople.isEmpty {
-                InfoLabel("\(preview.ambiguousPeople.count) contact\(preview.ambiguousPeople.count == 1 ? "" : "s") need\(preview.ambiguousPeople.count == 1 ? "s" : "") your selection", systemImage: "questionmark.circle")
-            }
-            if !preview.newCadences.isEmpty {
-                InfoLabel("\(preview.newCadences.count) new frequenc\(preview.newCadences.count == 1 ? "y" : "ies") will be created", systemImage: "clock.badge.checkmark")
-            }
-            if !preview.newGroups.isEmpty {
-                InfoLabel("\(preview.newGroups.count) new group\(preview.newGroups.count == 1 ? "" : "s") will be created", systemImage: "person.3")
-            }
-            if preview.touchEventCount > 0 {
-                if preview.newTouchEventCount == preview.touchEventCount {
-                    InfoLabel("\(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") will be imported", systemImage: "hand.tap")
-                } else if preview.newTouchEventCount > 0 {
-                    let existing = preview.touchEventCount - preview.newTouchEventCount
-                    InfoLabel("\(preview.newTouchEventCount) new activit\(preview.newTouchEventCount == 1 ? "y" : "ies") will be imported (\(existing) already exist)", systemImage: "hand.tap")
+            ForEach(ImportPreviewSummary.lines(for: preview), id: \.text) { line in
+                if line.needsAttention {
+                    Label {
+                        Text(line.text).foregroundStyle(DS.Colors.pastDue)
+                    } icon: {
+                        Image(systemName: line.systemImage).foregroundStyle(DS.Colors.pastDue)
+                    }
                 } else {
-                    InfoLabel("All \(preview.touchEventCount) activit\(preview.touchEventCount == 1 ? "y" : "ies") already imported", systemImage: Symbols.done)
+                    InfoLabel(verbatim: line.text, systemImage: line.systemImage)
                 }
-            }
-            if preview.skippedCount > 0 {
-                InfoLabel("\(preview.skippedCount) invalid entr\(preview.skippedCount == 1 ? "y" : "ies") will be skipped", systemImage: Symbols.warning)
-            }
-            if preview.isEmpty {
-                InfoLabel("Nothing to import", systemImage: "info.circle")
             }
         }
     }
@@ -141,7 +119,7 @@ struct ImportPreviewView: View {
             AmbiguousItem(exportPerson: $0.export, candidates: $0.candidates)
         }
         return Section("Select matching contact") {
-            Text("The following imported contacts match multiple people you're tracking. Select which contact to update for each.")
+            Text("These contacts match more than one person you track. Choose which one each updates.")
                 .font(DS.Typography.caption)
                 .foregroundStyle(DS.Colors.secondaryText)
 
@@ -169,7 +147,7 @@ struct ImportPreviewView: View {
                         Text(candidateLabel(chosen))
                             .foregroundStyle(DS.Colors.primaryText)
                     } else {
-                        Text("Select a contact...")
+                        Text("Choose a contact")
                             .foregroundStyle(DS.Colors.secondaryText)
                     }
                     Spacer()
@@ -195,4 +173,63 @@ private struct AmbiguousItem: Identifiable {
     let exportPerson: ExportPerson
     let candidates: [Person]
     var id: UUID { exportPerson.id }
+}
+
+/// The Import preview's summary lines, kept out of the view so the copy is
+/// testable.
+enum ImportPreviewSummary {
+    struct Line: Equatable {
+        let text: String
+        let systemImage: String
+        var needsAttention = false
+    }
+
+    static func lines(for preview: ImportPreview) -> [Line] {
+        var lines: [Line] = []
+        let added = preview.newPeople.count
+        let updated = preview.updatedPeople.count
+        let ambiguous = preview.ambiguousPeople.count
+        let cadences = preview.newCadences.count
+        let groups = preview.newGroups.count
+        if added > 0 {
+            lines.append(Line(text: String.inflected("^[\(added) new contact](inflect: true) will be added"), systemImage: "person.badge.plus"))
+        }
+        if updated > 0 {
+            lines.append(Line(text: String.inflected("^[\(updated) existing contact](inflect: true) will be updated"), systemImage: "arrow.triangle.2.circlepath"))
+        }
+        if ambiguous > 0 {
+            let verb = ambiguous == 1 ? "needs" : "need"
+            lines.append(Line(text: String.inflected("^[\(ambiguous) contact](inflect: true) \(verb) your choice"), systemImage: "questionmark.circle"))
+        }
+        if cadences > 0 {
+            lines.append(Line(text: String.inflected("^[\(cadences) new frequency](inflect: true) will be created"), systemImage: SettingsSymbol.frequencies))
+        }
+        if groups > 0 {
+            lines.append(Line(text: String.inflected("^[\(groups) new group](inflect: true) will be created"), systemImage: SettingsSymbol.groups))
+        }
+        let total = preview.touchEventCount
+        let fresh = preview.newTouchEventCount
+        if total > 0 {
+            let text: String
+            if fresh == total {
+                text = String.inflected("^[\(total) connection](inflect: true) will be imported")
+            } else if fresh > 0 {
+                text = String.inflected("^[\(fresh) new connection](inflect: true) will be imported (\(total - fresh) already here)")
+            } else {
+                text = "Every connection is already here"
+            }
+            lines.append(Line(text: text, systemImage: "bubble.left.and.bubble.right"))
+        }
+        if preview.skippedCount > 0 {
+            lines.append(Line(
+                text: String.inflected("^[\(preview.skippedCount) invalid entry](inflect: true) will be skipped"),
+                systemImage: Symbols.warning,
+                needsAttention: true
+            ))
+        }
+        if preview.isEmpty {
+            lines.append(Line(text: "Nothing to import", systemImage: "info.circle"))
+        }
+        return lines
+    }
 }

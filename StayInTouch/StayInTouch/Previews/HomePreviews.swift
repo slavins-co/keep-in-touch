@@ -96,7 +96,7 @@ private struct NotesLimitDemo: View {
     @State private var timeOfDay: TimeOfDay? = .evening
     var body: some View {
         Form {
-            TouchTimeAndNotesFields(selectedTimeOfDay: $timeOfDay, notes: $notes)
+            TouchTimeAndNotesFields(selectedTimeOfDay: $timeOfDay, notes: $notes) { EmptyView() }
         }
     }
 }
@@ -279,7 +279,7 @@ private struct MethodPickerDemo: View {
 
 #Preview("Home, H27 log sheet, typical form") {
     PreviewHost { _ in
-        LogTouchModal { _, _, _, _ in true }
+        LogTouchModal(person: PreviewStore.kateDetail().0) { _, _, _, _ in true }
     }
 }
 
@@ -308,6 +308,7 @@ private struct MethodPickerDemo: View {
             initialMethod: .call,
             initialNotes: "Lodge dinner, everyone showed up",
             initialTimeOfDay: .evening,
+            isBatchEdit: true,
             onSave: { _, _, _, _, _ in true },
             onRemove: { _ in }
         )
@@ -390,7 +391,7 @@ private struct MethodPickerDemo: View {
 
 #Preview("Home, Bold Text, log sheet") {
     PreviewHost { _ in
-        LogTouchModal { _, _, _, _ in true }
+        LogTouchModal(person: PreviewStore.kateDetail().0) { _, _, _, _ in true }
     }
     .previewBoldText()
 }

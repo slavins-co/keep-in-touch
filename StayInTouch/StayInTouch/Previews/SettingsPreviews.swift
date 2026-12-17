@@ -446,4 +446,28 @@ private func sampleImportPreview(empty: Bool = false) -> ImportPreview {
 #Preview("Settings, P8 resume dialog host on Paused") {
     sharedHost(pro: true, key: "s35-resume") { _ in NavigationStack { PausedContactsView(confirmingResume: true) } }
 }
+// MARK: - Manage lists (#468)
+
+/// Clears the shared store's groups, so Manage Groups shows its empty state.
+@MainActor
+private struct NoGroupsScreen: View {
+    init() {
+        let repo = AppDependencies.shared.groupRepository
+        for group in repo.fetchAll() { try? repo.delete(id: group.id) }
+    }
+
+    var body: some View { NavigationStack { ManageGroupsView() } }
+}
+
+#Preview("Settings, S31 groups list, empty") {
+    sharedHost(key: "s31-empty") { _ in NoGroupsScreen() }
+}
+
+#Preview("Settings, S29 frequency editor, the default") {
+    CadenceEditorSheet(
+        cadence: sampleCadence("Weekly", days: 7, warning: 2, isDefault: true),
+        isEffectiveDefault: true,
+        existingNames: ["Weekly", "Monthly"], defaultSortOrder: 5, onSave: { _, _ in }, onCancel: {}
+    )
+}
 #endif

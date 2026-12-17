@@ -59,7 +59,7 @@ struct HomeView: View {
             viewModel.load()
         }
         .sheet(item: $personToLog) { person in
-            LogTouchModal { method, notes, date, timeOfDay in
+            LogTouchModal(person: person) { method, notes, date, timeOfDay in
                 logTouch(for: person, method: method, notes: notes, date: date, timeOfDay: timeOfDay)
             }
         }

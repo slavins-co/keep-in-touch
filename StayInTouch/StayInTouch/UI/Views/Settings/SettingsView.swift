@@ -112,6 +112,7 @@ struct SettingsView: View {
     private func sectionView(_ section: SettingsSection) -> some View {
         switch section {
         case .people: peopleSection
+        case .reset: resetSection
         case .general: generalSection
         case .help: helpSection
         case .pro: proSection
@@ -159,8 +160,28 @@ struct SettingsView: View {
 
     // MARK: - People
 
+    /// Add from Contacts first, then the four lists (P26).
     private var peopleSection: some View {
         Section("People") {
+            Button(action: addFromContacts) {
+                rowLabel("Add from Contacts", systemImage: SettingsSymbol.addFromContacts)
+            }
+
+            if let lastSync = viewModel.settings.lastContactsSyncAt {
+                Text("Last synced \(lastSync.shortDisplay()), \(lastSync.formatted(date: .omitted, time: .shortened))")
+                    .font(DS.Typography.metadata)
+                    .foregroundStyle(DS.Colors.secondaryText)
+            }
+
+            if viewModel.isSyncing {
+                HStack(spacing: DS.Spacing.md) {
+                    ProgressView()
+                    Text("Checking contacts...")
+                        .font(DS.Typography.metadata)
+                        .foregroundStyle(DS.Colors.secondaryText)
+                }
+            }
+
             NavigationLink {
                 ManageCadencesView()
             } label: {
@@ -188,30 +209,17 @@ struct SettingsView: View {
                 lockedRow("Paused", systemImage: SettingsSymbol.paused, source: "paused_contacts")
                 lockedRow("Snoozed", systemImage: SettingsSymbol.snoozed, source: "snoozed_contacts")
             }
+        }
+    }
 
-            Button(action: addFromContacts) {
-                rowLabel("Add from Contacts", systemImage: SettingsSymbol.addFromContacts)
-            }
-
-            if let lastSync = viewModel.settings.lastContactsSyncAt {
-                Text("Last synced \(lastSync.shortDisplay()), \(lastSync.formatted(date: .omitted, time: .shortened))")
-                    .font(DS.Typography.metadata)
-                    .foregroundStyle(DS.Colors.secondaryText)
-            }
-
-            if viewModel.isSyncing {
-                HStack(spacing: DS.Spacing.md) {
-                    ProgressView()
-                    Text("Checking contacts...")
-                        .font(DS.Typography.metadata)
-                        .foregroundStyle(DS.Colors.secondaryText)
-                }
-            }
-
+    /// Set apart from People because it rewrites every last touch (P26). The
+    /// confirmation stays (I19).
+    private var resetSection: some View {
+        Section {
             Button {
                 showResetFrequenciesConfirmation = true
             } label: {
-                rowLabel("Reset last contact dates...", systemImage: SettingsSymbol.resetLastContact)
+                rowLabel(SettingsResetRow.title, systemImage: SettingsSymbol.resetLastContact)
             }
             .confirmationDialog(
                 "Reset last contact dates?",
@@ -225,6 +233,9 @@ struct SettingsView: View {
             } message: {
                 Text("Everyone starts fresh from today, and your history, groups and frequencies are kept.")
             }
+        } footer: {
+            Text(SettingsResetRow.footer)
+                .foregroundStyle(DS.Colors.secondaryText)
         }
     }
 
@@ -381,15 +392,9 @@ struct SettingsView: View {
         } header: {
             Text("About")
         } footer: {
-            VStack(spacing: DS.Spacing.sm) {
-                Text("Keep In Touch \(appVersion)")
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                Text("Privacy-first personal CRM")
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(DS.Colors.secondaryText)
-            }
-            .frame(maxWidth: .infinity)
+            // One line on the list's leading edge, not a centered stack (P25).
+            Text("Keep In Touch \(appVersion)")
+                .foregroundStyle(DS.Colors.secondaryText)
         }
     }
 

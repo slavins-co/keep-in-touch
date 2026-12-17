@@ -221,6 +221,23 @@ private let manyEvents: [PreviewTouch] = [
     detailPreview(detailData(daysSince: nil, events: [], note: nil))
 }
 
+// The postmark (#454, P5): the typical state (P1) shows a touch this year
+// and P7 shows none. These two cover an earlier year and a fresh start,
+// which moves the headline but writes no event (I19), so the postmark keeps
+// the newest real touch (Q1).
+#Preview("Detail, P5 postmark, touch last year") {
+    let lastYear = (Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1) + 20
+    return detailPreview(detailData(daysSince: lastYear, events: [
+        PreviewTouch(method: .email, daysAgo: lastYear, note: "Holiday card"),
+    ]) { $0.lastTouchMethod = .email })
+}
+
+#Preview("Detail, P5 postmark, after fresh start") {
+    detailPreview(detailData(daysSince: 0, events: [
+        PreviewTouch(method: .call, daysAgo: 52, note: "Caught up on her move"),
+    ]) { $0.lastTouchMethod = .call })
+}
+
 #Preview("Detail, P8 birthday today") {
     detailPreview(detailData(daysSince: 4) { person in
         let today = Calendar.current.dateComponents([.month, .day], from: Date())
@@ -266,9 +283,10 @@ private let manyEvents: [PreviewTouch] = [
 }
 
 #Preview("Detail, P22 edit connection sheet") {
-    let touch = detailData(events: manyEvents).1.touchEvents[0]
+    let data = detailData(events: manyEvents)
+    let touch = data.1.touchEvents[0]
     return PreviewHost(specs: []) { _ in
-        EditTouchModal(touch: touch, onSave: { _, _, _ in }, onDelete: {})
+        EditTouchModal(person: data.0, touch: touch, onSave: { _, _, _ in }, onDelete: {})
     }
 }
 
@@ -436,9 +454,10 @@ private let manyEvents: [PreviewTouch] = [
 
 // The dialog itself is a system presentation; a live preview shows it.
 #Preview("Detail, P8 delete connection dialog host") {
-    let touch = detailData(events: manyEvents).1.touchEvents[0]
+    let data = detailData(events: manyEvents)
+    let touch = data.1.touchEvents[0]
     return PreviewHost(specs: []) { _ in
-        EditTouchModal(touch: touch, onSave: { _, _, _ in }, onDelete: {}, confirmingDelete: true)
+        EditTouchModal(person: data.0, touch: touch, onSave: { _, _, _ in }, onDelete: {}, confirmingDelete: true)
     }
 }
 #endif

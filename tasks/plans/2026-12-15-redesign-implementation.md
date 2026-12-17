@@ -159,7 +159,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 ### Stage D: components
 | # | Issue | Covers | Size | PR | Depends on |
 |---|---|---|---|---|---|
-| D-1 #450 | Stamp component and spacing | P4 | L | PR-8 (open #489, waiting on Brad's spacing sign-off) | C-1; the Decision 5 gate. Muted fields (Q3); 24 pt stamps on chips (Q6). The spacing sheet shows the bulk chips at 24 and 36 pt: the corner badge is about two thirds of a 24 pt stamp, so Brad picks. |
+| D-1 #450 | Stamp component and spacing | P4 | L | PR-8 ✅ merged #489 `a1c7018` | C-1; the Decision 5 gate. Muted fields (Q3); 24 pt stamps on chips (Q6). The spacing sheet shows the bulk chips at 24 and 36 pt: the corner badge is about two thirds of a 24 pt stamp, so Brad picks. |
 | D-2 #451 | SF Symbols pass | P34 | M | PR-9 ✅ merged #485 `8a02204` | C-1 |
 | D-3 #452 | One toast | P7 | M | PR-10 ✅ merged #486 `3b2542b` | C-1, C-3 |
 | D-5 #453 | Dialogs, Remove keeps its confirmation | P8, P21 | S | PR-10 ✅ merged #486 `3b2542b` | D-3 (same PR) |
@@ -176,10 +176,10 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | E-6 #460 | Bulk log sheet | P15 | M | PR-15 | E-5 (same PR); corner X |
 | E-7 #461 | Detail title block and status | P17 | L | PR-16 | D-4 |
 | E-8 #462 | Detail actions, "For next time" and the ledger | P18, P19 | M | PR-16 | E-7 (same PR) |
-| E-9 #463 | Contact Settings sheet | P20 | L | PR-17 | PR-10 |
+| E-9 #463 | Contact Settings sheet | P20 | L | PR-17 ✅ merged #490 `99fbb24` | PR-10 |
 | E-10 #464 | Onboarding step layout | P22 | L | PR-18 | D-1; disclosure footnote (Q4) |
 | E-11 #465 | Onboarding choice steps and fresh start | P23, P13 | M | PR-19 | PR-18; device check after merge: the picker pill |
-| E-12 #466 | Paywall | P24 | M | PR-20 | B-4, B-7, C-1, C-2 (pinned block) |
+| E-12 #466 | Paywall | P24 | M | PR-20 ✅ merged #491 `8fb7762` | B-4, B-7, C-1, C-2 (pinned block) |
 | E-13 #467 | Settings restyle, Reset gets its own section | P25, P26 | M | PR-21 | D-2, PR-10 |
 | E-14 #468 | Manage lists | P28 | M | PR-21 | PR-10, B-3 |
 | E-15 #469 | Stats and insights | P29 | M | PR-22 | C-4 |

@@ -10,6 +10,9 @@ import SwiftUI
 struct LogTouchModal: View {
     @Environment(\.dismiss) private var dismiss
 
+    /// The person being logged, named in the header row (P14).
+    let person: Person
+
     @State private var selectedMethod: TouchMethod = .text
     @State private var notes = ""
     @State private var touchDate = Date()
@@ -24,14 +27,15 @@ struct LogTouchModal: View {
     var body: some View {
         NavigationStack {
             Form {
-                TouchMethodPicker(selection: $selectedMethod)
-
-                DatePicker("Date", selection: $touchDate, in: ...Date(), displayedComponents: .date)
+                LogSheetHeader(person: person)
 
                 TouchTimeAndNotesFields(
                     selectedTimeOfDay: $selectedTimeOfDay,
                     notes: $notes
-                )
+                ) {
+                    TouchMethodPicker(selection: $selectedMethod)
+                    DatePicker("Date", selection: $touchDate, in: ...Date(), displayedComponents: .date)
+                }
             }
             .navigationTitle("Log a connection")
             .navigationBarTitleDisplayMode(.inline)
@@ -47,6 +51,7 @@ struct LogTouchModal: View {
                             showSaveFailed = true
                         }
                     }
+                    .fontWeight(.semibold)
                 }
             }
         }
