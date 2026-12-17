@@ -15,7 +15,6 @@ struct ManageCadencesView: View {
     @State private var showNewCadence = false
     @State private var editingCadence: Cadence?
     @State private var deleteTarget: Cadence?
-    @State private var showCannotDeleteAlert = false
     @State private var paywallTrigger: PaywallTrigger?
 
     var body: some View {
@@ -24,26 +23,25 @@ struct ManageCadencesView: View {
                 NavigationLink {
                     CadenceContactsView(cadence: cadence)
                 } label: {
-                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        HStack {
-                            Text(cadence.name)
-                                .font(DS.Typography.contactName)
-                            if viewModel.showsDefaultBadge(for: cadence) {
-                                Text("Default")
-                                    .font(DS.Typography.captionBold)
-                                    .foregroundStyle(DS.Colors.secondaryText)
-                                    .padding(.horizontal, DS.Spacing.sm)
-                                    .padding(.vertical, DS.Spacing.xxs)
-                                    .background(DS.Colors.secondaryBackground)
-                                    .clipShape(Capsule())
-                            }
+                    // The name, then "Every 7 days, 2 people"; "Default" trails
+                    // only on the frequency the app uses (P28, B4). At
+                    // accessibility sizes it drops under the name.
+                    LabeledContent {
+                        if viewModel.showsDefaultBadge(for: cadence) {
+                            Text("Default")
+                                .font(DS.Typography.metadata)
+                                .foregroundStyle(DS.Colors.secondaryText)
                         }
-
-                        Text(viewModel.summary(for: cadence))
-                            .font(DS.Typography.metadata)
-                            .foregroundStyle(DS.Colors.secondaryText)
+                    } label: {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                            Text(verbatim: cadence.name)
+                                .foregroundStyle(DS.Colors.primaryText)
+                            Text(viewModel.summary(for: cadence))
+                                .font(DS.Typography.metadata)
+                                .foregroundStyle(DS.Colors.secondaryText)
+                        }
                     }
-                    .padding(.vertical, DS.Spacing.xs)
+                    .labeledContentStyle(SettingsValueStyle(minHeight: nil))
                 }
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) {
@@ -70,10 +68,7 @@ struct ManageCadencesView: View {
                 ) {
                     Button("Delete frequency", role: .destructive) {
                         Haptics.medium()
-                        let defaultCadence = viewModel.defaultCadence()
-                        if let defaultCadence, viewModel.countsByCadence[cadence.id, default: 0] > 0 {
-                            viewModel.movePeople(from: cadence, to: defaultCadence)
-                        }
+                        // Moves its people to the default first (I9).
                         viewModel.delete(cadence: cadence)
                         deleteTarget = nil
                     }
@@ -84,17 +79,16 @@ struct ManageCadencesView: View {
             }
         }
         .navigationTitle("Frequencies")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Add frequency", systemImage: "plus") {
                     if purchaseManager.isPro {
                         showNewCadence = true
                     } else {
                         AnalyticsService.track("pro.gate_tapped", parameters: ["source": "custom_cadence"])
                         paywallTrigger = PaywallTrigger(source: "custom_cadence")
                     }
-                } label: {
-                    Label("Add frequency", systemImage: "plus.circle")
                 }
             }
         }
@@ -125,11 +119,6 @@ struct ManageCadencesView: View {
         .sheet(item: $paywallTrigger) { trigger in
             PaywallView(source: trigger.source).environmentObject(purchaseManager)
         }
-        .alert("Can't delete", isPresented: $showCannotDeleteAlert) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Default frequencies cannot be deleted.")
-        }
         .onAppear { viewModel.load() }
     }
 
@@ -143,7 +132,7 @@ struct ManageCadencesView: View {
     private func deleteMessage(for cadence: Cadence) -> String {
         let count = viewModel.countsByCadence[cadence.id, default: 0]
         return count > 0
-            ? "\(count) contacts will be moved to the default frequency. This can't be undone."
+            ? String.inflected("^[\(count) person](inflect: true) will move to the default frequency. This can't be undone.")
             : "This can't be undone."
     }
 }

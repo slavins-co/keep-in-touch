@@ -13,6 +13,9 @@ final class CadenceContactsViewModel: ObservableObject, ViewModelErrorHandling {
     @Published private(set) var people: [Person] = []
     @Published private(set) var available: [Person] = []
     @Published private(set) var otherCadences: [Cadence] = []
+    /// Where Remove moves a person without asking: the effective default, or
+    /// nil when this frequency is the default, so the view asks (#468).
+    @Published private(set) var removalDestinationId: UUID?
 
     let cadence: Cadence
 
@@ -44,13 +47,12 @@ final class CadenceContactsViewModel: ObservableObject, ViewModelErrorHandling {
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
         people = allPeople.filter { $0.cadenceId == cadence.id }
         available = allPeople.filter { $0.cadenceId != cadence.id }
-        otherCadences = cadenceRepository.fetchAll()
+        let all = cadenceRepository.fetchAll()
+        otherCadences = all
             .filter { $0.id != cadence.id }
-            .sorted { lhs, rhs in
-                if lhs.isDefault != rhs.isDefault { return lhs.isDefault }
-                if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
-                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-            }
+            .sorted(by: Cadence.displayOrder)
+        let defaultId = Cadence.effectiveDefault(in: all)?.id
+        removalDestinationId = defaultId == cadence.id ? nil : defaultId
     }
 
     func movePerson(_ person: Person, to destinationCadenceId: UUID) {

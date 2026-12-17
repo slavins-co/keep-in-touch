@@ -39,6 +39,7 @@ struct GroupContactsView: View {
             }
         }
         .navigationTitle(group.name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Add") { showAddContacts = true }

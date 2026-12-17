@@ -20,6 +20,9 @@ struct CadenceEditorSheet: View {
     @State private var frequencyDays: Int
     @State private var warningDays: Int
     @State private var isDefault: Bool
+    /// Already the default: no toggle, since turning it off had nothing to
+    /// fall back to and did nothing on save (#468).
+    private let isCurrentDefault: Bool
 
     /// `isEffectiveDefault` starts the "Set as default" toggle from the badge,
     /// not the raw flag, which every seeded frequency carries; otherwise saving
@@ -34,6 +37,7 @@ struct CadenceEditorSheet: View {
         _frequencyDays = State(initialValue: cadence?.frequencyDays ?? 30)
         _warningDays = State(initialValue: cadence?.warningDays ?? 3)
         _isDefault = State(initialValue: isEffectiveDefault ?? cadence?.isDefault ?? false)
+        isCurrentDefault = cadence != nil && (isEffectiveDefault ?? false)
     }
 
     var body: some View {
@@ -59,10 +63,21 @@ struct CadenceEditorSheet: View {
                 }
 
                 Section {
-                    Toggle("Set as default", isOn: $isDefault)
+                    if isCurrentDefault {
+                        Text("Default frequency")
+                            .foregroundStyle(DS.Colors.primaryText)
+                    } else {
+                        Toggle("Set as default", isOn: $isDefault)
+                    }
+                } footer: {
+                    if isCurrentDefault {
+                        Text("To change the default, set another frequency as default.")
+                            .foregroundStyle(DS.Colors.secondaryText)
+                    }
                 }
             }
             .navigationTitle(cadence == nil ? "New frequency" : "Edit frequency")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") {
