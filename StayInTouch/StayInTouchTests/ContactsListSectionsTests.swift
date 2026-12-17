@@ -19,7 +19,7 @@ final class ContactsListSectionsTests: XCTestCase {
         let people = ["bea Lane", "Adam Ash", "42 Club", "Anna Bell", "Ève Roy"].map { makePerson($0) }
         let result = ContactsListViewModel.derive(from: people, query: "")
 
-        XCTAssertEqual(result.sections.map(\.letter), ["#", "A", "B", "È"])
+        XCTAssertEqual(result.sections.map(\.letter), ["A", "B", "È", "#"], "\"#\" goes last, as in the Add Contacts picker")
         XCTAssertEqual(result.sections.first { $0.letter == "A" }?.people.map(\.displayName), ["Adam Ash", "Anna Bell"])
         XCTAssertEqual(result.sections.first { $0.letter == "#" }?.people.map(\.displayName), ["42 Club"])
         XCTAssertEqual(result.people.count, 5)
