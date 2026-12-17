@@ -166,12 +166,6 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         contactsStatus == .denied || contactsStatus == .restricted
     }
 
-    /// The last step's import or finish is running: its button shows
-    /// "Finishing setup" with progress and takes no more taps (P22).
-    var isFinishing: Bool {
-        isImporting || isCompleting
-    }
-
     /// The success haptic on finishing: only when onboarding completes with
     /// notifications actually granted.
     var celebratesFinish: Bool {

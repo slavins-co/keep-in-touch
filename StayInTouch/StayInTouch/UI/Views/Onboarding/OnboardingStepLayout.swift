@@ -190,20 +190,24 @@ struct OnboardingPrimaryButton: View {
 
     var body: some View {
         if let busy {
-            HStack(spacing: DS.Spacing.sm) {
-                ProgressView()
-                    .tint(DS.Colors.secondaryText)
-                Text(busy)
-                    .font(DS.Typography.button)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            // A disabled button, so VoiceOver still says "dimmed button".
+            Button {} label: {
+                HStack(spacing: DS.Spacing.sm) {
+                    ProgressView()
+                        .tint(DS.Colors.secondaryText)
+                    Text(busy)
+                        .font(DS.Typography.button)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(DS.Colors.secondaryText)
+                .padding(.vertical, DS.Spacing.md)
+                .padding(.horizontal, DS.Spacing.lg)
+                .frame(maxWidth: .infinity, minHeight: minHeight)
+                .background(Color(.tertiarySystemFill), in: .capsule)
             }
-            .foregroundStyle(DS.Colors.secondaryText)
-            .padding(.vertical, DS.Spacing.md)
-            .padding(.horizontal, DS.Spacing.lg)
-            .frame(maxWidth: .infinity, minHeight: minHeight)
-            .background(Color(.tertiarySystemFill), in: .capsule)
-            .accessibilityElement(children: .ignore)
+            .buttonStyle(OnboardingStaticButtonStyle())
+            .disabled(true)
             .accessibilityLabel(busy)
         } else {
             Button(action: action) {
@@ -218,6 +222,14 @@ struct OnboardingPrimaryButton: View {
             .controlSize(.large)
             .onInkProminentLabel()
         }
+    }
+}
+
+/// Draws the label as is: no press or disabled dimming, so the busy
+/// capsule keeps its own colors.
+private struct OnboardingStaticButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
 

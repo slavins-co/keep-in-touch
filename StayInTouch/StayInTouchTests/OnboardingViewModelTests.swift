@@ -881,22 +881,6 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertFalse(sut.celebratesFinish)
     }
 
-    // MARK: - Finishing state (P22, #464)
-
-    func testIsFinishingIsFalseBeforeTheLastStepRuns() {
-        XCTAssertFalse(sut.isFinishing)
-    }
-
-    func testIsFinishingWhileImporting() {
-        sut.isImporting = true
-        XCTAssertTrue(sut.isFinishing)
-    }
-
-    func testIsFinishingOnceCompletionStarts() {
-        sut.skipNotifications()
-        XCTAssertTrue(sut.isFinishing)
-    }
-
     // MARK: - Step layout placement (P22, #464)
 
     func testStepLayoutPinsEveryActionBelowAccessibilitySizes() {
