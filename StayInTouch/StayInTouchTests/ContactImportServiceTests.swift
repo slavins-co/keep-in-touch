@@ -69,6 +69,31 @@ final class ContactImportServiceTests: XCTestCase {
         XCTAssertEqual(people.first?.cnIdentifier, "abc-123")
     }
 
+    func testImportSelectedContacts_avatarColorIsTheStampColorThePickerShowed() async {
+        let summary = ContactSummary(identifier: "abc-123", displayName: "Alice Smith", initials: "AS")
+
+        await sut.importSelectedContacts([summary])
+
+        XCTAssertEqual(personRepo.fetchAll().first?.avatarColor, AvatarColors.stableHex(for: "abc-123"))
+    }
+
+    // MARK: - AvatarColors.stableHex (P23, #465)
+
+    func testStableHex_isTheSameForTheSameIdentifier() {
+        XCTAssertEqual(AvatarColors.stableHex(for: "abc-123"), AvatarColors.stableHex(for: "abc-123"))
+    }
+
+    func testStableHex_isAlwaysAPaletteColor() {
+        for id in ["", "a", "abc-123", "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson", "Ω≈ç√"] {
+            XCTAssertTrue(AvatarColors.palette.contains(AvatarColors.stableHex(for: id)), id)
+        }
+    }
+
+    func testStableHex_spreadsAcrossThePalette() {
+        let hexes = Set((0..<64).map { AvatarColors.stableHex(for: "contact-\($0)") })
+        XCTAssertGreaterThanOrEqual(hexes.count, 6)
+    }
+
     func testImportSelectedContacts_sameIdentifiersTwice_createsOnePersonEach() async {
         let summaries = [
             ContactSummary(identifier: "id-1", displayName: "Sample Person One", initials: "SO"),

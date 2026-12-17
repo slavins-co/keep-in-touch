@@ -881,6 +881,22 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertFalse(sut.celebratesFinish)
     }
 
+    // MARK: - Step layout placement (P22, #464)
+
+    func testStepLayoutPinsEveryActionBelowAccessibilitySizes() {
+        let placement = OnboardingActionPlacement(isAccessibilitySize: false)
+        XCTAssertTrue(placement.showsHero)
+        XCTAssertFalse(placement.secondariesScroll)
+        XCTAssertFalse(placement.showsHairline)
+    }
+
+    func testStepLayoutScrollsSecondariesAndHidesHeroAtAccessibilitySizes() {
+        let placement = OnboardingActionPlacement(isAccessibilitySize: true)
+        XCTAssertFalse(placement.showsHero)
+        XCTAssertTrue(placement.secondariesScroll)
+        XCTAssertTrue(placement.showsHairline)
+    }
+
     // MARK: - Failed import and denied Contacts (#396)
 
     func testFailedImportKeepsBackPathForRetry() async throws {
