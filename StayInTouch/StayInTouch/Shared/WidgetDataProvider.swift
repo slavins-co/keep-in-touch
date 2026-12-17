@@ -23,25 +23,21 @@ enum WidgetPersonStatus: Hashable {
 }
 
 extension WidgetPersonStatus {
-    /// Long-form, used by the medium home-screen widget.
-    /// Example: "3 days overdue", "Due in 1 day", "Due today".
+    /// The due words, one phrase set for every widget (P31, #470; DESIGN.md
+    /// Voice): "5 days past due", "Due today", "Due tomorrow", "Due in 3 days".
+    /// Rows drop the section word; digits everywhere.
     var subtitle: String {
         switch self {
         case .overdue(let days):
-            return "\(days) day\(days == 1 ? "" : "s") overdue"
+            // Due today counts as overdue (I23) and stays brick, but in words.
+            if days <= 0 { return "Due today" }
+            return "\(days) \(days == 1 ? "day" : "days") past due"
         case .dueSoon(let days):
-            return days == 0 ? "Due today" : "Due in \(days) day\(days == 1 ? "" : "s")"
-        }
-    }
-
-    /// Compact form, used by small + accessory widgets.
-    /// Example: "3d overdue", "Due in 1d", "Due today".
-    var shortSubtitle: String {
-        switch self {
-        case .overdue(let days):
-            return "\(days)d overdue"
-        case .dueSoon(let days):
-            return days == 0 ? "Due today" : "Due in \(days)d"
+            switch days {
+            case 0: return "Due today"
+            case 1: return "Due tomorrow"
+            default: return "Due in \(days) days"
+            }
         }
     }
 }
@@ -68,6 +64,11 @@ extension OverduePerson {
         let first = trimmed.split(separator: " ").first.map(String.init) ?? ""
         return first.isEmpty ? trimmed : first
     }
+
+    /// One VoiceOver element per widget row: the name, then the due words.
+    var widgetAccessibilityLabel: String {
+        "\(displayName), \(status.subtitle)"
+    }
 }
 
 /// Lightweight DTO for an upcoming birthday rendered by the widgets (#329).
@@ -93,14 +94,20 @@ extension BirthdaySummary {
         return first.isEmpty ? trimmed : first
     }
 
-    /// "Today" / "Tomorrow" / "in N days".
-    var countdownLabel: String {
+    /// The day words alone: "today", "tomorrow", "in 3 days".
+    var dayPhrase: String { Self.dayPhrase(daysUntil: daysUntil) }
+
+    /// Shared with the Lock Screen's birthday line.
+    static func dayPhrase(daysUntil: Int) -> String {
         switch daysUntil {
-        case 0: return "Today"
-        case 1: return "Tomorrow"
+        case 0: return "today"
+        case 1: return "tomorrow"
         default: return "in \(daysUntil) days"
         }
     }
+
+    /// A birthday row's due words: "Birthday today", "Birthday in 3 days".
+    var dueWords: String { "Birthday \(dayPhrase)" }
 }
 
 /// The cohort of people whose birthday falls on the soonest upcoming day,
@@ -132,17 +139,11 @@ struct BirthdayCohort: Equatable {
     }
 
     /// Headline for the small Birthday widget: "Birthday tomorrow",
-    /// "Birthdays today", "Birthday upcoming", etc. Plural when more than one
-    /// person shares the soonest day; "upcoming" for anything past tomorrow.
+    /// "Birthdays today", "Birthday in 3 days". Plural when more than one
+    /// person shares the soonest day.
     var birthdayHeadline: String {
         let noun = sameDay.count > 1 ? "Birthdays" : "Birthday"
-        let when: String
-        switch primary.daysUntil {
-        case 0: when = "today"
-        case 1: when = "tomorrow"
-        default: when = "upcoming"
-        }
-        return "\(noun) \(when)"
+        return "\(noun) \(primary.dayPhrase)"
     }
 }
 

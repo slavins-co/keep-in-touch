@@ -51,7 +51,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | 8. Where it runs | In the main checkout, one PR at a time, a fresh child session per PR running `/implement` (review skills at session level, never nested). The Xcode bridge renders previews from this checkout. | |
 | 9. Settled close calls | P12 keeps the tab bar. P13 keeps the full-screen cover. P21 keeps the confirmation. P24 pins the purchase block at AX sizes (measured at 55% of the screen at AX 5). P27 is unchanged. B13 isn't filed; the haptics check after PR-26 covers it. | |
 | 10. Launch plan | The redesign becomes its first phase. App Store screenshots (#65) and the icon (#389) wait for it. | |
-| 11. Unattended runs | Same gates as the Round 2 run: at most 80% of any 5-hour window, stop at 50% weekly, and skip anything that needs a check-in and list it. | |
+| 11. Unattended runs | Same gates as the Round 2 run: at most 80% of any 5-hour window, stop at 50% weekly, and skip anything that needs a check-in and list it. | 2026-12-16 overnight: weekly 70%; 5-hour 90%, but 80% for any window ending after 10:00 |
 | **Waiting** | | |
 | 12. #439 (the widget's "Group" option) | Brad picks rename-to-Frequency or list-Groups, separately. P31 leaves that option alone (I46). | |
 
@@ -170,20 +170,20 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 |---|---|---|---|---|---|
 | E-1 #455 | Home register rows | P10 | L | PR-12 ✅ merged #500 `e4a1494` | D-1; groups only while searching or filtering (Q2); days in `secondaryText` (Q7) |
 | E-2 #456 | Home top and empty states | P9, P11 | M | PR-12 ✅ merged #500 `e4a1494` | E-1 (same PR) |
-| E-3 #457 | Select mode and the bulk bar | P12 | M | PR-13 | PR-12; stamp chips per the spacing section, corner X |
+| E-3 #457 | Select mode and the bulk bar | P12 | M | PR-13 ✅ merged #507 `2cc8358` | PR-12; stamp chips per the spacing section, corner X |
 | E-4 #458 | Contacts tab and pickers | P30 | L | PR-14 | PR-12 |
-| E-5 #459 | Log sheet and method picker | P14 | M | PR-15 | D-1 |
-| E-6 #460 | Bulk log sheet | P15 | M | PR-15 | E-5 (same PR); corner X |
-| E-7 #461 | Detail title block and status | P17 | L | PR-16 | D-4 |
-| E-8 #462 | Detail actions, "For next time" and the ledger | P18, P19 | M | PR-16 | E-7 (same PR) |
+| E-5 #459 | Log sheet and method picker | P14 | M | PR-15 ✅ merged #498 `03e241a` | D-1 |
+| E-6 #460 | Bulk log sheet | P15 | M | PR-15 ✅ merged #498 `03e241a` | E-5 (same PR); corner X |
+| E-7 #461 | Detail title block and status | P17 | L | PR-16 ✅ merged #502 `810e964` | D-4 |
+| E-8 #462 | Detail actions, "For next time" and the ledger | P18, P19 | M | PR-16 ✅ merged #502 `810e964` | E-7 (same PR) |
 | E-9 #463 | Contact Settings sheet | P20 | L | PR-17 ✅ merged #490 `99fbb24` | PR-10 |
 | E-10 #464 | Onboarding step layout | P22 | L | PR-18 ✅ merged #495 `e6fb99f` | D-1; disclosure footnote (Q4) |
-| E-11 #465 | Onboarding choice steps and fresh start | P23, P13 | M | PR-19 | PR-18; device check after merge: the picker pill |
+| E-11 #465 | Onboarding choice steps and fresh start | P23, P13 | M | PR-19 ✅ merged #504 `db9015e` | PR-18; device check after merge: the picker pill |
 | E-12 #466 | Paywall | P24 | M | PR-20 ✅ merged #491 `8fb7762` | B-4, B-7, C-1, C-2 (pinned block) |
-| E-13 #467 | Settings restyle, Reset gets its own section | P25, P26 | M | PR-21 | D-2, PR-10 |
-| E-14 #468 | Manage lists | P28 | M | PR-21 | PR-10, B-3 |
-| E-15 #469 | Stats and insights | P29 | M | PR-22 | C-4 |
-| E-16 #470 | Widgets | P31 | L | PR-23 | D-1; New York names (Q6b); I46 untouched |
+| E-13 #467 | Settings restyle, Reset gets its own section | P25, P26 | M | PR-21 ✅ merged #496 `6fc3c58` | D-2, PR-10 |
+| E-14 #468 | Manage lists | P28 | M | PR-21 ✅ merged #496 `6fc3c58` | PR-10, B-3 |
+| E-15 #469 | Stats and insights | P29 | M | PR-22 ✅ merged #499 `5417239` | C-4 |
+| E-16 #470 | Widgets | P31 | L | PR-23 ✅ merged #501 `3e1c53a` | D-1; New York names (Q6b); I46 untouched |
 | E-17 #471 | Walkthrough card | P32 | M | PR-24 | C-4 |
 | E-18 #472 | Protect unsaved changes | P16 | M | PR-25 ✅ merged #503 `2281341` | PR-10, PR-15, PR-17, PR-21 (it touches their editors) |
 
