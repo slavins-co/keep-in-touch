@@ -2,6 +2,9 @@
 //  StatsView.swift
 //  KeepInTouch
 //
+//  One grouped list, no cards (P29): the range, pace by frequency, then how
+//  you showed up.
+//
 
 import SwiftUI
 
@@ -14,15 +17,11 @@ struct StatsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                rangePicker
-                content
-            }
-            .padding(.horizontal, DS.Spacing.lg)
-            .padding(.vertical, DS.Spacing.lg)
+        List {
+            rangeSection
+            content
         }
-        .background(DS.Colors.groupedBackground)
+        .listStyle(.insetGrouped)
         .navigationTitle("Stats & insights")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { viewModel.load() }
@@ -36,18 +35,19 @@ struct StatsView: View {
         }
     }
 
-    private var rangePicker: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Picker("Range", selection: $viewModel.range) {
+    private var rangeSection: some View {
+        Section {
+            Picker("Time range", selection: $viewModel.range) {
                 ForEach(StatsRange.allCases) { range in
                     Text(range.displayName).tag(range)
                 }
             }
             .pickerStyle(.segmented)
-            .accessibilityLabel("Time range")
-
+            .labelsHidden()
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        } footer: {
             Text(viewModel.range.subtitle)
-                .font(DS.Typography.caption)
                 .foregroundStyle(DS.Colors.secondaryText)
         }
     }
@@ -56,34 +56,34 @@ struct StatsView: View {
     private var content: some View {
         switch viewModel.snapshot?.state {
         case .none, .some(.empty):
-            emptyAllTime
+            emptyState(
+                title: "No data yet",
+                message: "Log a few connections, and your pace shows here.",
+                systemImage: Symbols.stats
+            )
         case .some(.emptyForRange):
-            emptyForRange
+            emptyState(
+                title: "No connections in this range",
+                message: viewModel.range == .days30 ? "Try 90 days." : nil,
+                systemImage: "calendar"
+            )
         case .some(.ready(let cadenceRows, let methodRows, let total)):
-            VStack(alignment: .leading, spacing: DS.Spacing.xxl) {
-                CadencePerformanceChart(rows: cadenceRows, range: viewModel.range)
-                MethodBreakdownChart(rows: methodRows, totalEvents: total)
-            }
+            CadencePerformanceChart(rows: cadenceRows, range: viewModel.range)
+            MethodBreakdownChart(rows: methodRows, totalEvents: total, range: viewModel.range)
         }
     }
 
-    private var emptyAllTime: some View {
-        EmptyStateView(
-            title: "No data yet",
-            message: "Log a few connections. Insights appear here once there's some history.",
-            systemImage: "chart.bar.xaxis"
-        )
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, DS.Spacing.xxxl)
-    }
-
-    private var emptyForRange: some View {
-        EmptyStateView(
-            title: "No connections in this range",
-            message: viewModel.range == .days30 ? "Try expanding to 90 days." : "",
-            systemImage: "calendar.badge.exclamationmark"
-        )
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, DS.Spacing.xxl)
+    private func emptyState(title: String, message: String?, systemImage: String) -> some View {
+        Section {
+            ContentUnavailableView {
+                Label(title, systemImage: systemImage)
+            } description: {
+                if let message {
+                    Text(message)
+                        .foregroundStyle(DS.Colors.secondaryText)
+                }
+            }
+            .listRowBackground(Color.clear)
+        }
     }
 }

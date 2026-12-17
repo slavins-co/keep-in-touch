@@ -18,17 +18,14 @@ import SwiftUI
 private struct HomeStateScreen: View {
     @StateObject private var viewModel: HomeViewModel
     @StateObject private var selection: SelectionCoordinator
-    private let showsActionBar: Bool
     private let showsRecent: Bool
 
     init(
         context: PreviewContext,
         showsRecent: Bool = false,
-        showsActionBar: Bool = false,
         configure: @escaping @MainActor (HomeViewModel, SelectionCoordinator) -> Void = { _, _ in }
     ) {
         self.showsRecent = showsRecent
-        self.showsActionBar = showsActionBar
         let coordinator = SelectionCoordinator()
         _selection = StateObject(wrappedValue: coordinator)
         _viewModel = StateObject(wrappedValue: {
@@ -52,17 +49,12 @@ private struct HomeStateScreen: View {
         TabView {
             HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: recentGroups, selectPerson: { _ in })
                 .toastHost()
+                .selectionCommitBar(selection, onCommit: {})
                 .tabItem { Label("Home", systemImage: "house") }
             Text("Contacts").tabItem { Label("Contacts", systemImage: "person.2") }
             Text("Settings").tabItem { Label("Settings", systemImage: "gearshape") }
         }
         .tint(DS.Colors.accent)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsActionBar {
-                SelectionActionBar(count: selection.count, onCancel: {}, onCommit: {})
-                    .padding(.bottom, 49)
-            }
-        }
     }
 }
 
@@ -71,6 +63,19 @@ private struct HomeStateScreen: View {
 private func enterSelectMode(_ model: HomeViewModel, _ coordinator: SelectionCoordinator, count: Int) {
     coordinator.enter(origin: .home)
     coordinator.selection = Set(model.allPeople.prefix(count).map(\.id))
+}
+
+/// "Forgot someone?": re-enters select mode editing a batch of the first
+/// `count` people (I7).
+@MainActor
+private func enterBatchEdit(_ model: HomeViewModel, _ coordinator: SelectionCoordinator, count: Int) {
+    let now = Date()
+    let events = model.allPeople.prefix(count).map {
+        TouchEvent(id: UUID(), personId: $0.id, at: now, method: .irl, notes: nil, timeOfDay: .evening, createdAt: now, modifiedAt: now)
+    }
+    if let context = BatchEditContext.make(from: events, method: .irl, notes: nil, date: now, timeOfDay: .evening) {
+        coordinator.enterBatchEdit(context)
+    }
 }
 
 private func spec(_ name: String) -> PreviewSpec {
@@ -211,7 +216,7 @@ private struct MethodPickerDemo: View {
 
 #Preview("Home, H13 select mode, recent groups, selection") {
     PreviewHost { context in
-        HomeStateScreen(context: context, showsRecent: true, showsActionBar: true) { model, coordinator in
+        HomeStateScreen(context: context, showsRecent: true) { model, coordinator in
             enterSelectMode(model, coordinator, count: 3)
         }
     }
@@ -219,8 +224,25 @@ private struct MethodPickerDemo: View {
 
 #Preview("Home, H14 select mode, zero selected") {
     PreviewHost { context in
-        HomeStateScreen(context: context, showsActionBar: true) { model, coordinator in
+        HomeStateScreen(context: context) { model, coordinator in
             enterSelectMode(model, coordinator, count: 0)
+        }
+    }
+}
+
+#Preview("Home, H13 select mode, recent groups, selection, AX5") {
+    PreviewHost { context in
+        HomeStateScreen(context: context, showsRecent: true) { model, coordinator in
+            enterSelectMode(model, coordinator, count: 3)
+        }
+    }
+    .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Home, P12 select mode, batch edit (Forgot someone?)") {
+    PreviewHost { context in
+        HomeStateScreen(context: context, showsRecent: true) { model, coordinator in
+            enterBatchEdit(model, coordinator, count: 2)
         }
     }
 }
@@ -269,7 +291,7 @@ private struct MethodPickerDemo: View {
 
 #Preview("Home, H25 select mode, rows on and off") {
     PreviewHost { context in
-        HomeStateScreen(context: context, showsActionBar: true) { model, coordinator in
+        HomeStateScreen(context: context) { model, coordinator in
             enterSelectMode(model, coordinator, count: 2)
         }
     }

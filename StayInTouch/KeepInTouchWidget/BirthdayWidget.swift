@@ -83,134 +83,131 @@ struct BirthdayWidgetEntryView: View {
 
 // MARK: - Small
 
+/// Up to 2 rows, one per birthday day (a shared day shows its stamps on their
+/// own line), on the Overdue widget's skeleton (P31). At accessibility sizes
+/// one row, no stamp. The tap opens the one person, or the overview when the
+/// day is shared or two days show (I49).
 struct BirthdaySmallView: View {
     let birthdays: [BirthdaySummary]
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    private var cohorts: [BirthdayCohort] {
+        Array(WidgetDataProvider.birthdayCohortsByDay(from: birthdays).prefix(isAccessibilitySize ? 1 : WidgetMetrics.smallRows))
+    }
+
+    private var tapURL: URL {
+        cohorts.count == 1 ? cohorts[0].tapURL : DeepLinkRoute.overdue.url()
+    }
+
     var body: some View {
-        if let cohort = WidgetDataProvider.soonestBirthdayCohort(from: birthdays) {
-            VStack(alignment: .leading, spacing: 0) {
-                // Top: cake + descriptive headline ("Birthdays tomorrow") — the
-                // "what + when", reading naturally instead of a stray lowercase
-                // "birthday" under the name.
-                Image(systemName: "birthday.cake")
-                    .font(.system(size: 28))
-                    .foregroundStyle(Palette.secondaryText)
-                Text(cohort.birthdayHeadline)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .padding(.top, 4)
-                Spacer(minLength: 0)
-                // Bottom: who. Avatars on their own line, name full-width below
-                // so "Daniel +2" isn't squeezed by the avatar stack.
-                BirthdayCohortStamps(cohort: cohort)
-                    .padding(.bottom, 6)
-                Text(cohort.smallWidgetName)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+        Group {
+            if cohorts.isEmpty {
+                BirthdayEmptyView()
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(cohorts, id: \.primary.id) { cohort in
+                        WidgetRowView(content: WidgetRowContent(cohort: cohort), compact: true, showsStamp: !isAccessibilitySize)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .widgetURL(tapURL)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .widgetURL(cohort.tapURL)
-        } else {
-            BirthdayEmptyView()
         }
+        .dynamicTypeSize(...WidgetMetrics.typeCap)
     }
 }
 
 // MARK: - Medium
 
+/// "Birthdays" with an outline cake, then up to 3 rows: the name over
+/// "Birthday in 3 days". At accessibility sizes no header and 2 rows.
 struct BirthdayMediumView: View {
     let birthdays: [BirthdaySummary]
 
-    private static let maxRows = 3
-    private var rows: [BirthdaySummary] { Array(birthdays.prefix(Self.maxRows)) }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Only surface "+N more" when every upcoming birthday falls on the same
-    /// day — otherwise a later-date birthday cut by the 3-row cap would render
-    /// as "+N more" directly under same-day rows, implying it shares their day.
+    private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
+    private var maxRows: Int {
+        isAccessibilitySize ? WidgetMetrics.mediumRowsAtAccessibilitySizes : WidgetMetrics.mediumRows
+    }
+    private var rows: [BirthdaySummary] { Array(birthdays.prefix(maxRows)) }
+
+    /// "and 2 more" only when everyone listed shares one day and more share it.
     private var overflow: Int {
-        guard let first = birthdays.first,
+        guard !isAccessibilitySize, let first = birthdays.first,
               birthdays.allSatisfy({ $0.daysUntil == first.daysUntil }) else { return 0 }
-        return max(0, birthdays.count - Self.maxRows)
+        return max(0, birthdays.count - maxRows)
     }
 
     var body: some View {
-        if rows.isEmpty {
-            BirthdayEmptyView()
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "birthday.cake")
-                        .font(.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                    Text("Upcoming Birthdays")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Palette.secondaryText)
-                    Spacer()
-                }
-                VStack(spacing: 8) {
-                    ForEach(rows, id: \.id) { birthday in
-                        Link(destination: DeepLinkRoute.person(birthday.id).url()) {
-                            row(birthday)
-                        }
-                    }
-                    if overflow > 0 {
-                        Text("+\(overflow) more")
-                            .font(.caption2)
-                            .fontWeight(.medium)
+        Group {
+            if rows.isEmpty {
+                BirthdayEmptyView()
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    if !isAccessibilitySize {
+                        Label("Birthdays", systemImage: "birthday.cake")
+                            .labelStyle(WidgetTightLabelStyle())
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(Palette.secondaryText)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            // Align under the names, past the stamp and its gap.
-                            .padding(.leading, StampSize.widget.base + StampSpacing.toTextInChips)
-                    } else if rows.count < Self.maxRows {
-                        Spacer(minLength: 0)
                     }
+                    rowList
+                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-    }
-
-    private func row(_ birthday: BirthdaySummary) -> some View {
-        HStack(spacing: StampSpacing.toTextInChips) {
-            StampView(initials: birthday.initials, colorHex: birthday.avatarColorHex, width: StampSize.widget.base)
-            Text(birthday.displayName)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Text(birthday.countdownLabel)
-                .font(.caption2)
-                .fontWeight(.medium)
-                .foregroundStyle(Palette.secondaryText)
-        }
-        .contentShape(Rectangle())
+        .dynamicTypeSize(...WidgetMetrics.typeCap)
     }
 }
 
-// MARK: - Empty state
+extension BirthdayMediumView {
+    /// Each birthday links to its person; "and 2 more" when one day overflows.
+    private var rowList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(rows, id: \.id) { birthday in
+                Link(destination: DeepLinkRoute.person(birthday.id).url()) {
+                    WidgetRowView(content: WidgetRowContent(birthday: birthday))
+                }
+            }
+            if overflow > 0 {
+                Text("and \(overflow) more")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .padding(.leading, StampSize.widget.base + StampSpacing.toTextInChips)
+            }
+        }
+    }
+}
 
+/// An outline glyph 4 pt from its words.
+struct WidgetTightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+// MARK: - Empty
+
+/// Leading words, no glyph, as the Overdue widget's empty state.
 struct BirthdayEmptyView: View {
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "birthday.cake")
-                .font(.title)
-                .foregroundStyle(Palette.secondaryText)
+        VStack(alignment: .leading, spacing: 4) {
             Text("No birthdays this week")
-                .font(.caption)
-                .fontWeight(.medium)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Palette.secondaryText)
+                .font(.system(.headline, design: .serif, weight: .semibold))
+                .foregroundStyle(.primary)
+                .widgetAccentable()
         }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetURL(DeepLinkRoute.overdue.url())
+        .dynamicTypeSize(...WidgetMetrics.typeCap)
     }
 }
 
@@ -223,7 +220,7 @@ struct BirthdayWidget: Widget {
         StaticConfiguration(kind: kind, provider: BirthdayTimelineProvider()) { entry in
             BirthdayWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("Upcoming Birthdays")
+        .configurationDisplayName("Birthdays")
         .description("The next birthdays among the people you track, with day countdowns.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }

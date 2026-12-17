@@ -460,4 +460,36 @@ private let manyEvents: [PreviewTouch] = [
         EditTouchModal(person: data.0, touch: touch, onSave: { _, _, _ in }, onDelete: {}, confirmingDelete: true)
     }
 }
+
+// MARK: - Title block, actions and ledger (#461 #462, P17-P19)
+// Appended so the earlier preview indexes stay stable for renders.
+
+#Preview("Detail, P17 never logged, not yet due") {
+    detailPreview(detailData(cadenceDays: 365, daysSince: nil, events: [], note: nil))
+}
+
+#Preview("Detail, P17 birthday tomorrow") {
+    detailPreview(detailData(daysSince: 4) { person in
+        let tomorrow = Calendar.current.dateComponents([.month, .day], from: daysFromNow(1))
+        person.birthday = Birthday(month: tomorrow.month ?? 1, day: tomorrow.day ?? 1, year: nil)
+    })
+}
+
+#Preview("Detail, P18 phone, no email") {
+    detailPreview(detailData(daysSince: 4, email: nil))
+}
+
+#Preview("Detail, P18 accessibility size AX5") {
+    detailPreview(detailData(daysSince: 4, events: manyEvents))
+        .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Detail, P19 two events across a year change") {
+    let intoLastYear = (Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1) + 15
+    return detailPreview(detailData(daysSince: 3, events: [
+        PreviewTouch(method: .text, daysAgo: 3, timeOfDay: "Evening", note: "Sent the photos from the reunion"),
+        PreviewTouch(method: .call, daysAgo: intoLastYear, note: "Birthday call"),
+        PreviewTouch(method: .irl, daysAgo: intoLastYear + 380, timeOfDay: "Morning"),
+    ], note: "Ask about the new job"))
+}
 #endif
