@@ -30,54 +30,66 @@ struct TouchMethodPicker: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
+            rowsLayout
+        } else {
+            // The rows also take over when the four choices don't fit one
+            // line (a narrow phone at XXX Large with Bold Text).
+            ViewThatFits(in: .horizontal) {
+                compactLayout
+                rowsLayout
+            }
+        }
+    }
+
+    /// Content-sized choices on one line.
+    private var compactLayout: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Self.primary, id: \.self) { method in
+                Button {
+                    selection = method
+                } label: {
+                    choice(method.displayName, DS.touchMethodIcon(method), isSelected: selection == method)
+                }
+                .buttonStyle(.borderless)
+                .modifier(MethodAccessibility(method: method, isSelected: selection == method))
+                Spacer(minLength: 12)
+            }
+            Menu {
+                moreItems
+            } label: {
+                choice(moreWord, moreSymbol, isSelected: selectedSecondary != nil)
+            }
+            .buttonStyle(.borderless)
+            .modifier(MoreAccessibility(selected: selectedSecondary))
+        }
+        .padding(.vertical, DS.Spacing.xs)
+    }
+
+    /// Full-width rows, glyph and word on one line.
+    private var rowsLayout: some View {
+        VStack(spacing: 0) {
             ForEach(Self.primary, id: \.self) { method in
                 Button {
                     selection = method
                 } label: {
                     row(method.displayName, DS.touchMethodIcon(method), isSelected: selection == method)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .modifier(MethodAccessibility(method: method, isSelected: selection == method))
+                Divider()
             }
             Menu {
                 moreItems
             } label: {
-                row(
-                    selectedSecondary?.displayName ?? "More",
-                    selectedSecondary.map(DS.touchMethodIcon) ?? Self.moreSymbol,
-                    isSelected: selectedSecondary != nil,
-                    isMenu: true
-                )
+                row(moreWord, moreSymbol, isSelected: selectedSecondary != nil, isMenu: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless)
             .modifier(MoreAccessibility(selected: selectedSecondary))
-        } else {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(Self.primary, id: \.self) { method in
-                    Button {
-                        selection = method
-                    } label: {
-                        choice(method.displayName, DS.touchMethodIcon(method), isSelected: selection == method)
-                    }
-                    .buttonStyle(.borderless)
-                    .modifier(MethodAccessibility(method: method, isSelected: selection == method))
-                    Spacer(minLength: 12)
-                }
-                Menu {
-                    moreItems
-                } label: {
-                    choice(
-                        selectedSecondary?.displayName ?? "More",
-                        selectedSecondary.map(DS.touchMethodIcon) ?? Self.moreSymbol,
-                        isSelected: selectedSecondary != nil
-                    )
-                }
-                .buttonStyle(.borderless)
-                .modifier(MoreAccessibility(selected: selectedSecondary))
-            }
-            .padding(.vertical, DS.Spacing.xs)
         }
     }
+
+    private var moreWord: String { selectedSecondary?.displayName ?? "More" }
+    private var moreSymbol: String { selectedSecondary.map(DS.touchMethodIcon) ?? Self.moreSymbol }
 
     @ViewBuilder
     private var moreItems: some View {

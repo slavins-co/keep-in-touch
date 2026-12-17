@@ -86,32 +86,8 @@ struct BulkLogTouchModal: View {
     var body: some View {
         NavigationStack {
             Form {
-                // The title leads the content (serif, wraps): "Edit this
-                // catch-up" beside "Save changes" truncates in the bar even
-                // at the default size.
-                Section {
-                    Text(title)
-                        .font(DS.Typography.statusHeadline)
-                        .foregroundStyle(DS.Colors.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                }
-
-                Section {
-                    SelectedAvatarChips(people: people) { id in
-                        people.removeAll { $0.id == id }
-                        onRemove(id)
-                    }
-                    .listRowInsets(EdgeInsets())
-                } header: {
-                    Text(BulkLogCopy.peopleLabel(count: people.count))
-                        .font(DS.Typography.sectionLabel)
-                        .foregroundStyle(DS.Colors.secondaryText)
-                        .textCase(nil)
-                }
-
+                titleSection
+                peopleSection
                 TouchTimeAndNotesFields(
                     selectedTimeOfDay: $selectedTimeOfDay,
                     notes: $notes
@@ -124,25 +100,7 @@ struct BulkLogTouchModal: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(BulkLogCopy.confirmTitle(isBatchEdit: isBatchEdit)) {
-                        let saved = onSave(
-                            selectedMethod,
-                            notes.isEmpty ? nil : notes,
-                            touchDate,
-                            selectedTimeOfDay,
-                            people.map(\.id)
-                        )
-                        if !saved { showSaveFailed = true }
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(people.isEmpty)
-                }
-            }
+            .toolbar { toolbarContent }
         }
         .alert("Couldn't save", isPresented: $showSaveFailed) {
             Button("OK", role: .cancel) {}
@@ -150,5 +108,61 @@ struct BulkLogTouchModal: View {
             Text("Your selection is still here. Try again.")
         }
         .presentationDetents([.medium, .large])
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") { dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button(BulkLogCopy.confirmTitle(isBatchEdit: isBatchEdit)) {
+                let saved = onSave(
+                    selectedMethod,
+                    notes.isEmpty ? nil : notes,
+                    touchDate,
+                    selectedTimeOfDay,
+                    people.map(\.id)
+                )
+                if !saved { showSaveFailed = true }
+            }
+            .fontWeight(.semibold)
+            .disabled(people.isEmpty)
+        }
+    }
+
+    /// The title leads the content (serif, wraps): "Edit this catch-up"
+    /// beside "Save changes" truncates in the bar even at the default size.
+    private var titleSection: some View {
+        Section {
+            Text(title)
+                .font(DS.Typography.statusHeadline)
+                .foregroundStyle(DS.Colors.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+        }
+    }
+
+    private var peopleSection: some View {
+        Section {
+            if people.isEmpty {
+                Text("No one selected")
+                    .font(DS.Typography.meta)
+                    .foregroundStyle(DS.Colors.secondaryText)
+            } else {
+                SelectedAvatarChips(people: people) { id in
+                    people.removeAll { $0.id == id }
+                    onRemove(id)
+                }
+                .listRowInsets(EdgeInsets())
+            }
+        } header: {
+            Text(BulkLogCopy.peopleLabel(count: people.count))
+                .font(DS.Typography.sectionLabel)
+                .foregroundStyle(DS.Colors.secondaryText)
+                .textCase(nil)
+        }
     }
 }
