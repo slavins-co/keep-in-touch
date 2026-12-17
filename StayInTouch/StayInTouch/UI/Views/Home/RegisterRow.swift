@@ -87,7 +87,6 @@ struct RegisterRow: View {
             rowStatus: rowStatus,
             groupNames: groups.map(\.name)
         ))
-        .accessibilityAddTraits(isSelected == true ? .isSelected : [])
     }
 
     private var stamp: some View {
