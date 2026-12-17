@@ -3,8 +3,8 @@
 //  KeepInTouch
 //
 //  Shared list for the frequency and last-connected onboarding steps (issue
-//  #401 O3): the question as a header, a "Set all" row, then one row per
-//  person with a trailing menu picker. Values are pre-filled, so Continue
+//  #401 O3; restyled in P23, #465): the question as a header row, a "Set all"
+//  row, then one plain row per person on paper with a trailing menu in ink. Values are pre-filled, so Continue
 //  works at once. At accessibility text sizes each row stacks the name above
 //  its menu so neither truncates.
 //
@@ -25,34 +25,36 @@ struct OnboardingChoiceList<Value: Hashable>: View {
 
     var body: some View {
         List {
-            Section {
-                SetAllRow(
+            OnboardingQuestionRow(question)
+
+            SetAllRow(
+                options: options,
+                title: title,
+                sharedValue: sharedValue,
+                applyToAll: applyToAll
+            )
+            .onboardingListRow(bottom: DS.Spacing.lg)
+
+            ForEach(people) { person in
+                PersonChoiceRow(
+                    name: person.displayName,
                     options: options,
                     title: title,
-                    sharedValue: sharedValue,
-                    applyToAll: applyToAll
+                    selection: selection(person)
                 )
-            } header: {
-                Text(question)
-                    .font(DS.Typography.title)
-                    .foregroundStyle(.primary)
-                    .textCase(nil)
-                    .accessibilityAddTraits(.isHeader)
+                .onboardingListRow()
             }
 
-            Section {
-                ForEach(people) { person in
-                    PersonChoiceRow(
-                        name: person.displayName,
-                        options: options,
-                        title: title,
-                        selection: selection(person)
-                    )
-                }
-            } footer: {
-                Text("You can change this anytime on their page.")
-            }
+            Text("You can change this anytime on their page.")
+                .font(DS.Typography.meta)
+                .foregroundStyle(DS.Colors.secondaryText)
+                .listRowSeparator(.hidden)
+                .onboardingListRow(top: DS.Spacing.md)
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(DS.Colors.paper)
+        .tint(DS.Colors.ink)
         .navigationTitle(question)
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {
@@ -63,6 +65,38 @@ struct OnboardingChoiceList<Value: Hashable>: View {
                     .disabled(isContinueDisabled)
             }
         }
+    }
+}
+
+/// The question at the top of a choice or picker step: New York largeTitle
+/// in `text`, a header row on paper with no hairline (P23).
+struct OnboardingQuestionRow: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(DS.Typography.onboardingTitle)
+            .foregroundStyle(DS.Colors.primaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, DS.Spacing.sm)
+            .padding(.bottom, DS.Spacing.md)
+            .listRowSeparator(.hidden)
+            .selectionDisabled()
+            .onboardingListRow()
+    }
+}
+
+extension View {
+    /// A plain row on paper at the 24 pt margins, its hairline starting at
+    /// the content's leading edge (DESIGN.md Layout, Register).
+    func onboardingListRow(top: CGFloat = 0, bottom: CGFloat = 0) -> some View {
+        self
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            .listRowBackground(DS.Colors.paper)
+            .listRowInsets(EdgeInsets(top: top, leading: DS.Spacing.xxl, bottom: bottom, trailing: DS.Spacing.xxl))
     }
 }
 
@@ -79,12 +113,14 @@ private struct AdaptiveChoiceRow<Name: View, Control: View>: View {
                 label
                 control
             }
+            .padding(.vertical, DS.Spacing.sm)
         } else {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 label
-                Spacer(minLength: DS.Spacing.md)
+                Spacer(minLength: DS.Spacing.sm)
                 control
             }
+            .padding(.vertical, 10)
         }
     }
 }
@@ -99,7 +135,7 @@ private struct PersonChoiceRow<Value: Hashable>: View {
     var body: some View {
         AdaptiveChoiceRow {
             Text(name)
-                .font(DS.Typography.contactName)
+                .font(DS.Typography.rowName)
                 .accessibilityHidden(true)
         } control: {
             Picker(name, selection: $selection) {
@@ -109,6 +145,7 @@ private struct PersonChoiceRow<Value: Hashable>: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
+            .tint(DS.Colors.ink)
         }
     }
 }
@@ -128,7 +165,7 @@ private struct SetAllRow<Value: Hashable>: View {
     var body: some View {
         AdaptiveChoiceRow {
             Text("Set all")
-                .font(DS.Typography.contactName)
+                .font(DS.Typography.sectionLabel)
                 .accessibilityHidden(true)
         } control: {
             Menu {
@@ -141,6 +178,8 @@ private struct SetAllRow<Value: Hashable>: View {
                     Image(systemName: "chevron.up.chevron.down")
                         .imageScale(.small)
                 }
+                .font(DS.Typography.body)
+                .foregroundStyle(DS.Colors.ink)
             }
             .accessibilityLabel("Set all")
             .accessibilityValue(valueText)
