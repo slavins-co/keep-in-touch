@@ -21,6 +21,8 @@ struct GroupEditorSheet: View {
 
     @State private var name: String
     @State private var color: Color
+    /// How the form opened (P16).
+    private let startingDraft: GroupDraft
 
     init(
         group: Group?,
@@ -38,6 +40,18 @@ struct GroupEditorSheet: View {
         self.onCancel = onCancel
         _name = State(initialValue: group?.name ?? "")
         _color = State(initialValue: group.map { Color(hex: $0.colorHex) } ?? .blue)
+        startingDraft = Self.startingDraft(group: group)
+    }
+
+    /// The color goes through the same hex round trip as the edited one, so an
+    /// untouched color compares equal.
+    static func startingDraft(group: Group?) -> GroupDraft {
+        GroupDraft(name: group?.name ?? "", colorHex: (group.map { Color(hex: $0.colorHex) } ?? .blue).toHex())
+    }
+
+    /// A changed name or color (P16).
+    private var isDirty: Bool {
+        GroupDraft(name: name, colorHex: color.toHex()) != startingDraft
     }
 
     var body: some View {
@@ -48,7 +62,7 @@ struct GroupEditorSheet: View {
                 form
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
-                            Button("Cancel") {
+                            DiscardGuardedCancelButton(isDirty: isDirty) {
                                 onCancel()
                                 dismiss()
                             }
@@ -69,6 +83,8 @@ struct GroupEditorSheet: View {
                     .labelsHidden()
             }
         }
+        // Pushed, this holds the Contact Settings sheet in place too.
+        .interactiveDismissDisabled(isDirty)
         .navigationTitle(group == nil ? "New group" : "Edit group")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

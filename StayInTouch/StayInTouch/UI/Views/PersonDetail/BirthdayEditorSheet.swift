@@ -18,6 +18,8 @@ struct BirthdayEditorSheet: View {
     @State private var selectedMonth: Int
     @State private var selectedDay: Int
     @Environment(\.dismiss) private var dismiss
+    /// How the form opened (P16).
+    private let startingDraft: BirthdayDraft
 
     init(
         birthday: Birthday?,
@@ -29,10 +31,23 @@ struct BirthdayEditorSheet: View {
         self.isPushed = isPushed
         self.onSave = onSave
         self.onClear = onClear
-        let now = Date()
-        let cal = Calendar.current
-        _selectedMonth = State(initialValue: birthday?.month ?? cal.component(.month, from: now))
-        _selectedDay = State(initialValue: birthday?.day ?? cal.component(.day, from: now))
+        let start = Self.startingDraft(birthday: birthday, now: Date())
+        startingDraft = start
+        _selectedMonth = State(initialValue: start.month)
+        _selectedDay = State(initialValue: start.day)
+    }
+
+    /// The saved birthday, or today when there is none.
+    static func startingDraft(birthday: Birthday?, now: Date, calendar: Calendar = .current) -> BirthdayDraft {
+        BirthdayDraft(
+            month: birthday?.month ?? calendar.component(.month, from: now),
+            day: birthday?.day ?? calendar.component(.day, from: now)
+        )
+    }
+
+    /// A changed month or day (P16).
+    private var isDirty: Bool {
+        BirthdayDraft(month: selectedMonth, day: selectedDay) != startingDraft
     }
 
     var body: some View {
@@ -43,7 +58,7 @@ struct BirthdayEditorSheet: View {
                 editor
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { dismiss() }
+                            DiscardGuardedCancelButton(isDirty: isDirty) { dismiss() }
                         }
                     }
             }
@@ -77,6 +92,8 @@ struct BirthdayEditorSheet: View {
                 }
             }
         }
+        // Pushed, this holds the Contact Settings sheet in place too.
+        .interactiveDismissDisabled(isDirty)
         .navigationTitle("Birthday")
         .navigationBarTitleDisplayMode(.inline)
         .tint(DS.Colors.ink)
