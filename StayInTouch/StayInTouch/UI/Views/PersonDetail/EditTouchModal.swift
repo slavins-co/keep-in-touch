@@ -10,6 +10,7 @@ import SwiftUI
 struct EditTouchModal: View {
     @Environment(\.dismiss) private var dismiss
 
+    let person: Person
     let touch: TouchEvent
     let onSave: (TouchMethod, String?, TimeOfDay?) -> Void
     let onDelete: (() -> Void)?
@@ -21,11 +22,13 @@ struct EditTouchModal: View {
 
     /// `confirmingDelete` opens with the delete dialog up (previews).
     init(
+        person: Person,
         touch: TouchEvent,
         onSave: @escaping (TouchMethod, String?, TimeOfDay?) -> Void,
         onDelete: (() -> Void)? = nil,
         confirmingDelete: Bool = false
     ) {
+        self.person = person
         self.touch = touch
         self.onSave = onSave
         self.onDelete = onDelete
@@ -38,16 +41,15 @@ struct EditTouchModal: View {
     var body: some View {
         NavigationStack {
             Form {
-                Text("Date: \(touch.at.shortDisplay())")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                TouchMethodPicker(selection: $selectedMethod)
+                // The date shows in the header, read-only (I3).
+                LogSheetHeader(person: person, date: touch.at)
 
                 TouchTimeAndNotesFields(
                     selectedTimeOfDay: $selectedTimeOfDay,
                     notes: $notes
-                )
+                ) {
+                    TouchMethodPicker(selection: $selectedMethod)
+                }
 
                 if onDelete != nil {
                     Section {
@@ -77,15 +79,17 @@ struct EditTouchModal: View {
                 }
             }
             .navigationTitle("Edit connection")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         onSave(selectedMethod, notes.isEmpty ? nil : notes, selectedTimeOfDay)
                         dismiss()
                     }
+                    .fontWeight(.semibold)
                 }
             }
         }
