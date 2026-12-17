@@ -20,14 +20,14 @@ struct ManageGroupsView: View {
                 NavigationLink {
                     GroupContactsView(group: group)
                 } label: {
-                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        GroupPill(group: group)
-
-                        Text(viewModel.contactCountText(for: group))
-                            .font(DS.Typography.metadata)
+                    // The name is the row's title, the count trails (P28).
+                    LabeledContent {
+                        Text(viewModel.peopleCountText(for: group))
                             .foregroundStyle(DS.Colors.secondaryText)
+                    } label: {
+                        GroupNameLabel(name: group.name, colorHex: group.colorHex)
                     }
-                    .padding(.vertical, DS.Spacing.xs)
+                    .labeledContentStyle(SettingsValueStyle(minHeight: nil))
                 }
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) {
@@ -61,13 +61,26 @@ struct ManageGroupsView: View {
                 }
             }
         }
+        .overlay {
+            if viewModel.groups.isEmpty {
+                ContentUnavailableView {
+                    Label("No groups yet.", systemImage: SettingsSymbol.groups)
+                } description: {
+                    Text("Groups let you filter Home, like Family or Work.")
+                        .foregroundStyle(DS.Colors.secondaryText)
+                } actions: {
+                    Button("New group") { showNewGroup = true }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(DS.Colors.groupedBackground)
+            }
+        }
         .navigationTitle("Groups")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Add group", systemImage: "plus") {
                     showNewGroup = true
-                } label: {
-                    Label("Add group", systemImage: "plus.circle")
                 }
             }
         }
@@ -107,7 +120,7 @@ struct ManageGroupsView: View {
     private func deleteMessage(for group: Group) -> String {
         let count = viewModel.countsByGroup[group.id, default: 0]
         return count > 0
-            ? "\(count) contacts will lose this group. This can't be undone."
+            ? String.inflected("^[\(count) person](inflect: true) will lose this group. This can't be undone.")
             : "This can't be undone."
     }
 }

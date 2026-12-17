@@ -35,3 +35,21 @@ struct SettingsRowLabel: View {
         }
     }
 }
+
+/// A group's name in `text` after a small dot in its color (P28). The dot is
+/// decorative; the name carries the group.
+struct GroupNameLabel: View {
+    let name: String
+    let colorHex: String
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.md) {
+            Circle()
+                .fill(Color(hex: colorHex))
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Text(verbatim: name)
+                .foregroundStyle(DS.Colors.primaryText)
+        }
+    }
+}

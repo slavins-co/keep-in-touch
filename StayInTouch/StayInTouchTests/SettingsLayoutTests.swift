@@ -12,7 +12,7 @@ import UIKit
 
 final class SettingsLayoutTests: XCTestCase {
     func test_sectionOrder_putsProNearTheBottomAndAboutLast() {
-        XCTAssertEqual(SettingsSection.allCases, [.people, .general, .help, .pro, .about])
+        XCTAssertEqual(SettingsSection.allCases, [.people, .reset, .general, .help, .pro, .about])
     }
 
     func test_helpRows_withoutDebugRows_omitTestNotification() {
@@ -69,6 +69,20 @@ final class SettingsLayoutTests: XCTestCase {
 
     func test_iconColumn_isFixedWidth() {
         XCTAssertEqual(SettingsRowLabel.iconColumnWidth, 28)
+    }
+
+    func test_resetSection_footerSaysWhatItDoes() {
+        XCTAssertEqual(SettingsResetRow.footer, "Everyone starts fresh from today. History is kept.")
+    }
+
+    func test_snoozedUntil_omitsThisYear_keepsAnotherYear() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16))!
+        let thisYear = calendar.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 12))!
+        let nextYear = calendar.date(from: DateComponents(year: 2027, month: 1, day: 4, hour: 12))!
+        XCTAssertEqual(ManageListText.snoozedUntil(thisYear, relativeTo: now, calendar: calendar), "until Dec 20")
+        XCTAssertEqual(ManageListText.snoozedUntil(nextYear, relativeTo: now, calendar: calendar), "until Jan 4, 2027")
     }
 
     func test_rowSymbols_areOutline() {

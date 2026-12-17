@@ -44,7 +44,7 @@ struct PostImportMatchView: View {
                     Section("Not linked (\(unmatchedPeople.count))") {
                         ForEach(unmatchedPeople, id: \.id) { person in
                             HStack {
-                                Label(person.displayName, systemImage: "person.crop.circle.badge.questionmark")
+                                Text(verbatim: person.displayName)
                                 Spacer()
                                 Button("Link") {
                                     linkingPersonId = person.id
@@ -62,6 +62,8 @@ struct PostImportMatchView: View {
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
+                                .accessibilityLabel("Link \(person.displayName)")
+                                .accessibilityHint("Opens Contacts to choose a match")
                             }
                         }
                     }
@@ -82,10 +84,10 @@ struct PostImportMatchView: View {
     private var summarySection: some View {
         Section {
             if linkedNames.isEmpty && unmatchedPeople.isEmpty {
-                InfoLabel("No contacts to link to your address book", systemImage: "info.circle")
+                InfoLabel("No one to link to Contacts", systemImage: "info.circle")
             } else {
                 let total = linkedNames.count + unmatchedPeople.count
-                InfoLabel("\(linkedNames.count) of \(total) contact\(total == 1 ? "" : "s") linked to your address book", systemImage: "person.crop.circle.badge.checkmark")
+                InfoLabel(verbatim: String.inflected("\(linkedNames.count) of ^[\(total) contact](inflect: true) linked to Contacts"), systemImage: "person.crop.circle.badge.checkmark")
             }
         }
     }
@@ -93,13 +95,13 @@ struct PostImportMatchView: View {
     private var importSummarySection: some View {
         Section("Imported") {
             if importResult.totalPeople > 0 {
-                Label("\(importResult.totalPeople) contact\(importResult.totalPeople == 1 ? "" : "s")", systemImage: "person")
+                InfoLabel(verbatim: String.inflected("^[\(importResult.totalPeople) contact](inflect: true)"), systemImage: "person")
             }
             if importResult.cadencesCreated > 0 {
-                Label("\(importResult.cadencesCreated) frequenc\(importResult.cadencesCreated == 1 ? "y" : "ies")", systemImage: "clock.badge.checkmark")
+                InfoLabel(verbatim: String.inflected("^[\(importResult.cadencesCreated) frequency](inflect: true)"), systemImage: SettingsSymbol.frequencies)
             }
             if importResult.groupsCreated > 0 {
-                Label("\(importResult.groupsCreated) group\(importResult.groupsCreated == 1 ? "" : "s")", systemImage: "person.3")
+                InfoLabel(verbatim: String.inflected("^[\(importResult.groupsCreated) group](inflect: true)"), systemImage: SettingsSymbol.groups)
             }
         }
     }

@@ -2,7 +2,7 @@
 //  DataSettingsView.swift
 //  KeepInTouch
 //
-//  Backup reassurance + data export/import, extracted from SettingsView.
+//  Data export/import and the analytics switch, extracted from SettingsView.
 //
 
 import SwiftUI
@@ -25,7 +25,6 @@ struct DataSettingsView: View {
 
     var body: some View {
         List {
-            backupSection
             exportImportSection
             privacySection
         }
@@ -112,29 +111,6 @@ struct DataSettingsView: View {
         }
     }
 
-    // MARK: - Backup
-
-    private var backupSection: some View {
-        Section {
-            HStack(spacing: DS.Spacing.md) {
-                Image(systemName: "externaldrive")
-                    .font(.title3)
-                    .foregroundStyle(DS.Colors.secondaryText)
-                Text("Your data is backed up with your device")
-                    .font(DS.Typography.settingsRowLabel)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Your data is backed up with your device")
-            .accessibilityHint("Your relationship data is restored automatically when you set up a new iPhone from an iCloud backup")
-        } header: {
-            Text("Backup")
-        } footer: {
-            Text("Keep In Touch stores everything on your device, and your relationship data is never sent to us. When iCloud Backup is turned on in iOS Settings, this app's data is included in your device's encrypted backup and restores automatically on a new iPhone. For a portable copy you control, use Export below to save a file to Files or iCloud Drive.")
-                .font(DS.Typography.caption)
-                .foregroundStyle(DS.Colors.secondaryText)
-        }
-    }
-
     // MARK: - Export & Import
 
     private var exportImportSection: some View {
@@ -178,6 +154,10 @@ struct DataSettingsView: View {
             }
         } header: {
             Text("Export and import")
+        } footer: {
+            // Was a "backed up" tile and a seven-line footnote (P25).
+            Text("Backed up with your device. Exports save to Files.")
+                .foregroundStyle(DS.Colors.secondaryText)
         }
     }
 
@@ -189,13 +169,12 @@ struct DataSettingsView: View {
                 get: { viewModel.settings.analyticsEnabled },
                 set: { viewModel.setAnalyticsEnabled($0) }
             )) {
-                Label("Anonymous usage analytics", systemImage: "shield.checkered")
+                InfoLabel("Anonymous usage analytics", systemImage: Symbols.stats)
             }
         } header: {
             Text("Privacy")
         } footer: {
-            Text("Your relationship data lives on your device and is never sent to us. Anonymous usage statistics (no names, no contact data) help improve the app. Turn them off anytime.")
-                .font(DS.Typography.caption)
+            Text("Analytics never include names.")
                 .foregroundStyle(DS.Colors.secondaryText)
         }
     }
