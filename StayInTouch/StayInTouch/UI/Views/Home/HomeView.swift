@@ -383,81 +383,30 @@ struct HomeView: View {
         case everyonePaused
     }
 
-    /// A leading block at the 24 pt edge that scrolls, so its action never
-    /// sits under the tab bar at accessibility sizes.
     private func emptyBlock(_ kind: EmptyKind) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                switch kind {
-                case .noPeople:
-                    emptyText("No people yet", line: "Add the people you want to keep in touch with.")
-                    emptyAction(isBusy: isFindingContacts) {
-                        addContactsFromEmptyState()
-                    } label: {
-                        Text("Add from Contacts")
-                    }
-                case .noMatches:
-                    emptyText("No matches", line: "No one matches these filters.")
-                    emptyAction(isBusy: false) {
-                        clearFilters()
-                    } label: {
-                        Text("Clear filters")
-                    }
-                case .everyonePaused:
-                    emptyText("Everyone is paused.", line: "Paused people are on the Contacts tab.")
+        RegisterEmptyBlock {
+            switch kind {
+            case .noPeople:
+                RegisterEmptyText(headline: "No people yet", line: "Add the people you want to keep in touch with.")
+                RegisterEmptyAction(isBusy: isFindingContacts) {
+                    addContactsFromEmptyState()
+                } label: {
+                    Text("Add from Contacts")
                 }
+            case .noMatches:
+                RegisterEmptyText(headline: "No matches", line: "No one matches these filters.")
+                RegisterEmptyAction(isBusy: false) {
+                    clearFilters()
+                } label: {
+                    Text("Clear filters")
+                }
+            case .everyonePaused:
+                RegisterEmptyText(headline: "Everyone is paused.", line: "Paused people are on the Contacts tab.")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Self.edge)
-            .padding(.top, DS.Spacing.sm)
-            .padding(.bottom, DS.Spacing.xxxl)
         }
-        .background(DS.Colors.paper)
         .refreshable {
             await viewModel.refreshFromContacts()
         }
-    }
-
-    @ViewBuilder
-    private func emptyText(_ headline: String, line: String) -> some View {
-        Text(headline)
-            .font(DS.Typography.homeHeadline)
-            .foregroundStyle(DS.Colors.primaryText)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-        Text(line)
-            .font(DS.Typography.body)
-            .foregroundStyle(DS.Colors.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// One full-width ink capsule; the label wraps rather than truncating.
-    /// While busy it shows a spinner and stays disabled (I15).
-    private func emptyAction<Label: View>(
-        isBusy: Bool,
-        action: @escaping () -> Void,
-        @ViewBuilder label: () -> Label
-    ) -> some View {
-        Button(action: action) {
-            SwiftUI.Group {
-                if isBusy {
-                    ProgressView()
-                        .tint(DS.Colors.onInk)
-                } else {
-                    label()
-                        .font(DS.Typography.button)
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .tint(DS.Colors.ink)
-        .onInkProminentLabel()
-        .disabled(isBusy)
-        .padding(.top, DS.Spacing.sm)
     }
 
     // MARK: - Toolbar
