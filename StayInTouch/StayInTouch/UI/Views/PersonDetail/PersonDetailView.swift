@@ -26,6 +26,8 @@ struct PersonDetailView: View {
     @State private var showContactSettings = false
     @State private var settingsSheet: PersonDetailSheet?
     @State private var settingsAlert: PersonDetailAlert?
+    /// Editors opened from Contact Settings push inside its stack (P20).
+    @State private var settingsPath: [ContactSettingsRoute] = []
 
     // Set by the remove confirmation; acted on once its alert is gone.
     @State private var removalRequested = false
@@ -160,7 +162,7 @@ struct PersonDetailView: View {
         .sheet(item: $activeSheet) { sheet in
             sheetContent(for: sheet)
         }
-        .sheet(isPresented: $showContactSettings, onDismiss: { settingsSheet = nil; settingsAlert = nil }) {
+        .sheet(isPresented: $showContactSettings, onDismiss: { settingsSheet = nil; settingsAlert = nil; settingsPath = [] }) {
             contactSettingsSheet
         }
         .detailPrompts($activeAlert, title: promptTitle(for:), actions: alertActions(for:), message: alertMessage(for:))
@@ -262,18 +264,13 @@ struct PersonDetailView: View {
     // MARK: - Contact Settings Sheet
 
     private var contactSettingsSheet: some View {
-        NavigationStack {
-            ScrollView {
-                PersonSettingsSection(
-                    viewModel: viewModel,
-                    settingsExpanded: .constant(true),
-                    onAction: { handleSettingsAction($0) },
-                    collapsible: false
-                )
-                .padding(.horizontal, DS.Spacing.lg)
-                .padding(.vertical, DS.Spacing.md)
-            }
-            .background(DS.Colors.pageBg)
+        NavigationStack(path: $settingsPath) {
+            PersonSettingsSection(
+                viewModel: viewModel,
+                settingsExpanded: .constant(true),
+                onAction: { handleSettingsAction($0) },
+                collapsible: false
+            )
             .navigationTitle("Contact settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -282,14 +279,58 @@ struct PersonDetailView: View {
                         .accessibilityLabel("Close contact settings")
                 }
             }
-            .sheet(item: $settingsSheet) { sheet in
-                sheetContent(for: sheet)
+            .navigationDestination(for: ContactSettingsRoute.self) { route in
+                settingsDestination(route)
             }
-            .detailPrompts($settingsAlert, title: promptTitle(for:), actions: alertActions(for:), message: alertMessage(for:))
         }
+        .tint(DS.Colors.ink)
+        // Only the paywall is still a sheet over this one.
+        .sheet(item: $settingsSheet) { sheet in
+            sheetContent(for: sheet)
+        }
+        .detailPrompts($settingsAlert, title: promptTitle(for:), actions: alertActions(for:), message: alertMessage(for:))
         // Over this sheet too, since the detail's host sits behind it.
         .toastHost()
         .environmentObject(purchaseManager)
+    }
+
+    // MARK: - Contact Settings Destinations
+
+    /// The editors pushed inside Contact Settings (P20). Each saves through
+    /// the same view-model call its sheet used, then pops.
+    @ViewBuilder
+    private func settingsDestination(_ route: ContactSettingsRoute) -> some View {
+        switch route {
+        case .frequency:
+            CadencePickerSheet(cadences: viewModel.cadences, selectedId: viewModel.person.cadenceId,
+                               isPushed: true, onSelect: { viewModel.changeCadence(to: $0) })
+        case .groups:
+            GroupManagerSheet(groups: viewModel.groups, selectedIds: Set(viewModel.person.groupIds), isPushed: true,
+                              onAdd: { viewModel.addGroup($0) }, onRemove: { viewModel.removeGroup($0) },
+                              onNewGroup: { settingsPath.append(.newGroup) })
+        case .newGroup:
+            GroupEditorSheet(group: nil, existingNames: viewModel.groups.map(\.name),
+                             defaultSortOrder: viewModel.groups.count, isPushed: true,
+                             onSave: { _ = viewModel.createGroup($0) }, onCancel: {})
+        case .birthday:
+            BirthdayEditorSheet(birthday: viewModel.displayBirthday, isPushed: true,
+                                onSave: { viewModel.setBirthday($0); popSettings() },
+                                onClear: { viewModel.setBirthday(nil); popSettings() })
+        case .reminderTime:
+            datePickerScreen("Reminder time", selection: $workingReminderTime, components: .hourAndMinute, useWheel: true) {
+                viewModel.setCustomBreachTime(LocalTime.from(date: workingReminderTime))
+            }.onAppear { workingReminderTime = reminderTimeDate() }
+        case .snoozeDate:
+            datePickerScreen("Snooze until", selection: $pickedSnoozeDate, minDate: Date()) { viewModel.snooze(until: pickedSnoozeDate) }
+        case .customDueDate:
+            datePickerScreen("Due date", selection: $pickedCustomDueDate, minDate: Date()) { viewModel.setCustomDueDate(pickedCustomDueDate) }
+        case .resumeDate:
+            datePickerScreen("Last connection", selection: $pickedResumeDate) { viewModel.resumeAndUpdateLastTouch(date: pickedResumeDate) }
+        }
+    }
+
+    private func popSettings() {
+        if !settingsPath.isEmpty { settingsPath.removeLast() }
     }
 
     // MARK: - Sheet Content
@@ -413,9 +454,19 @@ struct PersonDetailView: View {
     }
 
     /// Settings rows can fire from the inline zone (walkthrough) or from the
-    /// Contact Settings sheet; a sheet must present from whichever is on top.
+    /// Contact Settings sheet. In the sheet an editor pushes inside it (P20);
+    /// only the paywall is still a sheet on the sheet.
     private func presentSheet(_ sheet: PersonDetailSheet) {
-        if showContactSettings { settingsSheet = sheet } else { activeSheet = sheet }
+        guard showContactSettings else {
+            activeSheet = sheet
+            return
+        }
+        if let route = sheet.contactSettingsRoute {
+            // A quick double tap must not push the same editor twice.
+            if settingsPath.last != route { settingsPath.append(route) }
+        } else {
+            settingsSheet = sheet
+        }
     }
 
     private func presentAlert(_ alert: PersonDetailAlert) {
@@ -427,7 +478,28 @@ struct PersonDetailView: View {
         settingsSheet = nil
     }
 
-    // MARK: - Date Picker Sheet Helper
+    // MARK: - Date Picker Helpers
+
+    @ViewBuilder
+    private func datePicker(
+        _ title: String,
+        selection: Binding<Date>,
+        components: DatePickerComponents,
+        useWheel: Bool,
+        minDate: Date?
+    ) -> some View {
+        if useWheel {
+            DatePicker(title, selection: selection, displayedComponents: components)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+        } else if let minDate {
+            DatePicker(title, selection: selection, in: minDate..., displayedComponents: components)
+                .datePickerStyle(.graphical)
+        } else {
+            DatePicker(title, selection: selection, displayedComponents: components)
+                .datePickerStyle(.graphical)
+        }
+    }
 
     private func datePickerSheet(
         _ title: String,
@@ -438,36 +510,48 @@ struct PersonDetailView: View {
         onSave: @escaping () -> Void
     ) -> some View {
         NavigationStack {
-            SwiftUI.Group {
-                if useWheel {
-                    DatePicker(title, selection: selection, displayedComponents: components)
-                        .datePickerStyle(.wheel)
-                        .labelsHidden()
-                } else if let minDate {
-                    DatePicker(title, selection: selection, in: minDate..., displayedComponents: components)
-                        .datePickerStyle(.graphical)
-                        .padding()
-                } else {
-                    DatePicker(title, selection: selection, displayedComponents: components)
-                        .datePickerStyle(.graphical)
-                        .padding()
-                }
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { closeSheet() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save") {
-                        onSave()
-                        closeSheet()
+            datePicker(title, selection: selection, components: components, useWheel: useWheel, minDate: minDate)
+                .padding(useWheel ? 0 : DS.Spacing.lg)
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Cancel") { closeSheet() }
                     }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Save") {
+                            onSave()
+                            closeSheet()
+                        }
+                    }
+                }
+        }
+        .presentationDetents([.medium])
+    }
+
+    /// A date picker pushed inside Contact Settings (P20): Back cancels,
+    /// Save saves and pops.
+    private func datePickerScreen(
+        _ title: String,
+        selection: Binding<Date>,
+        components: DatePickerComponents = .date,
+        useWheel: Bool = false,
+        minDate: Date? = nil,
+        onSave: @escaping () -> Void
+    ) -> some View {
+        Form {
+            datePicker(title, selection: selection, components: components, useWheel: useWheel, minDate: minDate)
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    onSave()
+                    popSettings()
                 }
             }
         }
-        .presentationDetents([.medium])
     }
 
     // MARK: - Quick Actions

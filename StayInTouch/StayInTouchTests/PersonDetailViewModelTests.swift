@@ -664,4 +664,19 @@ final class PersonDetailViewModelTests: XCTestCase {
         XCTAssertEqual(sut.availableGroups.count, 1, "availableGroups should refresh in-place when groupIds changes")
         XCTAssertEqual(sut.availableGroups.first?.id, groupB.id)
     }
+
+    // MARK: - New group from the group manager (P20, #463)
+
+    func test_createGroup_savesItAndAddsThePerson() {
+        XCTAssertTrue(sut.groups.isEmpty)
+        let group = TestFactory.makeGroup(name: "Climbing")
+
+        let created = sut.createGroup(group)
+
+        XCTAssertTrue(created)
+        XCTAssertEqual(groupRepo.groups.map(\.id), [group.id])
+        XCTAssertEqual(sut.groups.map(\.id), [group.id])
+        XCTAssertTrue(sut.person.groupIds.contains(group.id))
+        XCTAssertTrue(personRepo.people.first { $0.id == person.id }?.groupIds.contains(group.id) ?? false)
+    }
 }

@@ -15,12 +15,23 @@ struct GroupEditorSheet: View {
     let onSave: (Group) -> Void
     let onCancel: () -> Void
     let defaultSortOrder: Int
+    /// Pushed inside the Contact Settings sheet (P20): no stack of its own,
+    /// and Back stands in for Cancel.
+    let isPushed: Bool
 
     @State private var name: String
     @State private var color: Color
 
-    init(group: Group?, existingNames: [String], defaultSortOrder: Int, onSave: @escaping (Group) -> Void, onCancel: @escaping () -> Void) {
+    init(
+        group: Group?,
+        existingNames: [String],
+        defaultSortOrder: Int,
+        isPushed: Bool = false,
+        onSave: @escaping (Group) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
         self.group = group
+        self.isPushed = isPushed
         self.existingNames = existingNames
         self.defaultSortOrder = defaultSortOrder
         self.onSave = onSave
@@ -30,29 +41,39 @@ struct GroupEditorSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Group name") {
-                    TextField("Colleague", text: $name)
-                }
-
-                Section("Color") {
-                    ColorPicker("Group color", selection: $color, supportsOpacity: false)
-                        .labelsHidden()
-                }
-            }
-            .navigationTitle(group == nil ? "New group" : "Edit group")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") {
-                        onCancel()
-                        dismiss()
+        if isPushed {
+            form
+        } else {
+            NavigationStack {
+                form
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Cancel") {
+                                onCancel()
+                                dismiss()
+                            }
+                        }
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save") { handleSave() }
-                        .disabled(!isValid)
-                }
+            }
+        }
+    }
+
+    private var form: some View {
+        Form {
+            Section("Group name") {
+                TextField("Colleague", text: $name)
+            }
+
+            Section("Color") {
+                ColorPicker("Group color", selection: $color, supportsOpacity: false)
+                    .labelsHidden()
+            }
+        }
+        .navigationTitle(group == nil ? "New group" : "Edit group")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Save") { handleSave() }
+                    .disabled(!isValid)
             }
         }
     }
