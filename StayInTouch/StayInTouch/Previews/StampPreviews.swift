@@ -181,10 +181,10 @@ struct StampHomeRowsSheet: View {
     var body: some View {
         List {
             Section {
-                ContactCard(person: StampSheet.kate, rowStatus: StampSheet.status(StampSheet.kate, daysUntilDue: -9, status: .overdue), groups: [])
-                ContactCard(person: StampSheet.max, rowStatus: StampSheet.status(StampSheet.max, daysUntilDue: -11, status: .overdue), groups: [])
-                ContactCard(person: StampSheet.wide, rowStatus: StampSheet.status(StampSheet.wide, daysUntilDue: 0, status: .overdue), groups: [])
-                ContactCard(person: StampSheet.mom, rowStatus: StampSheet.status(StampSheet.mom, daysUntilDue: 4, status: .onTrack), groups: [])
+                RegisterRow(person: StampSheet.kate, rowStatus: StampSheet.status(StampSheet.kate, daysUntilDue: -9, status: .overdue), groups: [])
+                RegisterRow(person: StampSheet.max, rowStatus: StampSheet.status(StampSheet.max, daysUntilDue: -11, status: .overdue), groups: [])
+                RegisterRow(person: StampSheet.wide, rowStatus: StampSheet.status(StampSheet.wide, daysUntilDue: 0, status: .overdue), groups: [])
+                RegisterRow(person: StampSheet.mom, rowStatus: StampSheet.status(StampSheet.mom, daysUntilDue: 4, status: .onTrack), groups: [])
             } header: {
                 StampSheetLabel("Home rows: 36 pt stamp, 14 pt to the name, top level with the first line's cap height")
             }
@@ -215,8 +215,8 @@ struct StampChipsSheet: View {
                 StampSheetLabel("Select mode: 14 pt from the check to the stamp")
                     .padding(.horizontal, 24)
                 List {
-                    ContactCard(person: StampSheet.kate, rowStatus: StampSheet.status(StampSheet.kate, daysUntilDue: -9, status: .overdue), groups: [], isSelected: true)
-                    ContactCard(person: StampSheet.max, rowStatus: StampSheet.status(StampSheet.max, daysUntilDue: -11, status: .overdue), groups: [], isSelected: false)
+                    RegisterRow(person: StampSheet.kate, rowStatus: StampSheet.status(StampSheet.kate, daysUntilDue: -9, status: .overdue), groups: [], isSelected: true)
+                    RegisterRow(person: StampSheet.max, rowStatus: StampSheet.status(StampSheet.max, daysUntilDue: -11, status: .overdue), groups: [], isSelected: false)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
@@ -308,12 +308,12 @@ struct StampPausedSnoozedSheet: View {
     var body: some View {
         List {
             Section {
-                ContactCard(person: StampSheet.paused, rowStatus: StampSheet.status(StampSheet.paused, daysUntilDue: nil, status: .onTrack), groups: [])
+                RegisterRow(person: StampSheet.paused, rowStatus: StampSheet.status(StampSheet.paused, daysUntilDue: nil, status: .onTrack), groups: [])
             } header: {
                 StampSheetLabel("Paused")
             }
             Section {
-                ContactCard(person: StampSheet.snoozed, rowStatus: StampSheet.status(StampSheet.snoozed, daysUntilDue: nil, status: .onTrack), groups: [])
+                RegisterRow(person: StampSheet.snoozed, rowStatus: StampSheet.status(StampSheet.snoozed, daysUntilDue: nil, status: .onTrack), groups: [])
             } header: {
                 StampSheetLabel("Snoozed")
             }
