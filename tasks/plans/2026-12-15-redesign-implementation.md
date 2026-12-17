@@ -51,7 +51,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | 8. Where it runs | In the main checkout, one PR at a time, a fresh child session per PR running `/implement` (review skills at session level, never nested). The Xcode bridge renders previews from this checkout. | |
 | 9. Settled close calls | P12 keeps the tab bar. P13 keeps the full-screen cover. P21 keeps the confirmation. P24 pins the purchase block at AX sizes (measured at 55% of the screen at AX 5). P27 is unchanged. B13 isn't filed; the haptics check after PR-26 covers it. | |
 | 10. Launch plan | The redesign becomes its first phase. App Store screenshots (#65) and the icon (#389) wait for it. | |
-| 11. Unattended runs | Same gates as the Round 2 run: at most 80% of any 5-hour window, stop at 50% weekly, and skip anything that needs a check-in and list it. | |
+| 11. Unattended runs | Same gates as the Round 2 run: at most 80% of any 5-hour window, stop at 50% weekly, and skip anything that needs a check-in and list it. | 2026-12-16 overnight: weekly 70%; 5-hour 90%, but 80% for any window ending after 10:00 |
 | **Waiting** | | |
 | 12. #439 (the widget's "Group" option) | Brad picks rename-to-Frequency or list-Groups, separately. P31 leaves that option alone (I46). | |
 

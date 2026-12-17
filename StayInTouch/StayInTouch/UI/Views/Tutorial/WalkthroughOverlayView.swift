@@ -67,6 +67,9 @@ struct WalkthroughOverlayView: View {
                 maxTextHeight: isAccessibilitySize ? geo.size.height * 0.34 : nil
             )
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+            // Placed from its measured height, so it stays hidden until measured
+            // rather than drawing once at a guessed spot and jumping.
+            .opacity(cardHeight > 0 ? 1 : 0)
             .frame(maxWidth: isAccessibilitySize ? .infinity : WalkthroughLayout.maxCardWidth)
             .padding(.horizontal, isAccessibilitySize ? WalkthroughStepCard.sidePadding : DS.Spacing.xl)
             .frame(width: geo.size.width)
@@ -77,8 +80,10 @@ struct WalkthroughOverlayView: View {
     private func resolveAnchor(for step: WalkthroughStep, in geo: GeometryProxy) -> CGRect? {
         guard let id = step.anchorID, let anchor = anchors[id] else { return nil }
         let rect = geo[anchor]
-        // A target that is off screen gets a centered card instead.
-        let onScreen = CGRect(origin: .zero, size: geo.size).contains(CGPoint(x: rect.midX, y: rect.midY))
+        // A target that is off screen gets a centered card instead. "On
+        // screen" means any part of it shows, so the dim (full screen) and the
+        // card (safe area) agree on a target tucked under the status bar.
+        let onScreen = CGRect(origin: .zero, size: geo.size).intersects(rect)
         return (rect.isEmpty || rect.isNull || !onScreen) ? nil : rect
     }
 }
