@@ -100,8 +100,11 @@ struct StampSize: Equatable, Sendable {
     static let picker = StampSize(fixed: 24)
     /// Widgets: 28, fixed.
     static let widget = StampSize(fixed: 28)
-    /// Recent-group chips and bulk log sheet chips: 24, fixed.
+    /// Recent-group chips: 24, fixed.
     static let chip = StampSize(fixed: 24)
+    /// Bulk log sheet chips: 36, fixed (Brad's sign-off on PR-8, 2026-12-16:
+    /// at 24 the remove badge covered most of the stamp).
+    static let bulkChip = StampSize(fixed: 36)
 
     init(base: CGFloat, cap: CGFloat) {
         self.base = base

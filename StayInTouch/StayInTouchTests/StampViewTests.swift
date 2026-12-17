@@ -29,10 +29,11 @@ final class StampViewTests: XCTestCase {
     }
 
     func test_fixedStamps_neverGrow() {
-        for size in [StampSize.chip, .picker, .widget, .onboardingHero, .onboardingStep, .onboardingSample] {
+        for size in [StampSize.chip, .bulkChip, .picker, .widget, .onboardingHero, .onboardingStep, .onboardingSample] {
             XCTAssertEqual(size.width(scaled: size.base * 3), size.base)
         }
         XCTAssertEqual(StampSize.chip.base, 24)
+        XCTAssertEqual(StampSize.bulkChip.base, 36)
         XCTAssertEqual(StampSize.widget.base, 28)
     }
 

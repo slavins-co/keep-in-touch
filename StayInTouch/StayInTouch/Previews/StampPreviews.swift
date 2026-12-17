@@ -234,16 +234,16 @@ struct StampBulkChipsSheet: View {
     var body: some View {
         List {
             Section {
+                SelectedAvatarChips(people: people, onRemove: { _ in }, stampWidth: 24)
+                    .listRowInsets(EdgeInsets())
+            } header: {
+                StampSheetLabel("24 pt stamps")
+            }
+            Section {
                 SelectedAvatarChips(people: people, onRemove: { _ in })
                     .listRowInsets(EdgeInsets())
             } header: {
-                StampSheetLabel("24 pt stamps (recommended)")
-            }
-            Section {
-                SelectedAvatarChips(people: people, onRemove: { _ in }, stampWidth: 36)
-                    .listRowInsets(EdgeInsets())
-            } header: {
-                StampSheetLabel("36 pt stamps")
+                StampSheetLabel("36 pt stamps (signed off)")
             }
         }
         .listStyle(.insetGrouped)

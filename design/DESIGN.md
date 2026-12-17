@@ -198,7 +198,8 @@ Height is 1.2 x width everywhere.
 | Onboarding register sample | 30 | fixed, decorative | | prototype |
 | Onboarding contact picker rows | 24 | fixed | | `AO.pickerStamp` |
 | Widgets | 28 | fixed | | `SYWidgetStamp` |
-| Recent-group chips (select mode), bulk log sheet chips | 24 | fixed | | Q6: beyond H2's four surfaces, these are the rest of today's round avatars |
+| Recent-group chips (select mode) | 24 | fixed | | Q6: beyond H2's four surfaces, these are the rest of today's round avatars |
+| Bulk log sheet chips | 36 | fixed | | Brad's sign-off on PR-8 (2026-12-16): at 24 the remove badge covered most of the stamp |
 
 ### Stamp spacing
 
@@ -217,11 +218,11 @@ Brad on the Round 2 prototype: "The spacing on the stamps looks awful." These va
 | Adjacent stamps in a recent-group chip | 6 pt apart (0.25 x 24), never overlapping; at most 3 stamps, as today | new: the prototype's 3 pt let the perforations touch |
 | Recent-group chip | A capsule at least 44 pt tall with a `separator` hairline: 14 pt from its leading end to the first stamp, 8 pt from the last stamp to the names, 14 pt trailing; stamps centered vertically | prototype (`AHRecent`), with the leading 10 pt widened: at 10 the first stamp's corner sat about 3 pt from the curve, at 14 about 5.5 |
 | Several people on one birthday (widgets) | Up to 3 stamps, 0.25 x the stamp's width apart, never overlapping. In the small widgets they take their own line above the name, so three stamps (98 pt at 28) never squeeze it. | new (#450): the round coins overlapped, stamps don't |
-| Bulk log sheet chip | A column 88-104 pt wide: 10 pt of room above the stamp for the remove badge, the 24 pt stamp centered, 6 pt, then the first name (subheadline, centered, up to 2 lines). Chips 8 pt apart, inside the row's 12 pt inset. | prototype (`LGBulkSheet`), with the badge moved to the corner |
+| Bulk log sheet chip | A column 88-104 pt wide: 10 pt of room above the stamp for the remove badge, the 36 pt stamp centered, 6 pt, then the first name (subheadline, centered, up to 2 lines). Chips 8 pt apart, inside the row's 12 pt inset. | prototype (`LGBulkSheet`), with the badge moved to the corner |
 
 **The remove badge.** For any stamp a person can remove. Today that is only the bulk log sheet's chips; recent-group chips and the onboarding picker select people, they don't remove them.
 - `xmark.circle.fill` at 16 pt (today's badge size), palette rendering: the xmark in `paper`, the circle in `secondaryText` (5.9 / 7.9:1 between them; the circle 6.2 / 7.0 against the sheet's rows). A 1.5 pt ring in the chip's ground (`secondarySystemGroupedBackground`) separates it from the stamp's edge. Neutral, never red or brick: taking someone out of a batch isn't destructive.
-- Centered on the stamp's top-trailing corner, as iOS badges an avatar: half over the stamp, half outside. On a 24 pt stamp it covers the border and the field's empty corner and clears the initials: about 2 pt beyond its ring for a typical pair, about 1 pt for the widest ("MW", "WW").
+- Centered on the stamp's top-trailing corner, as iOS badges an avatar: half over the stamp, half outside. On the 36 pt bulk stamp it covers the border and the field's empty corner and clears the initials (signed off 2026-12-16; at 24 pt it covered most of the stamp).
 - A 44 x 44 pt hit area centered on the badge (`frame` plus `contentShape(.rect)`). In a chip at least 88 pt wide it stays inside its own chip.
 - VoiceOver: a button labeled "Remove Kate Bell" (the full name). The stamp stays hidden.
 - Never beside the stamp. At accessibility sizes the chips become a list of full names with no stamps; each name's remove button is the same badge at the row's trailing edge, with the same label and hit area. Past 220 pt the list scrolls, so a large batch never pushes the log form off the sheet (#450).
@@ -311,5 +312,5 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 3. **Stamp field palette.** The eight avatar colors are saturated (`#FF6B6B`, `#FFD93D`) beside one ink accent. Keep them for telling people apart, or mute them toward paper? **Answered:** muted toward paper, with the eight hues kept distinct (Color, Stamp fields).
 4. **The Contacts disclosure.** The two-line permission copy drops "looks up phone numbers and emails when you reach out". Where does that sentence live: a footnote on the step, or only the system prompt's usage string? **Answered:** a one-line footnote on the Contacts step, "Phone numbers and emails are looked up only when you reach out." (Voice, onboarding copy).
 5. **Due today in brick.** H1 says past-due lines; this spec also colors "due today" because I23 puts it in the overdue bucket and it needs attention today. Confirm. **Answered:** brick; due today is in the due bucket (I23).
-6. **Stamps beyond H2's four surfaces** (select-mode chips, recent groups, bulk log sheet) and **widget type**. **Answered:** stamps go beyond H2's four surfaces, 24 pt on recent-group chips and the bulk log sheet (Stamp sizes, Stamp spacing); widgets set names in New York and due words in SF Pro (Type).
+6. **Stamps beyond H2's four surfaces** (select-mode chips, recent groups, bulk log sheet) and **widget type**. **Answered:** stamps go beyond H2's four surfaces, 24 pt on recent-group chips and 36 pt on the bulk log sheet (Stamp sizes, Stamp spacing); widgets set names in New York and due words in SF Pro (Type).
 7. **Days-column weight** (P10). **Answered:** the number in `secondaryText` regular, so the brick status line leads (Type, Color).

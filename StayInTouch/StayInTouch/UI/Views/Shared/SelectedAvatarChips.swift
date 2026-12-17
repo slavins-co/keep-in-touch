@@ -14,8 +14,8 @@ import SwiftUI
 struct SelectedAvatarChips: View {
     let people: [Person]
     let onRemove: (UUID) -> Void
-    /// 24 pt in the app (Q6); the spacing sheet also draws 36 for comparison.
-    var stampWidth: CGFloat = StampSize.chip.base
+    /// 36 pt (signed off 2026-12-16); the spacing sheet also draws 24 for comparison.
+    var stampWidth: CGFloat = StampSize.bulkChip.base
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
