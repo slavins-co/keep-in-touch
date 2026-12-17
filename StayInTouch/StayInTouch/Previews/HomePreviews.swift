@@ -295,6 +295,10 @@ private struct MethodPickerDemo: View {
     FreshStartPromptView(reason: .both, onFreshStart: {}, onDismiss: {})
 }
 
+#Preview("Home, H37 fresh start prompt, overwhelmed") {
+    FreshStartPromptView(reason: .overwhelmed, onFreshStart: {}, onDismiss: {})
+}
+
 #Preview("Home, H39 tab bar") {
     PreviewHost { context in
         PreviewHomeScreen(context: context)

@@ -33,6 +33,7 @@ struct OnboardingChoiceList<Value: Hashable>: View {
                 sharedValue: sharedValue,
                 applyToAll: applyToAll
             )
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             .onboardingListRow(bottom: DS.Spacing.lg)
 
             ForEach(people) { person in
@@ -42,6 +43,7 @@ struct OnboardingChoiceList<Value: Hashable>: View {
                     title: title,
                     selection: selection(person)
                 )
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 .onboardingListRow()
             }
 
@@ -90,11 +92,11 @@ struct OnboardingQuestionRow: View {
 }
 
 extension View {
-    /// A plain row on paper at the 24 pt margins, its hairline starting at
-    /// the content's leading edge (DESIGN.md Layout, Register).
+    /// A plain row on paper at the 24 pt margins. A row whose hairline should
+    /// start somewhere other than its leading edge sets its own
+    /// `listRowSeparatorLeading` guide on that view.
     func onboardingListRow(top: CGFloat = 0, bottom: CGFloat = 0) -> some View {
         self
-            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             .listRowBackground(DS.Colors.paper)
             .listRowInsets(EdgeInsets(top: top, leading: DS.Spacing.xxl, bottom: bottom, trailing: DS.Spacing.xxl))
     }

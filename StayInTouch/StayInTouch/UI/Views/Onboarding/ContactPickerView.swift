@@ -119,6 +119,8 @@ struct ContactPickerView: View {
                     Text(section.letter)
                         .font(DS.Typography.sectionLabel)
                         .foregroundStyle(DS.Colors.secondaryText)
+                        // The plain list's header inset is 16; the column is 24.
+                        .padding(.leading, DS.Spacing.xxl - 16)
                 }
             }
         }
