@@ -21,6 +21,38 @@ import SwiftUI
 
 // MARK: - Helpers
 
+/// Home behind the walkthrough overlay at a given step, so the card renders
+/// over its real target with the spotlight (P32, #471).
+@MainActor
+private struct WalkthroughOverHome: View {
+    @StateObject private var viewModel: HomeViewModel
+    @StateObject private var selection = SelectionCoordinator()
+    @StateObject private var coordinator: WalkthroughCoordinator
+
+    init(context: PreviewContext, advances: Int) {
+        _viewModel = StateObject(wrappedValue: HomeViewModel(dependencies: context.dependencies))
+        let walkthrough = WalkthroughCoordinator(
+            settingsRepository: context.dependencies.settingsRepository,
+            hapticsEnabled: false
+        )
+        walkthrough.start()
+        for _ in 0..<advances { walkthrough.advance() }
+        _coordinator = StateObject(wrappedValue: walkthrough)
+    }
+
+    var body: some View {
+        TabView {
+            HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: [], selectPerson: { _ in })
+                .tabItem { Label("Home", systemImage: "house") }
+            Text("Contacts").tabItem { Label("Contacts", systemImage: "person.2") }
+        }
+        .tint(DS.Colors.accent)
+        .overlayPreferenceValue(TutorialAnchorKey.self) { anchors in
+            WalkthroughOverlayView(coordinator: coordinator, anchors: anchors)
+        }
+    }
+}
+
 // MARK: - Previews
 
 #Preview("System, X21 walkthrough step card") {
@@ -28,5 +60,13 @@ import SwiftUI
         DS.Colors.sheetOverlay.ignoresSafeArea()
         WalkthroughStepCard(step: .homeOverdue, onPrimary: {}, onSkip: {})
     }
+}
+
+#Preview("System, X21 walkthrough over Home, welcome") {
+    PreviewHost { context in WalkthroughOverHome(context: context, advances: 0) }
+}
+
+#Preview("System, X21 walkthrough over Home, Reach out step") {
+    PreviewHost { context in WalkthroughOverHome(context: context, advances: 1) }
 }
 #endif
