@@ -78,6 +78,18 @@ final class PersonDetailLedgerTests: XCTestCase {
         XCTAssertNil(Bar.unavailableReason(hasPhone: false, hasEmail: false, contactUnavailable: true))
     }
 
+    /// Phone and email arrive by an async Contacts fetch. Until it succeeds
+    /// nothing is known to be missing, so no reason shows (no false line,
+    /// no jump when it lands; also covers denied access).
+    func test_unavailableReason_waitsForTheContactsFetch() {
+        typealias Bar = PersonQuickActionsBar
+        XCTAssertNil(Bar.unavailableReason(hasPhone: false, hasEmail: false, contactUnavailable: false,
+                                           contactInfoLoaded: false))
+        XCTAssertEqual(Bar.unavailableReason(hasPhone: false, hasEmail: false, contactUnavailable: false,
+                                             contactInfoLoaded: true),
+                       "No phone number or email in Contacts.")
+    }
+
     // MARK: - Helpers
 
     private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {

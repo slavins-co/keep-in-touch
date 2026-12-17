@@ -24,8 +24,14 @@ struct PersonQuickActionsBar: View {
 
     /// Why some or all quick actions are off, or nil when none are. A
     /// contact that is unavailable says so in its own block above (I4).
-    nonisolated static func unavailableReason(hasPhone: Bool, hasEmail: Bool, contactUnavailable: Bool) -> String? {
-        if contactUnavailable { return nil }
+    /// Nothing is known to be missing until the Contacts fetch succeeds.
+    nonisolated static func unavailableReason(
+        hasPhone: Bool,
+        hasEmail: Bool,
+        contactUnavailable: Bool,
+        contactInfoLoaded: Bool = true
+    ) -> String? {
+        if contactUnavailable || !contactInfoLoaded { return nil }
         switch (hasPhone, hasEmail) {
         case (true, true): return nil
         case (false, false): return "No phone number or email in Contacts."
@@ -47,7 +53,8 @@ struct PersonQuickActionsBar: View {
             .menuIndicator(.hidden)
 
             if let reason = Self.unavailableReason(
-                hasPhone: hasPhone, hasEmail: hasEmail, contactUnavailable: isContactUnavailable
+                hasPhone: hasPhone, hasEmail: hasEmail, contactUnavailable: isContactUnavailable,
+                contactInfoLoaded: viewModel.contactInfoLoaded
             ) {
                 Text(reason)
                     .font(DS.Typography.meta)
