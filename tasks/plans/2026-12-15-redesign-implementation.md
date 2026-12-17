@@ -163,7 +163,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | D-2 #451 | SF Symbols pass | P34 | M | PR-9 ✅ merged #485 `8a02204` | C-1 |
 | D-3 #452 | One toast | P7 | M | PR-10 ✅ merged #486 `3b2542b` | C-1, C-3 |
 | D-5 #453 | Dialogs, Remove keeps its confirmation | P8, P21 | S | PR-10 ✅ merged #486 `3b2542b` | D-3 (same PR) |
-| D-4 #454 | Postmark component | P5 | M | PR-11 | D-1; newest `TouchEvent` (Q1) |
+| D-4 #454 | Postmark component | P5 | M | PR-11 ✅ merged #494 `4384afa` | D-1; newest `TouchEvent` (Q1) |
 
 ### Stage E: screens
 | # | Issue | Covers | Size | PR | Depends on |
