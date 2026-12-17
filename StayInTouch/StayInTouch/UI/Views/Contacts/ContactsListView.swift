@@ -2,12 +2,18 @@
 //  ContactsListView.swift
 //  KeepInTouch
 //
+//  The Contacts tab (P30, #458): everyone tracked, paused included (I12),
+//  as Home's register on paper (P10) in A-Z sections with "#" for the rest
+//  (I18), with the system section index. With no one tracked, Home's empty
+//  block with "Add from Contacts" replaces the list and search (I15, I51).
+//
 
 import SwiftUI
 
 struct ContactsListView: View {
     @ObservedObject var viewModel: HomeViewModel
     @ObservedObject var selectionCoordinator: SelectionCoordinator
+    @EnvironmentObject private var purchaseManager: PurchaseManager
     var recentGroups: [RecentGroup]
     var selectPerson: (Person) -> Void
 
@@ -15,7 +21,14 @@ struct ContactsListView: View {
     // the view model so it only recomputes when its inputs (allPeople,
     // searchText) actually change — not on every body render (audit E2, #317).
     @StateObject private var listViewModel = ContactsListViewModel()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StateObject private var settingsViewModel = SettingsViewModel()
+    @State private var isFindingContacts = false
+    @State private var showNewContactsPicker = false
+    @State private var showLimitedAccessAlert = false
+    @State private var showContactsSettingsAlert = false
+
+    /// The page margin (DESIGN.md Layout), shared with Home.
+    private static let edge: CGFloat = DS.Spacing.xxl
 
     // MARK: - Body
 
@@ -26,7 +39,6 @@ struct ContactsListView: View {
                 .background(DS.Colors.paper)
                 .navigationTitle("Contacts")
                 .navigationBarTitleDisplayMode(.large)
-                .searchable(text: searchText, prompt: "Search")
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(selectionCoordinator.isSelectMode ? "Done" : "Select") {
@@ -51,24 +63,53 @@ struct ContactsListView: View {
         .onReceive(NotificationCenter.default.publisher(for: .contactsDidSync)) { _ in
             viewModel.load()
         }
+        .sheet(isPresented: $showNewContactsPicker) {
+            // The same picker and cap gate as every other add path (I51).
+            NewContactsPickerView(
+                contacts: settingsViewModel.pendingNewContacts,
+                currentTrackedCount: { settingsViewModel.liveTrackedCount() },
+                capSource: "contacts",
+                onImport: { selected in
+                    Task {
+                        await settingsViewModel.importSelectedContacts(selected)
+                    }
+                    showNewContactsPicker = false
+                },
+                onCancel: {
+                    settingsViewModel.pendingNewContacts = []
+                    showNewContactsPicker = false
+                }
+            )
+            .environmentObject(purchaseManager)
+        }
+        .contactAccessAlerts(
+            showLimitedAccess: $showLimitedAccessAlert,
+            showContactsSettings: $showContactsSettingsAlert
+        )
     }
 
+    /// Search is attached only to the list, so it hides while no one is
+    /// tracked (P30).
     @ViewBuilder
     private var content: some View {
         if viewModel.allPeople.isEmpty {
-            ContentUnavailableView(
-                "No people yet",
-                systemImage: Symbols.people,
-                description: Text("Import contacts from Settings to get started.")
-            )
-        } else if listViewModel.filteredPeople.isEmpty && !listViewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            // "No results" only makes sense when actively searching. Otherwise
-            // an empty `filteredPeople` is just the one-frame gap before
-            // `.onAppear` wires the Combine binding.
-            ContentUnavailableView.search
+            emptyBlock
         } else {
             contactsList
+                .searchable(text: searchText, prompt: "Search")
+                .overlay {
+                    // "No results" only makes sense when actively searching.
+                    // Otherwise an empty `filteredPeople` is just the
+                    // one-frame gap before `.onAppear` wires the binding.
+                    if listViewModel.filteredPeople.isEmpty && isSearching {
+                        ContentUnavailableView.search
+                    }
+                }
         }
+    }
+
+    private var isSearching: Bool {
+        !listViewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var searchText: Binding<String> {
@@ -78,12 +119,16 @@ struct ContactsListView: View {
         )
     }
 
-    private func toggleSelectMode() {
-        if selectionCoordinator.isSelectMode {
-            selectionCoordinator.exit()
-        } else {
-            selectionCoordinator.enter(origin: .people)
-            AnalyticsService.track("bulk_log.opened", parameters: ["origin": "people"])
+    // MARK: - Empty state (P30, Home's P11 block)
+
+    private var emptyBlock: some View {
+        RegisterEmptyBlock {
+            RegisterEmptyText(headline: "No people yet", line: "Add the people you want to keep in touch with.")
+            RegisterEmptyAction(isBusy: isFindingContacts) {
+                addContactsFromEmptyState()
+            } label: {
+                Text("Add from Contacts")
+            }
         }
     }
 
@@ -95,101 +140,132 @@ struct ContactsListView: View {
         // scan through `viewModel.cadences`/`groups` per row (audit E3, #317).
         let cadencesById = viewModel.cadencesById
         let groupsById = viewModel.groupsById
+        let isSelecting = selectionCoordinator.isSelectMode
+        let sections = listViewModel.sections
 
-        return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                    if selectionCoordinator.isSelectMode && !recentGroups.isEmpty {
-                        RecentGroupsSection(
-                            groups: recentGroups,
-                            peopleById: Dictionary(uniqueKeysWithValues: viewModel.allPeople.map { ($0.id, $0) }),
-                            onSelect: selectionCoordinator.chooseRecentGroup
-                        )
-                    }
+        return List {
+            if isSelecting && !recentGroups.isEmpty {
+                RecentGroupsSection(
+                    groups: recentGroups,
+                    peopleById: Dictionary(uniqueKeysWithValues: viewModel.allPeople.map { ($0.id, $0) }),
+                    onSelect: selectionCoordinator.chooseRecentGroup
+                )
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(DS.Colors.paper)
+                .listRowSeparator(.hidden)
+            }
 
-                    ForEach(listViewModel.sections) { section in
-                        Section {
-                            ForEach(Array(section.people.enumerated()), id: \.element.id) { index, person in
-                                let personGroups = person.groupIds.compactMap { groupsById[$0] }
-                                let inSelectMode = selectionCoordinator.isSelectMode
-                                Button {
-                                    if inSelectMode {
-                                        selectionCoordinator.toggleWithHaptic(person.id)
-                                    } else {
-                                        selectPerson(person)
-                                    }
-                                } label: {
-                                    RegisterRow(
-                                        person: person,
-                                        rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
-                                        groups: personGroups,
-                                        isSelected: inSelectMode ? selectionCoordinator.contains(person.id) : nil
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityHint(inSelectMode
-                                                   ? "Toggles selection"
-                                                   : "Opens contact details")
-                                .simultaneousGesture(
-                                    LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-                                        if !selectionCoordinator.isSelectMode {
-                                            selectionCoordinator.enter(origin: .people, preselect: person.id)
-                                        }
-                                    }
-                                )
-                                .padding(.leading)
-                                .padding(.trailing, 36)
-
-                                Rectangle()
-                                    .fill(DS.Colors.rowSeparator)
-                                    .frame(height: 1)
-                                    .padding(.leading, 64)
-                                    .accessibilityHidden(true)
-                            }
-                        } header: {
-                            sectionHeader(letter: section.letter)
-                                .id(section.letter)
-                        }
+            // Real sections so the system index can jump to each one; the
+            // letter is a section-label row, as on Home (no pinned header).
+            ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                Section {
+                    sectionLabel(section.letter, top: index == 0 ? DS.Spacing.sm : DS.Spacing.xxl)
+                    ForEach(section.people) { person in
+                        row(for: person, isSelecting: isSelecting, calculator: calculator, cadencesById: cadencesById, groupsById: groupsById)
+                            .listRowInsets(EdgeInsets(top: 0, leading: Self.edge, bottom: 0, trailing: Self.edge))
+                            .listRowBackground(DS.Colors.paper)
                     }
                 }
-                .padding(.bottom, 80)
-                // LazyVStack caches across sections; rebuild the whole
-                // list when select mode flips so checkmark overlays don't
-                // come from a stale cached row.
-                .id(selectionCoordinator.isSelectMode)
+                .sectionIndexLabel(section.letter)
             }
-            .background(DS.Colors.paper)
-            .overlay(alignment: .trailing) {
-                if !selectionCoordinator.isSelectMode {
-                    SectionIndexView(sections: listViewModel.sectionLetters) { letter in
-                        MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) {
-                            proxy.scrollTo(letter, anchor: .top)
-                        }
-                    }
+        }
+        // The register (P10): a plain list on paper, no cards.
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(DS.Colors.paper)
+        .environment(\.defaultMinListRowHeight, 0)
+        .listSectionIndexVisibility(SectionIndex.visibility(sectionCount: sections.count, suppressed: isSelecting))
+    }
+
+    /// The letter in the section-label style (DESIGN.md Register): 24 pt
+    /// above between sections, 4 pt below.
+    private func sectionLabel(_ letter: String, top: CGFloat) -> some View {
+        Text(letter)
+            .font(DS.Typography.sectionLabel)
+            .foregroundStyle(DS.Colors.secondaryText)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowInsets(EdgeInsets(top: top, leading: Self.edge, bottom: DS.Spacing.xs, trailing: Self.edge))
+            .listRowBackground(DS.Colors.paper)
+            .listRowSeparator(.hidden)
+    }
+
+    // MARK: - Rows
+
+    private func row(
+        for person: Person,
+        isSelecting: Bool,
+        calculator: FrequencyCalculator,
+        cadencesById: [UUID: Cadence],
+        groupsById: [UUID: Group]
+    ) -> some View {
+        Button {
+            if isSelecting {
+                selectionCoordinator.toggleWithHaptic(person.id)
+            } else {
+                selectPerson(person)
+            }
+        } label: {
+            // Contacts search matches name and nickname only (I18), so the
+            // groups line stays off.
+            RegisterRow(
+                person: person,
+                rowStatus: ContactRowStatus(person: person, calculator: calculator, cadencesById: cadencesById),
+                groups: person.groupIds.compactMap { groupsById[$0] },
+                showsGroups: false,
+                isSelected: isSelecting ? selectionCoordinator.contains(person.id) : nil
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(isSelecting ? "Toggles selection" : "Opens contact details")
+        // Long press enters select mode with this person picked; the
+        // "Select" action gives VoiceOver the same path.
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                enterSelectMode(preselecting: person)
+            }
+        )
+        .accessibilityActions {
+            if !isSelecting {
+                Button("Select") {
+                    enterSelectMode(preselecting: person)
                 }
             }
         }
     }
 
-    // MARK: - Section Header
+    // MARK: - Actions
 
-    private func sectionHeader(letter: String) -> some View {
-        HStack {
-            Text(letter)
-                .font(DS.Typography.sectionLabel)
-                .foregroundStyle(DS.Colors.secondaryText)
-            Spacer()
+    private func toggleSelectMode() {
+        if selectionCoordinator.isSelectMode {
+            selectionCoordinator.exit()
+        } else {
+            selectionCoordinator.enter(origin: .people)
+            AnalyticsService.track("bulk_log.opened", parameters: ["origin": "people"])
         }
-        .padding(.vertical, DS.Spacing.xs)
-        .padding(.horizontal, DS.Spacing.xs)
-        .padding(.leading)
-        .padding(.trailing, 36)
-        .background(DS.Colors.paper)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(DS.Colors.rowSeparator)
-                .frame(height: 1)
+    }
+
+    private func enterSelectMode(preselecting person: Person) {
+        guard !selectionCoordinator.isSelectMode else { return }
+        selectionCoordinator.enter(origin: .people, preselect: person.id)
+    }
+
+    /// Same flow as Home's empty state (I15): find contacts not yet tracked,
+    /// then the picker, an access alert, or the "no new contacts" toast.
+    private func addContactsFromEmptyState() {
+        isFindingContacts = true
+        Task {
+            let count = await settingsViewModel.findNewContacts()
+            isFindingContacts = false
+            if count > 0 {
+                showNewContactsPicker = true
+            } else if settingsViewModel.contactAccessDenied {
+                showContactsSettingsAlert = true
+            } else if settingsViewModel.contactAccessLimited {
+                showLimitedAccessAlert = true
+            } else {
+                ToastCenter.shared.show(ContactAccessAlerts.noNewContactsMessage)
+            }
         }
-        .accessibilityLabel("Section \(letter)")
     }
 }
