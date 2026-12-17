@@ -33,6 +33,12 @@ struct Toast: Identifiable, Equatable, Sendable {
 
     var hasAction: Bool { actionTitle != nil }
 
+    /// P39: an error toast arriving gives the error haptic; a success toast
+    /// (its write already gave its own feedback) and a toast closing don't.
+    static func firesErrorHaptic(_ toast: Toast?) -> Bool {
+        toast?.kind == .error
+    }
+
     /// What VoiceOver hears when the toast appears: the message, then the action.
     var announcement: String {
         actionTitle.map { "\(message). \($0)" } ?? message
@@ -298,6 +304,10 @@ struct ToastHostModifier: ViewModifier {
             }
             // On the container, not inside the `if let`, so the exit animates too.
             .motion(Motion.standard, value: center.current?.id, fadeWhenReduced: true)
+            // Only the host that draws the toast plays its haptic (P39).
+            .sensoryFeedback(.error, trigger: center.current?.id) { _, _ in
+                center.isActiveHost(hostID) && Toast.firesErrorHaptic(center.current)
+            }
             .onAppear { center.registerHost(hostID) }
             .onDisappear { center.unregisterHost(hostID) }
     }

@@ -55,6 +55,11 @@ struct MainTabView: View {
         // The one tint (#446): ink, which `AccentColor` mirrors, so sheets
         // and alerts that don't inherit this environment match it too.
         .tint(DS.Colors.ink)
+        // One selection haptic for select taps on both tabs (P39, B13): here,
+        // not on each tab, since both tabs stay alive and watch one selection.
+        .sensoryFeedback(.selection, trigger: selectionCoordinator.selection) { _, _ in
+            SelectionCoordinator.firesSelectionHaptic(isSelectMode: selectionCoordinator.isSelectMode)
+        }
         .sheet(item: $selectedPerson) { person in
             NavigationStack {
                 PersonDetailView(person: person)

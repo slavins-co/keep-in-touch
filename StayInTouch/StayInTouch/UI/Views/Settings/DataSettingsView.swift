@@ -18,6 +18,8 @@ struct DataSettingsView: View {
     @State private var importPreview: ImportPreview?
     @State private var showImportErrorAlert = false
     @State private var importResultMessage = ""
+    /// Bumped when a file import finishes, for the success haptic (P39).
+    @State private var importSuccessCount = 0
     @State private var showExportFormatPicker = false
     @State private var showPostImportMatch = false
     @State private var postImportResult: ImportResult?
@@ -61,6 +63,7 @@ struct DataSettingsView: View {
                     importPreview = nil
                     Task {
                         let (result, matchSummary) = await viewModel.performFileImport(resolvedPreview)
+                        if result.importedAnything { importSuccessCount += 1 }
 
                         if let matchSummary {
                             postImportResult = result
@@ -100,6 +103,8 @@ struct DataSettingsView: View {
                 )
             }
         }
+        .sensoryFeedback(.error, trigger: showImportErrorAlert) { _, failed in failed }
+        .sensoryFeedback(.success, trigger: importSuccessCount)
         .alert("Import failed", isPresented: $showImportErrorAlert) {
             Button("OK", role: .cancel) {}
         } message: {

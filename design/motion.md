@@ -53,7 +53,7 @@ enum Motion {
 | VoiceOver | The postmark is hidden. The status lines change in place and carry the news. |
 | Interrupted | A tap or scroll during the landing goes through; the spring retargets. Opening the log sheet again mid-landing jumps the postmark to its end state. |
 
-Proposed, Round 2: everything in this table beyond H4's sentence. The phase A prototype is static, so the landing has no recording yet.
+Shipped in #473 (`PostmarkLanding` in `CancelledStampView.swift`; the hold in `PersonDetailViewModel.logTouchFromSheet`). Recordings are in the PR. The status lines wait for the same `onDismiss` (`shownStatusPerson`, a display snapshot). On the first-ever log the stamp slides to make room for its first ring, inside the same spring; after that it stays put.
 
 ## Flows
 
@@ -61,10 +61,10 @@ Proposed, Round 2: everything in this table beyond H4's sentence. The phase A pr
 
 | Flow | Motion | Job | Token | Reduce Motion | Status |
 |---|---|---|---|---|---|
-| Log from person detail | Log sheet closes, then the postmark lands; impact haptic at contact | Signature, feedback | `Motion.postmark` | Cross-fade, haptic stays | Proposed (today: success haptic, status lines change in place with a 0.2 s ease-out) |
+| Log from person detail | Log sheet closes, then the postmark lands; impact haptic at contact | Signature, feedback | `Motion.postmark` | Cross-fade, haptic stays | Today (#473); the status lines change in place with the landing |
 | Detail status lines after a log | Text changes in place, `numericText` | Feedback | `Motion.quick` | No animation | Today (#448) |
 | Quick action (Message, Call, FaceTime, Email) | The Undo toast arrives from the bottom, above the Log button; the postmark is in place on return | Feedback | `Motion.standard` | Opacity only | Today (#448, #452) |
-| Undo or delete the latest touch | Postmark swaps back | Continuity | `Motion.fade` | Same | Proposed |
+| Undo or delete the latest touch | Postmark swaps back | Continuity | `Motion.fade` | Same | Today (#473) |
 | Log from Home (swipe, context menu, VoiceOver action) | System swipe, log sheet, success haptic and toast at save; the list update waits for the sheet's `onDismiss`, then the row moves between sections and the headline count and days number change in place (`numericText`) | Continuity, feedback | System; `Motion.quick` for the move and numbers | `Motion.fade` cross-fade | Today (#474, P38) |
 | Bulk log commit | Sheet closes, success haptic, toast | Feedback | System | System | Today |
 | Enter and leave select mode | Commit bar (in `safeAreaBar`, above the tab bar) from the bottom with opacity; selection haptic | Continuity | `Motion.quick` | Opacity only | Today (#444, #448; the bar's new place since #457) |
