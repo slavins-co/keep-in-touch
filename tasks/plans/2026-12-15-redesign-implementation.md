@@ -197,7 +197,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 ### Stage G: close
 **Added during the run:**
 - #511, the Welcome title "Catch up more often." (Brad, 2026-12-17): ✅ merged #512 `dd05c62`, just before PR-28. Brad approved the icon before PR-28 merged.
-- Stage G drift fix: #514 (paywall glyph column, "Data & privacy", the Notifications footer period). Stage G close-out: #515 (this docs PR). Merge SHAs are recorded on the PRs.
+- Stage G drift fix: ✅ merged #514 `8e57593` (paywall glyph column, "Data & privacy", the Notifications footer period). Stage G close-out: #515, this docs PR; its merge SHA is on the PR.
 - Decision (Brad, 2026-12-17): "Contact unavailable" keeps the normal text colour, as shipped; DESIGN.md now says so.
 
 **Open for Brad:**
