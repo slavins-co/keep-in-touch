@@ -5,11 +5,27 @@
 
 import SwiftUI
 
-/// Sheet shown after the user commits a multi-person selection. The
-/// SelectedAvatarChips row at the top lets users correct mistakes
-/// without bouncing back to the picker; the body mirrors `LogTouchModal`
-/// (method / date / time-of-day / notes) so the muscle memory is
-/// identical between single- and bulk-log flows.
+/// The bulk log sheet's words (P15).
+enum BulkLogCopy {
+    /// A batch edit replaces the batch (I7), so it is titled as one.
+    static func title(isBatchEdit: Bool) -> String {
+        isBatchEdit ? "Edit this catch-up" : "Log a connection"
+    }
+
+    static func confirmTitle(isBatchEdit: Bool) -> String {
+        isBatchEdit ? "Save changes" : "Done"
+    }
+
+    static func peopleLabel(count: Int) -> String {
+        count == 1 ? "1 person" : "\(count) people"
+    }
+}
+
+/// Sheet shown after the user commits a multi-person selection (P15). The
+/// title leads the content, then the selected people as chips (each with a
+/// remove badge, so a mistake can be fixed without going back to the
+/// picker), then the same method, date, time of day and notes fields as
+/// `LogTouchModal`.
 struct BulkLogTouchModal: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -22,6 +38,8 @@ struct BulkLogTouchModal: View {
     var initialNotes: String = ""
     var initialDate: Date = Date()
     var initialTimeOfDay: TimeOfDay? = nil
+    /// True when this commit replaces the prior batch ("Forgot someone?").
+    let isBatchEdit: Bool
 
     /// Callback fires per Done. `(method, notes, date, timeOfDay, peopleIds)`.
     /// `peopleIds` reflects the current chip set (post any removals).
@@ -44,6 +62,7 @@ struct BulkLogTouchModal: View {
         initialNotes: String = "",
         initialDate: Date = Date(),
         initialTimeOfDay: TimeOfDay? = nil,
+        isBatchEdit: Bool = false,
         onSave: @escaping (TouchMethod, String?, Date, TimeOfDay?, [UUID]) -> Bool,
         onRemove: @escaping (UUID) -> Void
     ) {
@@ -52,6 +71,7 @@ struct BulkLogTouchModal: View {
         self.initialNotes = initialNotes
         self.initialDate = initialDate
         self.initialTimeOfDay = initialTimeOfDay
+        self.isBatchEdit = isBatchEdit
         self.onSave = onSave
         self.onRemove = onRemove
         _people = State(initialValue: people)
@@ -61,40 +81,55 @@ struct BulkLogTouchModal: View {
         _selectedTimeOfDay = State(initialValue: initialTimeOfDay)
     }
 
+    private var title: String { BulkLogCopy.title(isBatchEdit: isBatchEdit) }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                SelectedAvatarChips(people: people) { id in
-                    people.removeAll { $0.id == id }
-                    onRemove(id)
+            Form {
+                // The title leads the content (serif, wraps): "Edit this
+                // catch-up" beside "Save changes" truncates in the bar even
+                // at the default size.
+                Section {
+                    Text(title)
+                        .font(DS.Typography.statusHeadline)
+                        .foregroundStyle(DS.Colors.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
 
-                Form {
-                    TouchMethodPicker(selection: $selectedMethod)
-
-                    DatePicker("Date", selection: $touchDate, in: ...Date(), displayedComponents: .date)
-
-                    Picker("Time of day", selection: $selectedTimeOfDay) {
-                        Text("None").tag(TimeOfDay?.none)
-                        ForEach(TimeOfDay.allCases, id: \.self) { time in
-                            Text(time.rawValue).tag(TimeOfDay?.some(time))
-                        }
+                Section {
+                    SelectedAvatarChips(people: people) { id in
+                        people.removeAll { $0.id == id }
+                        onRemove(id)
                     }
+                    .listRowInsets(EdgeInsets())
+                } header: {
+                    Text(BulkLogCopy.peopleLabel(count: people.count))
+                        .font(DS.Typography.sectionLabel)
+                        .foregroundStyle(DS.Colors.secondaryText)
+                        .textCase(nil)
+                }
 
-                    TextField("Notes", text: $notes, axis: .vertical)
-                        .onChange(of: notes) { _, newValue in
-                            if newValue.count > 500 { notes = String(newValue.prefix(500)) }
-                        }
+                TouchTimeAndNotesFields(
+                    selectedTimeOfDay: $selectedTimeOfDay,
+                    notes: $notes
+                ) {
+                    TouchMethodPicker(selection: $selectedMethod)
+                    DatePicker("Date", selection: $touchDate, in: ...Date(), displayedComponents: .date)
                 }
             }
-            .navigationTitle(navigationTitle)
+            // Kept for VoiceOver and the app switcher; the bar stays empty.
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    Button(BulkLogCopy.confirmTitle(isBatchEdit: isBatchEdit)) {
                         let saved = onSave(
                             selectedMethod,
                             notes.isEmpty ? nil : notes,
@@ -104,6 +139,7 @@ struct BulkLogTouchModal: View {
                         )
                         if !saved { showSaveFailed = true }
                     }
+                    .fontWeight(.semibold)
                     .disabled(people.isEmpty)
                 }
             }
@@ -114,9 +150,5 @@ struct BulkLogTouchModal: View {
             Text("Your selection is still here. Try again.")
         }
         .presentationDetents([.medium, .large])
-    }
-
-    private var navigationTitle: String {
-        people.count == 1 ? "Log a connection" : "Log a connection (\(people.count))"
     }
 }
