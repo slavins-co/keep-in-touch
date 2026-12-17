@@ -38,6 +38,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     @Published private(set) var email: String?
     @Published private(set) var phoneNumbers: [ContactsFetcher.LabeledValue] = []
     @Published private(set) var emailAddresses: [ContactsFetcher.LabeledValue] = []
+    /// The Contacts fetch has succeeded (or there is no linked contact), so
+    /// a missing phone or email is known rather than not yet loaded (P18).
+    @Published private(set) var contactInfoFetched = false
     @Published var contactBirthday: Birthday?
     @Published var quickActionMessage: String?
     @Published var showPhonePicker = false
@@ -64,6 +67,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         if case .preview = mode { return true }
         return false
     }
+
+    /// Whether phone and email are known: previews carry theirs up front.
+    var contactInfoLoaded: Bool { isPreview || contactInfoFetched }
 
     init(
         person: Person,
@@ -134,6 +140,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             phoneNumbers = []
             emailAddresses = []
             contactBirthday = nil
+            contactInfoFetched = true
             return
         }
 
@@ -153,6 +160,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             phoneNumbers = info.phoneNumbers
             emailAddresses = info.emailAddresses
             contactBirthday = info.birthday.flatMap(Birthday.from(dateComponents:))
+            contactInfoFetched = true
             if person.contactUnavailable {
                 var updated = person
                 updated.contactUnavailable = false

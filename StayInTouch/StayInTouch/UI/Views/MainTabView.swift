@@ -9,11 +9,9 @@ struct MainTabView: View {
     @StateObject private var viewModel = HomeViewModel()
     @ObservedObject private var deepLinkRouter = DeepLinkRouter.shared
     @StateObject private var selectionCoordinator = SelectionCoordinator()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedPerson: Person?
     @State private var freshStartReason: FreshStartDetector.Reason?
     @State private var bulkLogState: BulkLogPresentation?
-    @State private var batchEditContext: BatchEditContext?
     @State private var recentGroups: [RecentGroup] = []
     @State private var paywallTrigger: PaywallTrigger?
     private let recentGroupsStore = RecentGroupsStore()
@@ -32,6 +30,7 @@ struct MainTabView: View {
                 )
                 // On the tab's content, so the toast sits above the tab bar.
                 .toastHost()
+                .selectionCommitBar(selectionCoordinator, onCommit: commitBulkLog)
             }
 
             Tab("Contacts", systemImage: "person.2", value: 1) {
@@ -42,6 +41,7 @@ struct MainTabView: View {
                     selectPerson: { selectedPerson = $0 }
                 )
                 .toastHost()
+                .selectionCommitBar(selectionCoordinator, onCommit: commitBulkLog)
             }
 
             Tab("Settings", systemImage: "gearshape", value: 2) {
@@ -55,27 +55,6 @@ struct MainTabView: View {
         // The one tint (#446): ink, which `AccentColor` mirrors, so sheets
         // and alerts that don't inherit this environment match it too.
         .tint(DS.Colors.ink)
-        .safeAreaInset(edge: .bottom) {
-            if selectionCoordinator.isSelectMode {
-                SelectionActionBar(
-                    count: selectionCoordinator.count,
-                    subtitle: batchEditSubtitle,
-                    onCancel: { selectionCoordinator.exit() },
-                    onCommit: { commitBulkLog() }
-                )
-                .transition(MotionPolicy.transition(edge: .bottom, reduceMotion: reduceMotion))
-            }
-        }
-        .motion(Motion.quick, value: selectionCoordinator.isSelectMode, fadeWhenReduced: true)
-        .onChange(of: selectionCoordinator.isSelectMode) { _, isOn in
-            // Any path that exits select mode — action-bar Cancel, the
-            // Home "Selecting" chip toggle, the Contacts "Select" header
-            // button, or post-commit cleanup — must drop the carry-
-            // forward `batchEditContext`. Centralizing the invalidation
-            // here keeps every exit site honest without coupling the
-            // coordinator to bulk-log state.
-            if !isOn { batchEditContext = nil }
-        }
         .sheet(item: $selectedPerson) { person in
             NavigationStack {
                 PersonDetailView(person: person)
@@ -178,7 +157,7 @@ struct MainTabView: View {
     // MARK: - Bulk Log
 
     /// Snapshot of the bulk-log sheet's pre-fill state. Created on every
-    /// commit (first pass or batch edit). When `batchEditContext` is set,
+    /// commit (first pass or batch edit). While editing a batch,
     /// the values carry forward from the prior pass.
     struct BulkLogPresentation: Identifiable {
         let id = UUID()
@@ -187,26 +166,6 @@ struct MainTabView: View {
         var notes: String = ""
         var date: Date = Date()
         var timeOfDay: TimeOfDay? = nil
-    }
-
-    /// State carried between commits in the "Forgot someone?" batch-edit
-    /// flow. Tapping the toast chip reopens the picker with the prior
-    /// people pre-selected; the user can freely add / remove people, and
-    /// the next commit reconciles against `priorEvents` (deleting events
-    /// for people who got removed, writing fresh events for everyone in
-    /// the new selection).
-    struct BatchEditContext {
-        /// The events committed in the previous pass, keyed by personId.
-        /// On reconcile, every one of these is deleted; new events are
-        /// written for whoever's in the final selection.
-        let priorEvents: [UUID: TouchEvent]
-        let method: TouchMethod
-        let notes: String
-        let date: Date
-        let timeOfDay: TimeOfDay?
-
-        var priorPersonIds: [UUID] { Array(priorEvents.keys) }
-        var priorEventIds: [UUID] { priorEvents.values.map(\.id) }
     }
 
     private func commitBulkLog() {
@@ -218,7 +177,7 @@ struct MainTabView: View {
         }
         let ids = Array(selectionCoordinator.selection)
         let people = ids.compactMap { dependencies.personRepository.fetch(id: $0) }
-        if let ctx = batchEditContext {
+        if let ctx = selectionCoordinator.batchEdit {
             // Editing an existing batch — pre-fill form values from the
             // prior pass so users don't retype.
             bulkLogState = BulkLogPresentation(
@@ -233,13 +192,6 @@ struct MainTabView: View {
         }
     }
 
-    /// Subtle subtitle on the action bar communicating that this commit
-    /// will modify the prior batch rather than create a fresh one.
-    private var batchEditSubtitle: String? {
-        guard batchEditContext != nil else { return nil }
-        return "Editing last batch"
-    }
-
     @ViewBuilder
     private func bulkLogSheet(for state: BulkLogPresentation) -> some View {
         BulkLogTouchModal(
@@ -248,7 +200,7 @@ struct MainTabView: View {
             initialNotes: state.notes,
             initialDate: state.date,
             initialTimeOfDay: state.timeOfDay,
-            isBatchEdit: batchEditContext != nil,
+            isBatchEdit: selectionCoordinator.isEditingBatch,
             onSave: { method, notes, date, timeOfDay, peopleIds in
                 handleBulkSave(
                     method: method,
@@ -279,7 +231,7 @@ struct MainTabView: View {
             personRepository: dependencies.personRepository,
             touchEventRepository: dependencies.touchEventRepository
         )
-        let editing = batchEditContext
+        let editing = selectionCoordinator.batchEdit
 
         do {
             let nextContext: BatchEditContext?
@@ -304,7 +256,7 @@ struct MainTabView: View {
                     "removed": String(result.removed),
                     "method": method.rawValue
                 ])
-                nextContext = Self.makeBatchEditContext(
+                nextContext = BatchEditContext.make(
                     from: result.writtenEvents,
                     method: method,
                     notes: notes,
@@ -328,7 +280,7 @@ struct MainTabView: View {
                     "count": String(result.touchEventsWritten),
                     "method": method.rawValue
                 ])
-                nextContext = Self.makeBatchEditContext(
+                nextContext = BatchEditContext.make(
                     from: result.writtenEvents,
                     method: method,
                     notes: notes,
@@ -370,17 +322,14 @@ struct MainTabView: View {
                 // Re-enter select mode with the FINAL group pre-selected
                 // — the user can now add or remove freely, and the next
                 // commit will reconcile against this batch.
-                batchEditContext = nextContext
                 bulkLogState = nil
-                selectionCoordinator.enter(origin: selectionCoordinator.origin)
-                selectionCoordinator.setSelection(nextContext.priorPersonIds)
+                selectionCoordinator.enterBatchEdit(nextContext)
             }
 
             // Fire only after the write succeeded (the catch below skips this).
             Haptics.success()
             bulkLogState = nil
-            // `batchEditContext` is cleared by the centralized onChange
-            // handler when isSelectMode flips to false on exit().
+            // exit() also drops the batch-edit context (I7).
             selectionCoordinator.exit()
             return true
         } catch {
@@ -389,30 +338,5 @@ struct MainTabView: View {
             // behind it), so typed notes and selection survive a retry.
             return false
         }
-    }
-
-    /// Pure helper: bundles up the just-written events + the current form
-    /// values into a `BatchEditContext` for the next round. Returns nil
-    /// when no events were written so the caller can short-circuit the
-    /// "Forgot?" affordance.
-    private static func makeBatchEditContext(
-        from events: [TouchEvent],
-        method: TouchMethod,
-        notes: String?,
-        date: Date,
-        timeOfDay: TimeOfDay?
-    ) -> BatchEditContext? {
-        guard !events.isEmpty else { return nil }
-        var priorEvents: [UUID: TouchEvent] = [:]
-        for event in events {
-            priorEvents[event.personId] = event
-        }
-        return BatchEditContext(
-            priorEvents: priorEvents,
-            method: method,
-            notes: notes ?? "",
-            date: date,
-            timeOfDay: timeOfDay
-        )
     }
 }

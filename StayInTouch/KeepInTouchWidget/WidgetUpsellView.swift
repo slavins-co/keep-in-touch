@@ -19,26 +19,26 @@ import WidgetKit
 // MARK: - System (small / medium)
 
 struct WidgetProUpsellView: View {
+    /// The widget's own name, so the locked placeholder says what it is (P31).
+    var title: String = "Birthdays"
+
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Image(systemName: "lock")
-                .font(.title2)
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.secondaryText)
-            Text("Keep In Touch Pro")
-                .font(.caption)
-                .fontWeight(.semibold)
+            Text(title)
+                .font(.system(.headline, design: .serif, weight: .semibold))
                 .foregroundStyle(.primary)
-                .multilineTextAlignment(.center)
-            Text("Unlock the full widget family")
-                .font(.caption2)
+                .widgetAccentable()
+            Text("With Pro")
+                .font(.footnote)
                 .foregroundStyle(Palette.secondaryText)
-                .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetURL(DeepLinkRoute.paywall.url())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Keep In Touch Pro. Unlock the full widget family.")
+        .accessibilityLabel("\(title), with Pro. Opens Keep In Touch Pro.")
     }
 }
 

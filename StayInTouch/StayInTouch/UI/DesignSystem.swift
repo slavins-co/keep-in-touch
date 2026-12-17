@@ -333,6 +333,8 @@ enum DS {
         static let xxl: CGFloat = 24
         static let xxxl: CGFloat = 32
         static let tapTarget: CGFloat = 44  // Apple HIG minimum tap target
+        /// Between person-detail blocks, and between its quick actions (DESIGN.md Spacing).
+        static let block: CGFloat = 28
         /// Settings menu row height — slightly taller than `tapTarget` so the
         /// row has visual breathing room around its content. **48px is
         /// intentional and not the same as `tapTarget` (44)** — see PR #312
