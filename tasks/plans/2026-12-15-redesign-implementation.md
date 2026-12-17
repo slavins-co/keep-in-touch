@@ -67,7 +67,7 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
   - VoiceOver keeps the section word.
 - **Notification bodies don't repeat the title:**
   - "Time to catch up with %@."
-  - "Reach out to %@."
+  - "Time to reach out to %@." (since #492; "Reach out to %@." repeated the title)
   - With names hidden: "Time to reach out to someone."
 
 ## Detailed plan

@@ -299,7 +299,7 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 
 | Notification | Title | Body | Names hidden (I41) |
 |---|---|---|---|
-| Past due, one person | "Reach out" | "Time to catch up with %@." or "Reach out to %@." | "Time to reach out to someone." |
+| Past due, one person | "Reach out" | "Time to catch up with %@." or "Time to reach out to %@." | "Time to reach out to someone." |
 | Past due, several | "Reach out" | "%d people are due, including %@." | "%d people are due." |
 | Due today; due soon | "Due today"; "Coming up" | the same bodies | the same |
 | Combined; weekly digest | "Your connections today"; "Your week in touch" | the same bodies | the same |

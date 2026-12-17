@@ -409,6 +409,21 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertEqual(DailyNotificationType.dueSoon.title, "Coming up")
     }
 
+    func testDailyBodies_neverRepeatTheTitle() {
+        let titles: [DailyNotificationType] = [.overdue, .dueToday, .dueSoon]
+        let bodies = NotificationScheduler.singlePersonTemplates.map { String(format: $0, "Kate") }
+            + NotificationScheduler.multiPersonTemplates.map { String(format: $0, 3, "Kate") }
+            + NotificationScheduler.privateSinglePersonTemplates
+            + NotificationScheduler.privateMultiPersonTemplates.map { String(format: $0, 3) }
+        for body in bodies {
+            for type in titles {
+                XCTAssertFalse(body.lowercased().hasPrefix(type.title.lowercased()),
+                               "Body repeats the \"\(type.title)\" title: \(body)")
+            }
+        }
+        XCTAssertTrue(NotificationScheduler.singlePersonTemplates.contains("Time to reach out to %@."))
+    }
+
     func testTemplates_plainShortAndTrue() {
         let longName = "Katherine Bellweather"
         let named = NotificationScheduler.singlePersonTemplates

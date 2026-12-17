@@ -19,7 +19,7 @@ final class NotificationScheduler {
     // characters. Every named template has a nameless one for hidden names (I41).
     static let singlePersonTemplates: [String] = [
         "Time to catch up with %@.",
-        "Reach out to %@.",
+        "Time to reach out to %@.",
     ]
 
     static let multiPersonTemplates: [String] = [
