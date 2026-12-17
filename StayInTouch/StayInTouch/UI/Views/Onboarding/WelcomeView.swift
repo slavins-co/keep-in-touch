@@ -14,7 +14,7 @@ struct WelcomeView: View {
 
     var body: some View {
         OnboardingStepLayout(
-            title: "Whose turn is it to reach out?",
+            title: "Catch up more often.",
             message: "Remember to reach out to the people who matter. All of it stays on this phone.",
             showsAppName: true
         ) {

@@ -202,7 +202,7 @@ struct ContactsListView: View {
     ) -> some View {
         Button {
             if isSelecting {
-                selectionCoordinator.toggleWithHaptic(person.id)
+                selectionCoordinator.toggle(person.id)
             } else {
                 selectPerson(person)
             }

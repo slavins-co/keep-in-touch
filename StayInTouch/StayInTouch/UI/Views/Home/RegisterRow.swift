@@ -58,6 +58,7 @@ struct RegisterRow: View {
                         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     Text(rowStatus.daysSinceLastTouchText)
                         .font(DS.Typography.meta)
+                        .contentTransition(.numericText())
                         .foregroundStyle(DS.Colors.secondaryText)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -165,6 +166,8 @@ struct RegisterRow: View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(rowStatus.daysColumnText)
                 .font(DS.Typography.daysNumber)
+                // Changes in place after a log (P38, motion.md rule 7).
+                .contentTransition(.numericText())
             Text("days")
                 .font(DS.Typography.daysLabel)
         }

@@ -223,6 +223,11 @@ struct ImportResult {
     let totalPeople: Int
     let cadencesCreated: Int
     let groupsCreated: Int
+
+    /// P39: the success haptic plays only when the import wrote something.
+    var importedAnything: Bool {
+        totalPeople > 0 || cadencesCreated > 0 || groupsCreated > 0
+    }
 }
 
 struct ContactMatchSummary {
