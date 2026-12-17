@@ -86,20 +86,6 @@ extension WidgetDataProvider.Snapshot {
     static let allCaughtUp = WidgetDataProvider.Snapshot(overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: true, hasLoggedTouch: true, trackedCount: 5, themeOverride: nil, upcomingBirthdays: [], birthdaysFillWidget: true)
 }
 
-extension WidgetPersonStatus {
-    /// Color of the due words. Lives here (widget target) because `Color`
-    /// is SwiftUI; the textual helpers are in `Shared/WidgetDataProvider.swift`
-    /// so non-SwiftUI consumers (`AccessoryWidgetLogic`, tests) can reach them.
-    /// Brick only on past-due words, due today included (#446); never on a
-    /// count or a ring.
-    var dueWordsColor: Color {
-        switch self {
-        case .overdue: return Palette.pastDue
-        case .dueSoon: return Palette.secondaryText
-        }
-    }
-}
-
 // MARK: - Entry view
 
 struct OverdueWidgetEntryView: View {
@@ -161,259 +147,149 @@ extension View {
 
 // MARK: - Small widget
 
+/// Up to 2 rows (P31): the at-risk people, then a birthday cohort when the
+/// setting fills free rows. At accessibility sizes one person, no stamp.
+/// The tap opens the one person, or the overview when several are at risk
+/// or the row is a shared birthday (I49).
 struct SmallWidgetView: View {
     let snapshot: WidgetDataProvider.Snapshot
 
-    /// The soonest-day birthday cohort to surface, when the setting is on.
-    private var birthdayCohort: BirthdayCohort? {
-        guard snapshot.birthdaysFillWidget else { return nil }
-        return WidgetDataProvider.soonestBirthdayCohort(from: snapshot.upcomingBirthdays)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
+    private var rowLimit: Int { isAccessibilitySize ? 1 : WidgetMetrics.smallRows }
+
+    private var birthdayCohorts: [BirthdayCohort] {
+        guard snapshot.birthdaysFillWidget else { return [] }
+        let free = max(0, rowLimit - snapshot.featured.count)
+        return Array(WidgetDataProvider.birthdayCohortsByDay(from: snapshot.upcomingBirthdays).prefix(free))
+    }
+
+    private var rows: [WidgetRowContent] {
+        snapshot.featured.prefix(rowLimit).map(WidgetRowContent.init(person:))
+            + birthdayCohorts.map(WidgetRowContent.init(cohort:))
+    }
+
+    private var tapURL: URL {
+        let atRisk = snapshot.overdueCount + snapshot.dueSoonCount
+        if let first = snapshot.featured.first {
+            return atRisk == 1 && birthdayCohorts.isEmpty
+                ? DeepLinkRoute.person(first.id).url()
+                : DeepLinkRoute.overdue.url()
+        }
+        if birthdayCohorts.count == 1, let cohort = birthdayCohorts.first {
+            return cohort.tapURL
+        }
+        return DeepLinkRoute.overdue.url()
     }
 
     var body: some View {
         Group {
-            if let first = snapshot.featured.first {
-                atRiskLayout(first)
-                    .widgetURL(DeepLinkRoute.overdue.url())
-            } else if let cohort = birthdayCohort {
-                birthdayLayout(cohort)
-                    .widgetURL(cohort.tapURL)
-            } else {
+            if rows.isEmpty {
                 EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
-                    .widgetURL(DeepLinkRoute.overdue.url())
-            }
-        }
-    }
-
-    private func atRiskLayout(_ first: OverduePerson) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top) {
-                if snapshot.overdueCount > 0 {
-                    Text("\(snapshot.overdueCount)")
-                        .font(.system(size: 40, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                    Spacer()
-                    countLabelStack("overdue")
-                } else {
-                    Text("\(snapshot.dueSoonCount)")
-                        .font(.system(size: 40, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                    Spacer()
-                    countLabelStack("due soon")
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        WidgetRowView(content: row, compact: true, showsStamp: !isAccessibilitySize)
+                    }
+                    Spacer(minLength: 0)
                 }
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                StampView(initials: first.initials, colorHex: first.avatarColorHex, width: StampSize.widget.base)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(first.displayName)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                    Text(first.status.shortSubtitle)
-                        .font(.caption2)
-                        .foregroundStyle(first.status.dueWordsColor)
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    /// The count's trailing label, badged with a cake glyph when a birthday
-    /// is within the window (the small widget can't list it, so the badge
-    /// signals "tap through, a birthday is coming").
-    private func countLabelStack(_ text: String) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            if birthdayCohort != nil {
-                Image(systemName: "birthday.cake")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.secondaryText)
-            }
-            Text(text)
-                .font(.caption2)
-                .foregroundStyle(Palette.secondaryText)
-        }
-        .padding(.top, 12)
-    }
-
-    private func birthdayLayout(_ cohort: BirthdayCohort) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top) {
-                Image(systemName: "birthday.cake")
-                    .font(.system(size: 32))
-                    .foregroundStyle(Palette.secondaryText)
-                Spacer()
-                Text(cohort.primary.countdownLabel.lowercased())
-                    .font(.caption2)
-                    .foregroundStyle(Palette.secondaryText)
-                    .padding(.top, 8)
-            }
-            Spacer(minLength: 0)
-            // Stamps on their own line, as in BirthdaySmallView: three
-            // stamps side by side (they never overlap) would squeeze the name.
-            BirthdayCohortStamps(cohort: cohort)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(cohort.smallWidgetName)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-                Text("birthday")
-                    .font(.caption2)
-                    .foregroundStyle(Palette.secondaryText)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .widgetURL(tapURL)
+        .dynamicTypeSize(...WidgetMetrics.typeCap)
     }
 }
 
 // MARK: - Medium widget
 
+/// Up to 3 rows, 2 at accessibility sizes (P31). No header, count or chips:
+/// the rows are the content. Each row links to its person; a shared
+/// birthday links to the overview (I49).
 struct MediumWidgetView: View {
     let snapshot: WidgetDataProvider.Snapshot
 
-    /// Birthdays that back-fill the empty rows below the at-risk list, gated by
-    /// the user's setting and grouped by day. Each free row shows one day's
-    /// cohort ("Daniel +2 · Birthday tomorrow", stacked avatars) so a single
-    /// leftover slot conveys everyone whose birthday lands that day.
-    ///
-    /// We deliberately do NOT exclude people already shown as at-risk: the
-    /// cohort is a "birthdays that day" group (a different fact than the SLA
-    /// rows), so its count must reflect *all* same-day birthdays. Filtering out
-    /// a featured person both undercounted the badge and, when that person was
-    /// the only one on the soonest day, skipped the cohort to a later day with
-    /// the wrong names.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var rowLimit: Int {
+        dynamicTypeSize.isAccessibilitySize ? WidgetMetrics.mediumRowsAtAccessibilitySizes : WidgetMetrics.mediumRows
+    }
+
+    private var people: [OverduePerson] { Array(snapshot.featured.prefix(rowLimit)) }
+
+    /// Birthdays back-fill the free rows, one day's cohort per row. People
+    /// already listed as at risk are not excluded: a cohort counts everyone
+    /// whose birthday lands that day (#329).
     private var birthdayCohorts: [BirthdayCohort] {
         guard snapshot.birthdaysFillWidget else { return [] }
-        let freeRows = max(0, WidgetDataProvider.maxFeaturedPeople - snapshot.featured.count)
-        guard freeRows > 0 else { return [] }
-        return Array(WidgetDataProvider.birthdayCohortsByDay(from: snapshot.upcomingBirthdays).prefix(freeRows))
+        let free = max(0, rowLimit - people.count)
+        guard free > 0 else { return [] }
+        return Array(WidgetDataProvider.birthdayCohortsByDay(from: snapshot.upcomingBirthdays).prefix(free))
     }
 
     var body: some View {
-        if snapshot.featured.isEmpty && birthdayCohorts.isEmpty {
-            EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
-                .widgetURL(DeepLinkRoute.overdue.url())
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(headerText)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Palette.secondaryText)
-                    Spacer()
-                }
-                VStack(spacing: 8) {
-                    ForEach(snapshot.featured, id: \.id) { person in
+        Group {
+            if people.isEmpty && birthdayCohorts.isEmpty {
+                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
+                    .widgetURL(DeepLinkRoute.overdue.url())
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(people, id: \.id) { person in
                         Link(destination: DeepLinkRoute.person(person.id).url()) {
-                            personRow(person)
+                            WidgetRowView(content: WidgetRowContent(person: person))
                         }
                     }
                     ForEach(birthdayCohorts, id: \.primary.id) { cohort in
                         Link(destination: cohort.tapURL) {
-                            birthdayCohortRow(cohort)
+                            WidgetRowView(content: WidgetRowContent(cohort: cohort))
                         }
                     }
-                    if snapshot.featured.count + birthdayCohorts.count < WidgetDataProvider.maxFeaturedPeople {
-                        Spacer(minLength: 0)
-                    }
+                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-    }
-
-    private var headerText: String {
-        let overdue = snapshot.overdueCount
-        let dueSoon = snapshot.dueSoonCount
-        switch (overdue, dueSoon) {
-        case (0, 0): return "Upcoming birthdays"
-        case (0, _): return "\(dueSoon) due soon"
-        case (_, 0): return "\(overdue) overdue"
-        default: return "\(overdue) overdue · \(dueSoon) due soon"
-        }
-    }
-
-    private func birthdayCohortRow(_ cohort: BirthdayCohort) -> some View {
-        HStack(spacing: StampSpacing.toTextInChips) {
-            BirthdayCohortStamps(cohort: cohort)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(cohort.smallWidgetName)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text("Birthday \(cohort.primary.countdownLabel)")
-                    .font(.caption2)
-                    .foregroundStyle(Palette.secondaryText)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "birthday.cake")
-                .font(.system(size: 14))
-                .foregroundStyle(Palette.secondaryText)
-        }
-        .contentShape(Rectangle())
-    }
-
-    private func personRow(_ person: OverduePerson) -> some View {
-        HStack(spacing: StampSpacing.toTextInChips) {
-            StampView(initials: person.initials, colorHex: person.avatarColorHex, width: StampSize.widget.base)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(person.displayName)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text(person.status.subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(person.status.dueWordsColor)
-            }
-            Spacer(minLength: 0)
-            GroupChip(name: person.groupName, colorHex: person.groupColorHex)
-        }
-        .contentShape(Rectangle())
-    }
-}
-
-private struct GroupChip: View {
-    let name: String
-    let colorHex: String?
-
-    var body: some View {
-        // The group's color is user data, shown only as a dot; the name is
-        // sentence case at caption2 (11 pt), never tracked caps (#447).
-        HStack(spacing: 4) {
-            if let colorHex {
-                Circle()
-                    .fill(Color(hex: colorHex))
-                    .frame(width: 6, height: 6)
-            }
-            Text(name)
-                .font(.caption2)
-                .foregroundStyle(Palette.secondaryText)
-                .lineLimit(1)
-        }
+        .dynamicTypeSize(...WidgetMetrics.typeCap)
     }
 }
 
 // MARK: - Empty state
 
+/// Leading words, no glyph (P31). "All caught up." only once someone has a
+/// logged touch (I27); otherwise neutral.
 struct EmptyStateView: View {
     let hasTrackedPeople: Bool
     var hasLoggedTouch: Bool = false
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var headline: String {
+        guard hasTrackedPeople else { return "Add someone to track" }
+        return hasLoggedTouch ? WidgetDataProvider.caughtUpTitle : "No one is due yet"
+    }
+
+    /// The second sentence: only for caught up, and not at accessibility sizes.
+    private var detail: String? {
+        guard hasTrackedPeople, hasLoggedTouch, !dynamicTypeSize.isAccessibilitySize else { return nil }
+        return WidgetDataProvider.caughtUpDetail
+    }
+
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: hasTrackedPeople ? "hand.wave" : "person.crop.circle.badge.plus")
-                .font(.title)
-                .foregroundStyle(Palette.secondaryText)
-            Text(WidgetDataProvider.emptyStateMessage(hasTrackedPeople: hasTrackedPeople, hasLoggedTouch: hasLoggedTouch))
-                .font(.caption)
-                .fontWeight(.medium)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Palette.secondaryText)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(headline)
+                .font(.system(.headline, design: .serif, weight: .semibold))
+                .foregroundStyle(.primary)
+                .widgetAccentable()
+            if let detail {
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+            }
         }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .combine)
+        .dynamicTypeSize(...WidgetMetrics.typeCap)
     }
 }
 
@@ -431,7 +307,7 @@ struct OverdueWidget: Widget {
             OverdueWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("Keep In Touch")
-        .description("People from a selected group who are overdue for a reach-out.")
+        .description("People from a selected group who are past due for a reach-out.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

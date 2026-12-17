@@ -174,11 +174,11 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | E-4 #458 | Contacts tab and pickers | P30 | L | PR-14 | PR-12 |
 | E-5 #459 | Log sheet and method picker | P14 | M | PR-15 ✅ merged #498 `03e241a` | D-1 |
 | E-6 #460 | Bulk log sheet | P15 | M | PR-15 ✅ merged #498 `03e241a` | E-5 (same PR); corner X |
-| E-7 #461 | Detail title block and status | P17 | L | PR-16 | D-4 |
-| E-8 #462 | Detail actions, "For next time" and the ledger | P18, P19 | M | PR-16 | E-7 (same PR) |
+| E-7 #461 | Detail title block and status | P17 | L | PR-16 ✅ merged #502 `810e964` | D-4 |
+| E-8 #462 | Detail actions, "For next time" and the ledger | P18, P19 | M | PR-16 ✅ merged #502 `810e964` | E-7 (same PR) |
 | E-9 #463 | Contact Settings sheet | P20 | L | PR-17 ✅ merged #490 `99fbb24` | PR-10 |
 | E-10 #464 | Onboarding step layout | P22 | L | PR-18 ✅ merged #495 `e6fb99f` | D-1; disclosure footnote (Q4) |
-| E-11 #465 | Onboarding choice steps and fresh start | P23, P13 | M | PR-19 | PR-18; device check after merge: the picker pill |
+| E-11 #465 | Onboarding choice steps and fresh start | P23, P13 | M | PR-19 ✅ merged #504 `db9015e` | PR-18; device check after merge: the picker pill |
 | E-12 #466 | Paywall | P24 | M | PR-20 ✅ merged #491 `8fb7762` | B-4, B-7, C-1, C-2 (pinned block) |
 | E-13 #467 | Settings restyle, Reset gets its own section | P25, P26 | M | PR-21 | D-2, PR-10 |
 | E-14 #468 | Manage lists | P28 | M | PR-21 | PR-10, B-3 |
