@@ -172,8 +172,8 @@ All of Brad's Round 2 rulings are in, and every saved ruling matches the recomme
 | E-2 #456 | Home top and empty states | P9, P11 | M | PR-12 | E-1 (same PR) |
 | E-3 #457 | Select mode and the bulk bar | P12 | M | PR-13 | PR-12; stamp chips per the spacing section, corner X |
 | E-4 #458 | Contacts tab and pickers | P30 | L | PR-14 | PR-12 |
-| E-5 #459 | Log sheet and method picker | P14 | M | PR-15 | D-1 |
-| E-6 #460 | Bulk log sheet | P15 | M | PR-15 | E-5 (same PR); corner X |
+| E-5 #459 | Log sheet and method picker | P14 | M | PR-15 ✅ merged #498 `03e241a` | D-1 |
+| E-6 #460 | Bulk log sheet | P15 | M | PR-15 ✅ merged #498 `03e241a` | E-5 (same PR); corner X |
 | E-7 #461 | Detail title block and status | P17 | L | PR-16 | D-4 |
 | E-8 #462 | Detail actions, "For next time" and the ledger | P18, P19 | M | PR-16 | E-7 (same PR) |
 | E-9 #463 | Contact Settings sheet | P20 | L | PR-17 ✅ merged #490 `99fbb24` | PR-10 |
