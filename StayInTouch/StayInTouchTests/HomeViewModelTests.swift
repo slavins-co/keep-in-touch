@@ -462,4 +462,65 @@ final class HomeViewModelTests: XCTestCase {
         )
         XCTAssertFalse(mixed.isEveryonePaused)
     }
+    // MARK: - Filter line and groups line (P9, P10)
+
+    private func makeFilterViewModel() -> (HomeViewModel, cadenceId: UUID, groupId: UUID) {
+        let cadenceId = UUID()
+        let groupId = UUID()
+        let now = Date()
+        let cadence = Cadence(id: cadenceId, name: "Monthly", frequencyDays: 30, warningDays: 5, colorHex: nil,
+                              isDefault: true, sortOrder: 0, createdAt: now, modifiedAt: now)
+        let group = Group(id: groupId, name: "Friend", colorHex: "#0A84FF", sortOrder: 0, createdAt: now, modifiedAt: now)
+        let vm = HomeViewModel(
+            personRepository: InMemoryPersonRepository(people: [
+                makePerson(name: "Kate", cadenceId: cadenceId, groupIds: [groupId])
+            ]),
+            cadenceRepository: InMemoryCadenceRepository(cadences: [cadence]),
+            groupRepository: InMemoryGroupRepository(groups: [group]),
+            settingsRepository: InMemorySettingsRepository()
+        )
+        return (vm, cadenceId, groupId)
+    }
+
+    func testFilterSummary_nilWithNoFilter() {
+        let (vm, _, _) = makeFilterViewModel()
+        XCTAssertNil(vm.filterSummary)
+    }
+
+    func testFilterSummary_cadenceOnly() {
+        let (vm, cadenceId, _) = makeFilterViewModel()
+        vm.selectedCadenceId = cadenceId
+        XCTAssertEqual(vm.filterSummary, "Showing Monthly")
+    }
+
+    func testFilterSummary_groupOnly() {
+        let (vm, _, groupId) = makeFilterViewModel()
+        vm.selectedGroupId = groupId
+        XCTAssertEqual(vm.filterSummary, "Showing Friend")
+    }
+
+    func testFilterSummary_cadenceThenGroup() {
+        let (vm, cadenceId, groupId) = makeFilterViewModel()
+        vm.selectedCadenceId = cadenceId
+        vm.selectedGroupId = groupId
+        XCTAssertEqual(vm.filterSummary, "Showing Monthly, Friend")
+    }
+
+    func testShowsRowGroups_whileSearchingOrFilteringByGroup() {
+        let (vm, cadenceId, groupId) = makeFilterViewModel()
+        XCTAssertFalse(vm.showsRowGroups)
+
+        vm.selectedCadenceId = cadenceId
+        XCTAssertFalse(vm.showsRowGroups, "A frequency filter alone doesn't explain a match by group")
+
+        vm.selectedGroupId = groupId
+        XCTAssertTrue(vm.showsRowGroups)
+
+        vm.clearFilters()
+        vm.searchText = "friend"
+        XCTAssertTrue(vm.showsRowGroups)
+
+        vm.searchText = "   "
+        XCTAssertFalse(vm.showsRowGroups)
+    }
 }

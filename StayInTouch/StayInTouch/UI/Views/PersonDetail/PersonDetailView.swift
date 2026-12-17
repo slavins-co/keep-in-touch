@@ -339,7 +339,7 @@ struct PersonDetailView: View {
     private func sheetContent(for sheet: PersonDetailSheet) -> some View {
         switch sheet {
         case .logTouch:
-            LogTouchModal { method, notes, date, timeOfDay in
+            LogTouchModal(person: viewModel.person) { method, notes, date, timeOfDay in
                 // Close only after a successful save; otherwise the sheet stays
                 // open with the typed notes and says so (#369).
                 guard viewModel.logTouch(method: method, notes: notes, date: date, timeOfDay: timeOfDay) else {
@@ -350,7 +350,7 @@ struct PersonDetailView: View {
                 return true
             }
         case .editTouch(let touch):
-            EditTouchModal(touch: touch, onSave: { method, notes, timeOfDay in
+            EditTouchModal(person: viewModel.person, touch: touch, onSave: { method, notes, timeOfDay in
                 viewModel.updateTouch(touch, method: method, notes: notes, timeOfDay: timeOfDay); closeSheet()
             }, onDelete: { viewModel.deleteTouch(touch); closeSheet() })
         case .changeCadence:

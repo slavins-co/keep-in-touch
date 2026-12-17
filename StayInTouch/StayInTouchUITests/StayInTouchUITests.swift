@@ -28,13 +28,14 @@ final class KeepInTouchUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        // Smoke check: app should render either onboarding or home.
-        let keepInTouchTitle = app.staticTexts["Keep In Touch"]
+        // Smoke check: app should render either onboarding or home. Home has
+        // no visible title since #456, so the Home tab button stands in for it.
+        let homeTab = app.tabBars.buttons["Home"]
         let getStartedButton = app.buttons["Get started"]
         let contactsPowerText = app.staticTexts["Contacts Power the App"]
 
         XCTAssertTrue(
-            keepInTouchTitle.waitForExistence(timeout: 5) ||
+            homeTab.waitForExistence(timeout: 5) ||
             getStartedButton.waitForExistence(timeout: 5) ||
             contactsPowerText.waitForExistence(timeout: 5)
         )

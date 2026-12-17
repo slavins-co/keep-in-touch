@@ -26,26 +26,15 @@ struct ContactsRequiredView: View {
                 ? "Your list starts from Contacts. Turn on access in Settings, or try sample data first."
                 : "Your list starts from Contacts. Allow access, or try it with sample data first."
         ) {
-            OnboardingHeroSymbol(systemName: "person.crop.rectangle.stack")
-        } actions: {
-            Button {
+            OnboardingStepStamp()
+        } secondary: {
+            // Both are real paths, not disabled-looking: ink plain buttons.
+            OnboardingSecondaryButton(title: "Try with sample data", action: continueWithSampleData)
+            OnboardingSecondaryButton(title: "Continue without contacts", action: viewModel.continueWithoutContacts)
+        } primary: {
+            OnboardingPrimaryButton(title: needsSettings ? "Open Settings" : "Allow access") {
                 primaryAction(needsSettings: needsSettings)
-            } label: {
-                OnboardingPrimaryLabel(title: needsSettings ? "Open Settings" : "Allow access")
             }
-            .buttonStyle(.borderedProminent)
-            .onInkProminentLabel()
-
-            Button(action: continueWithSampleData) {
-                OnboardingSecondaryLabel(title: "Try with sample data")
-            }
-            .buttonStyle(.borderless)
-
-            Button(action: viewModel.continueWithoutContacts) {
-                OnboardingSecondaryLabel(title: "Continue without contacts")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(DS.Colors.secondaryText)
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }

@@ -107,21 +107,63 @@ final class ContactRowStatusTests: XCTestCase {
         XCTAssertEqual(text(365), "Last in touch over a year ago")
     }
 
+    // MARK: - Days column (P10, I27)
+
+    func test_daysColumn_countsDaysSinceLastLogged() {
+        let row = make(status: .overdue, daysUntilDue: -3, daysSinceLogged: 9)
+        XCTAssertEqual(row.daysSinceLogged, 9)
+        XCTAssertEqual(row.daysColumnText, "9")
+    }
+
+    func test_daysColumn_threeDigitsAndZero() {
+        XCTAssertEqual(make(status: .overdue, daysUntilDue: -90, daysSinceLogged: 120).daysColumnText, "120")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 7, daysSinceLogged: 0).daysColumnText, "0")
+    }
+
+    func test_daysColumn_nothingLogged_isEnDash() {
+        let row = make(status: .onTrack, daysUntilDue: 10, daysSinceLogged: nil)
+        XCTAssertNil(row.daysSinceLogged)
+        XCTAssertEqual(row.daysColumnText, "\u{2013}")
+    }
+
+    func test_daysColumn_fromPerson_usesLastTouchAtOnly() {
+        let calendar = Calendar.current
+        let now = Date()
+        let cadenceId = UUID()
+        let cadence = Cadence(id: cadenceId, name: "Monthly", frequencyDays: 30, warningDays: 5, colorHex: nil,
+                              isDefault: true, sortOrder: 0, createdAt: now, modifiedAt: now)
+        let logged = TestFactory.makePerson(
+            name: "Kate", cadenceId: cadenceId,
+            lastTouchAt: calendar.date(byAdding: .day, value: -9, to: now)
+        )
+        let calculator = FrequencyCalculator(referenceDate: now)
+        XCTAssertEqual(ContactRowStatus(person: logged, calculator: calculator, cadencesById: [cadenceId: cadence]).daysColumnText, "9")
+
+        let neverLogged = TestFactory.makePerson(name: "Ann", cadenceId: cadenceId, lastTouchAt: nil)
+        XCTAssertEqual(ContactRowStatus(person: neverLogged, calculator: calculator, cadencesById: [cadenceId: cadence]).daysColumnText, "\u{2013}")
+    }
+
+    func test_daysSinceLastTouchLine_forAccessibilitySizes() {
+        XCTAssertEqual(make(status: .overdue, daysUntilDue: -3, daysSinceLogged: 9).daysSinceLastTouchText, "9 days since last touch")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: 1).daysSinceLastTouchText, "1 day since last touch")
+        XCTAssertEqual(make(status: .onTrack, daysUntilDue: 9, daysSinceLogged: nil).daysSinceLastTouchText, "Not logged yet")
+    }
+
     // MARK: - AX layout switch
 
-    func test_stackedLayout_fromXXLargeUp() {
-        XCTAssertFalse(ContactCard.usesStackedLayout(for: .large))
-        XCTAssertFalse(ContactCard.usesStackedLayout(for: .xLarge))
-        XCTAssertTrue(ContactCard.usesStackedLayout(for: .xxLarge))
-        XCTAssertTrue(ContactCard.usesStackedLayout(for: .xxxLarge))
-        XCTAssertTrue(ContactCard.usesStackedLayout(for: .accessibility1))
-        XCTAssertTrue(ContactCard.usesStackedLayout(for: .accessibility5))
+    func test_stackedLayout_atAccessibilitySizesOnly() {
+        XCTAssertFalse(RegisterRow.usesStackedLayout(for: .large))
+        XCTAssertFalse(RegisterRow.usesStackedLayout(for: .xLarge))
+        XCTAssertFalse(RegisterRow.usesStackedLayout(for: .xxLarge))
+        XCTAssertFalse(RegisterRow.usesStackedLayout(for: .xxxLarge))
+        XCTAssertTrue(RegisterRow.usesStackedLayout(for: .accessibility1))
+        XCTAssertTrue(RegisterRow.usesStackedLayout(for: .accessibility5))
     }
 
     // MARK: - VoiceOver
 
     func test_accessibilityLabel_combinesNameLastTalkedAndDue() {
-        let label = ContactCard.accessibilityLabel(
+        let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
             nickname: nil,
             isSelected: nil,
@@ -133,7 +175,7 @@ final class ContactRowStatusTests: XCTestCase {
     }
 
     func test_accessibilityLabel_pastDueRowKeepsReachOut() {
-        let label = ContactCard.accessibilityLabel(
+        let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
             nickname: nil,
             isSelected: nil,
@@ -145,7 +187,7 @@ final class ContactRowStatusTests: XCTestCase {
     }
 
     func test_accessibilityLabel_includesBirthdayNicknameAndGroups() {
-        let label = ContactCard.accessibilityLabel(
+        let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
             nickname: "Sam",
             isSelected: true,
