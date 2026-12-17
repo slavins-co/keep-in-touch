@@ -74,7 +74,7 @@ Proposed, Round 2: everything in this table beyond H4's sentence. The phase A pr
 | Onboarding step to step | System navigation push under one progress bar, which sits over the stack and fills in place | Continuity | System push; `Motion.quick` for the bar | System push; the bar jumps | Today (#448) |
 | Onboarding root swap after import | The stack is rebuilt with notifications as its root: cross-fade | Continuity | `Motion.fade` | Same | Today |
 | Onboarding to Home | The bar fills, then the root cross-fades to Home once `withAnimation(Motion.standard, completionCriteria: .logicallyComplete)` completes | Continuity | `Motion.standard` | `Motion.fade` | Today (#448; before, a 0.2 s ease-out after a `Task.sleep`) |
-| Onboarding finish | Success haptic, symbol replace | Feedback | System | `.symbolEffectsRemoved(reduceMotion)` | Today |
+| Onboarding finish | Success haptic when notifications were granted; while the import and finish run, the button is a disabled capsule with a spinner and "Finishing setup" (the arrow and its checkmark replace are gone, P22) | Feedback | System | Same | #464 |
 | Paywall purchase | Success haptic when Pro turns on | Feedback | none | none | Today |
 | Pull to refresh | System `refreshable` | Feedback | System | System | Today |
 | Swipe actions, context menus | System | Feedback | System | System | Today |
