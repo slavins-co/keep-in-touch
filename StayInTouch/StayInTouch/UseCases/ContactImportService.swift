@@ -142,7 +142,7 @@ struct ContactImportService {
                         displayName: summary.displayName,
                         nickname: summary.nickname,
                         initials: summary.initials,
-                        avatarColor: AvatarColors.randomHex()
+                        avatarColor: AvatarColors.stableHex(for: summary.identifier)
                     ),
                     cadenceId: cadenceId,
                     groupIds: [],
