@@ -25,7 +25,7 @@ struct OverdueLockScreenWidget: Widget {
             LockScreenEntryView(entry: entry)
         }
         .configurationDisplayName("Keep In Touch (Lock Screen)")
-        .description("Quick glance at who's overdue. Lock Screen, StandBy, and accessory surfaces.")
+        .description("Who's past due, at a glance on the Lock Screen and in StandBy.")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -135,10 +135,10 @@ struct AccessoryCircularView: View {
         }
         var parts: [String] = []
         if overdue > 0 {
-            parts.append("\(overdue) \(overdue == 1 ? "person" : "people") overdue")
+            parts.append("\(overdue) past due")
         }
         if dueSoon > 0 {
-            parts.append("\(dueSoon) due soon")
+            parts.append("\(dueSoon) coming up")
         }
         return "Keep In Touch. " + parts.joined(separator: ", ") + "."
     }
@@ -238,11 +238,9 @@ struct AccessoryRectangularView: View {
             let primary: String
             switch featured.status {
             case .overdue(let days):
-                primary = "\(featured.displayShortName), \(days) \(days == 1 ? "day" : "days") overdue"
-            case .dueSoon(let days):
-                primary = days == 0
-                    ? "\(featured.displayShortName), due today"
-                    : "\(featured.displayShortName), due in \(days) \(days == 1 ? "day" : "days")"
+                primary = "\(featured.displayShortName), \(days) \(days == 1 ? "day" : "days") past due"
+            case .dueSoon:
+                primary = "\(featured.displayShortName), \(featured.status.subtitle.lowercased())"
             }
             if additional > 0 {
                 return "Keep In Touch. \(primary). \(additional) more \(additional == 1 ? "person" : "people") need a reach-out."
@@ -266,7 +264,7 @@ struct AccessoryRectangularView: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -276,10 +274,8 @@ struct AccessoryRectangularView: View {
 
     private func featuredContent(_ featured: OverduePerson) -> some View {
         let additional = max(0, snapshot.overdueCount + snapshot.dueSoonCount - 1)
-        let subtitle = AccessoryWidgetLogic.rectangularSubtitle(
-            featuredStatus: featured.status,
-            additionalAtRisk: additional
-        )
+        let subtitle = AccessoryWidgetLogic.rectangularSubtitle(featuredStatus: featured.status)
+        let more = AccessoryWidgetLogic.rectangularMoreLine(additionalAtRisk: additional)
 
         // Custom HStack instead of Label so we control the icon-to-text
         // gap (Label's default spacing eats lock-screen horizontal room
@@ -295,10 +291,16 @@ struct AccessoryRectangularView: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
+                if let more {
+                    Text(more)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         }
     }
@@ -327,10 +329,10 @@ struct AccessoryInlineView: View {
         if let featured = snapshot.featured.first {
             let name = featured.displayShortName
             if snapshot.overdueCount > 0 {
-                return "Keep In Touch. \(snapshot.overdueCount) overdue. \(name) is up next."
+                return "Keep In Touch. \(snapshot.overdueCount) past due. \(name) is up next."
             }
             if snapshot.dueSoonCount > 0 {
-                return "Keep In Touch. \(snapshot.dueSoonCount) due soon. \(name) is up next."
+                return "Keep In Touch. \(snapshot.dueSoonCount) coming up. \(name) is up next."
             }
         }
         if snapshot.hasTrackedPeople {

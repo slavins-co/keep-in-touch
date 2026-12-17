@@ -78,18 +78,17 @@ enum AccessoryWidgetLogic {
 
     // MARK: - Rectangular subtitle
 
-    /// Composes the second line of the rectangular widget: featured
-    /// person's status (delegates to `WidgetPersonStatus.shortSubtitle`)
-    /// + optional "X more" suffix.
-    static func rectangularSubtitle(
-        featuredStatus: WidgetPersonStatus,
-        additionalAtRisk: Int
-    ) -> String {
-        let primary = featuredStatus.shortSubtitle
-        if additionalAtRisk > 0 {
-            return "\(primary) · \(additionalAtRisk) more"
-        }
-        return primary
+    /// The second line of the rectangular widget: the featured person's due
+    /// words ("5 days past due"). Others at risk go on their own line,
+    /// `rectangularMoreLine` (P31: no `A · B` strings).
+    static func rectangularSubtitle(featuredStatus: WidgetPersonStatus) -> String {
+        featuredStatus.subtitle
+    }
+
+    /// The rectangular widget's third line, "and 2 more", or nil when the
+    /// featured person is the only one at risk.
+    static func rectangularMoreLine(additionalAtRisk: Int) -> String? {
+        additionalAtRisk > 0 ? "and \(additionalAtRisk) more" : nil
     }
 
     // MARK: - Rectangular birthday precedence (#329)
@@ -154,12 +153,13 @@ enum AccessoryWidgetLogic {
     }
 
     /// Second line for the rectangular birthday layout, e.g.
-    /// "tomorrow · 3 overdue", "today", or "in 2 days".
+    /// "Birthday tomorrow, 3 past due", "Birthday today", "Birthday in 2 days".
     static func rectangularBirthdaySubtitle(_ birthday: RectangularBirthday) -> String {
+        let words = "Birthday \(birthday.dayPhrase)"
         if birthday.overdueCount > 0 {
-            return "\(birthday.dayPhrase) · \(birthday.overdueCount) overdue"
+            return "\(words), \(birthday.overdueCount) past due"
         }
-        return birthday.dayPhrase
+        return words
     }
 
     // MARK: - Idle (nobody at risk) copy
@@ -193,13 +193,13 @@ enum AccessoryWidgetLogic {
             if snapshot.overdueCount > 0 {
                 return InlineLabel(
                     symbol: "person.crop.circle",
-                    text: "\(snapshot.overdueCount) overdue · \(name) next"
+                    text: "\(snapshot.overdueCount) past due, \(name) next"
                 )
             }
             if snapshot.dueSoonCount > 0 {
                 return InlineLabel(
                     symbol: "person.crop.circle",
-                    text: "\(snapshot.dueSoonCount) due soon · \(name) next"
+                    text: "\(snapshot.dueSoonCount) coming up, \(name) next"
                 )
             }
         }
