@@ -324,4 +324,43 @@ struct StampPausedSnoozedSheet: View {
     }
 }
 
+// MARK: - Circle mode (#518)
+
+private struct AvatarStyleSheet: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            ForEach(AvatarStyle.allCases, id: \.self) { style in
+                VStack(alignment: .leading, spacing: 8) {
+                    StampSheetLabel(style.displayName)
+                    HStack(alignment: .bottom, spacing: 16) {
+                        StampView(initials: "KB", colorHex: "#AA96DA", width: 36)
+                        StampView(initials: "KB", colorHex: "#AA96DA", width: 36, photo: StampSheet.photo)
+                        StampView(initials: "WW", colorHex: "#FFD93D", width: 64)
+                        StampView(initials: "KB", colorHex: "#4ECDC4", width: 64, photo: StampSheet.squarePhoto)
+                    }
+                    CancelledStampView(
+                        cnIdentifier: nil,
+                        displayName: "Kate Bell",
+                        avatarColor: "#AA96DA",
+                        width: 64,
+                        postmark: PostmarkContent(method: "TEXT", date: "NOV 21")
+                    )
+                }
+                .environment(\.avatarStyle, style)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(DS.Colors.paper)
+    }
+}
+
+#Preview("Avatar style, light") {
+    AvatarStyleSheet().preferredColorScheme(.light)
+}
+
+#Preview("Avatar style, dark") {
+    AvatarStyleSheet().preferredColorScheme(.dark)
+}
+
 #endif

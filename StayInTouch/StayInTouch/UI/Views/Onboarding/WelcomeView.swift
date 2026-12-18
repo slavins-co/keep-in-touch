@@ -33,6 +33,8 @@ struct WelcomeView: View {
         } primary: {
             OnboardingPrimaryButton(title: "Get started", action: viewModel.goToContactsPermission)
         }
+        // The app's mark, not people: stays stamps in circle mode (#518).
+        .environment(\.avatarStyle, .stamp)
     }
 }
 

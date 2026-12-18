@@ -173,6 +173,8 @@ enum OnboardingMetrics {
 struct OnboardingStepStamp: View {
     var body: some View {
         StampView(initials: "KT", colorHex: "#95E1D3", width: StampSize.onboardingStep.base)
+            // The app's mark, not a person: stays a stamp in circle mode (#518).
+            .environment(\.avatarStyle, .stamp)
     }
 }
 

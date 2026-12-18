@@ -278,6 +278,18 @@ struct SettingsView: View {
             }
             .pickerStyle(.menu)
 
+            Picker(selection: Binding(
+                get: { viewModel.avatarStyle },
+                set: { newStyle in viewModel.setAvatarStyle(newStyle) }
+            )) {
+                ForEach(AvatarStyle.allCases, id: \.self) { style in
+                    Text(style.displayName).tag(style)
+                }
+            } label: {
+                rowLabel("Avatars", systemImage: SettingsSymbol.avatars)
+            }
+            .pickerStyle(.menu)
+
             if purchaseManager.isPro {
                 NavigationLink {
                     StatsView(viewModel: StatsViewModel())

@@ -100,6 +100,7 @@ enum SettingsSymbol {
     static let resetLastContact = "arrow.counterclockwise"
     static let notifications = Symbols.bell
     static let appearance = "circle.lefthalf.filled"
+    static let avatars = "person.crop.circle"
     static let dataAndPrivacy = "hand.raised"
     static let stats = Symbols.stats
     static let showMeAround = "questionmark.circle"
@@ -112,7 +113,7 @@ enum SettingsSymbol {
 
     static let all: [String] = [
         frequencies, groups, paused, snoozed, addFromContacts, resetLastContact,
-        notifications, appearance, dataAndPrivacy, stats, showMeAround, resetTips,
+        notifications, appearance, avatars, dataAndPrivacy, stats, showMeAround, resetTips,
         sampleData, testNotification, pro, contactSupport, privacyPolicy
     ]
 }

@@ -77,6 +77,7 @@ struct BirthdayWidgetEntryView: View {
                 }
             }
         }
+        .environment(\.avatarStyle, AvatarStyleStore().style)
         .widgetAppTheme(entry.themeOverride)
     }
 }
