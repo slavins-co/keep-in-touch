@@ -58,7 +58,6 @@ enum TutorialDemoData {
             identity: Person.Identity(
                 id: personID,
                 displayName: "Alex Rivera",
-                nickname: "Lex",
                 initials: "AR",
                 avatarColor: "6BCB77"
             ),
