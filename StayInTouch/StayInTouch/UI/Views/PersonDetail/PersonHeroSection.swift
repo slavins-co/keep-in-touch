@@ -95,6 +95,7 @@ struct PersonHeroSection: View {
                 Text(viewModel.person.displayName)
                     .font(DS.Typography.meta)
                     .foregroundStyle(DS.Colors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if let birthday = viewModel.displayBirthday {

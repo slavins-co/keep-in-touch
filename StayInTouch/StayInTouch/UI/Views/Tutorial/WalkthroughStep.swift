@@ -100,7 +100,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .homeSearch:
             return "Pull down on the list to search by name or nickname when you need to log a touch in a hurry. Let's see what a contact looks like."
         case .detailHero:
-            return "The header shows their nickname, birthday, and how long since you last connected."
+            return "The header shows their name, birthday, and how long since you last connected."
         case .detailQuickActions:
             return "Message, call or email from here. We'll log it to history for you."
         case .detailLogTouch:

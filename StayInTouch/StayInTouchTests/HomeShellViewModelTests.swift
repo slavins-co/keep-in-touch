@@ -17,6 +17,7 @@ final class HomeShellViewModelTests: XCTestCase {
     private var settingsRepo: MockSettingsRepository!
     private var touchRepo: MockTouchEventRepository!
     private let cadenceId = UUID()
+    private var nicknameSuites: [String] = []
 
     override func setUp() async throws {
         personRepo = MockPersonRepository()
@@ -27,9 +28,18 @@ final class HomeShellViewModelTests: XCTestCase {
         touchRepo = MockTouchEventRepository()
     }
 
+    override func tearDown() async throws {
+        for suite in nicknameSuites {
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        nicknameSuites = []
+    }
+
     /// Throwaway suite so tests never read the simulator's real App Group value.
     private func makeStore(showsNicknames: Bool) -> NicknameDisplayStore {
-        let defaults = UserDefaults(suiteName: "HomeShellViewModelTests-\(UUID())")!
+        let suite = "HomeShellViewModelTests-\(UUID())"
+        nicknameSuites.append(suite)
+        let defaults = UserDefaults(suiteName: suite)!
         let store = NicknameDisplayStore(defaults: defaults)
         store.showsNicknames = showsNicknames
         return store
