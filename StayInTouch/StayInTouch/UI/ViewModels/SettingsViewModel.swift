@@ -29,6 +29,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     @Published var contactAccessLimited = false
     @Published private(set) var isSyncing = false
     @Published private(set) var isImporting = false
+    /// Stamps or circles (#518). Lives in App Group defaults, not Core Data,
+    /// so widgets read it without a fetch.
+    @Published private(set) var avatarStyle: AvatarStyle
 
     private let settingsRepository: AppSettingsRepository
     private let cadenceRepository: CadenceRepository
@@ -36,6 +39,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     private let personRepository: PersonRepository
     private let touchEventRepository: TouchEventRepository
     private let notificationCenter: UserNotificationCenterProtocol
+    private let avatarStyleStore: AvatarStyleStore
 
     private let exportService: DataExportService
     private let importService: DataImportService
@@ -48,9 +52,12 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         groupRepository: GroupRepository = AppDependencies.shared.groupRepository,
         personRepository: PersonRepository = AppDependencies.shared.personRepository,
         touchEventRepository: TouchEventRepository = AppDependencies.shared.touchEventRepository,
-        notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current()
+        notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current(),
+        avatarStyleStore: AvatarStyleStore = AvatarStyleStore()
     ) {
         self.notificationCenter = notificationCenter
+        self.avatarStyleStore = avatarStyleStore
+        self.avatarStyle = avatarStyleStore.style
         self.settingsRepository = settingsRepository
         self.cadenceRepository = cadenceRepository
         self.groupRepository = groupRepository
@@ -122,6 +129,14 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         AnalyticsService.track("settings.theme.changed", parameters: ["theme": theme.rawValue])
         settings.theme = theme
         save()
+    }
+
+    func setAvatarStyle(_ style: AvatarStyle) {
+        guard style != avatarStyle else { return }
+        AnalyticsService.track("settings.avatarStyle.changed", parameters: ["style": style.rawValue])
+        avatarStyleStore.style = style
+        avatarStyle = style
+        WidgetRefresher.reloadAllTimelines()
     }
 
     // MARK: - Notification Authorization

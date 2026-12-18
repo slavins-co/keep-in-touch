@@ -765,6 +765,60 @@ final class SettingsViewModelTests: XCTestCase {
 
         try? FileManager.default.removeItem(at: url)
     }
+
+    // MARK: - Avatar style (#518)
+
+    private func makeAvatarStore() -> (AvatarStyleStore, UserDefaults, String) {
+        let suite = "SettingsViewModelTests.avatar.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        return (AvatarStyleStore(defaults: defaults), defaults, suite)
+    }
+
+    private func makeViewModel(avatarStyleStore: AvatarStyleStore) -> SettingsViewModel {
+        SettingsViewModel(
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            notificationCenter: MockUserNotificationCenter(),
+            avatarStyleStore: avatarStyleStore
+        )
+    }
+
+    func testSetAvatarStyleWritesStoreAndPublishes() {
+        let (store, defaults, suite) = makeAvatarStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let vm = makeViewModel(avatarStyleStore: store)
+        XCTAssertEqual(vm.avatarStyle, .stamp)
+
+        vm.setAvatarStyle(.circle)
+
+        XCTAssertEqual(store.style, .circle)
+        XCTAssertEqual(vm.avatarStyle, .circle)
+    }
+
+    func testAvatarStyleReadsStoredValueOnInit() {
+        let (store, defaults, suite) = makeAvatarStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        store.style = .circle
+
+        let vm = makeViewModel(avatarStyleStore: store)
+
+        XCTAssertEqual(vm.avatarStyle, .circle)
+    }
+
+    func testSetAvatarStyleBackToStampRestoresDefault() {
+        let (store, defaults, suite) = makeAvatarStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let vm = makeViewModel(avatarStyleStore: store)
+
+        vm.setAvatarStyle(.circle)
+        vm.setAvatarStyle(.stamp)
+
+        XCTAssertEqual(store.style, .stamp)
+        XCTAssertEqual(vm.avatarStyle, .stamp)
+    }
 }
 
 // MARK: - Notification authorization (#409)
