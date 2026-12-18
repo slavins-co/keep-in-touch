@@ -9,20 +9,27 @@ import UserNotifications
 // constructs (TaskGroup, async let). `UNUserNotificationCenter` is documented
 // thread-safe; `MockUserNotificationCenter` is `@unchecked Sendable` with an
 // internal lock guarding all mutable state.
+//
+// The async requirements are `@concurrent` (#516). Under approachable
+// concurrency they would default to `nonisolated(nonsending)`, so a
+// `@MainActor` caller skips its hop back after `await`. The witnesses are
+// Objective-C completion-handler imports that finish on a background queue,
+// which left `NotificationScheduler` running off the main actor until it
+// trapped. `@concurrent` makes every caller hop back to its own executor.
 protocol UserNotificationCenterProtocol: Sendable {
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
-    func add(_ request: UNNotificationRequest) async throws
-    func setBadgeCount(_ newBadgeCount: Int) async throws
+    @concurrent func add(_ request: UNNotificationRequest) async throws
+    @concurrent func setBadgeCount(_ newBadgeCount: Int) async throws
     func removeAllPendingNotificationRequests()
     /// Current system authorization status (what iOS Settings says right now).
-    func authorizationStatus() async -> UNAuthorizationStatus
+    @concurrent func authorizationStatus() async -> UNAuthorizationStatus
     /// Shows the system permission prompt when status is `.notDetermined`;
     /// otherwise returns the existing decision without prompting.
-    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
+    @concurrent func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
 }
 
 extension UNUserNotificationCenter: UserNotificationCenterProtocol {
-    func authorizationStatus() async -> UNAuthorizationStatus {
+    @concurrent func authorizationStatus() async -> UNAuthorizationStatus {
         await notificationSettings().authorizationStatus
     }
 }

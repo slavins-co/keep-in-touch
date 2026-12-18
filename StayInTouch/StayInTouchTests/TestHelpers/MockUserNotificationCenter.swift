@@ -75,12 +75,24 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
         }
     }
 
+    // The hooks are locked too: the protocol's async requirements are
+    // `@concurrent` (#516), so these methods run off the main actor while
+    // tests set the hooks from it.
+    private var _duringFirstSetBadge: (@MainActor @Sendable () async -> Void)?
+    private var _duringRequest: (@MainActor @Sendable () -> Void)?
+
     /// Runs once, inside the first `setBadgeCount`, to hold a run part way.
-    var duringFirstSetBadge: (@MainActor @Sendable () async -> Void)?
+    var duringFirstSetBadge: (@MainActor @Sendable () async -> Void)? {
+        get { lock.withLock { _duringFirstSetBadge } }
+        set { lock.withLock { _duringFirstSetBadge = newValue } }
+    }
 
     func setBadgeCount(_ newBadgeCount: Int) async throws {
-        if let hook = duringFirstSetBadge {
-            duringFirstSetBadge = nil
+        let hook = lock.withLock {
+            defer { _duringFirstSetBadge = nil }
+            return _duringFirstSetBadge
+        }
+        if let hook {
             await hook()
         }
         lock.withLock {
@@ -101,7 +113,10 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
     }
 
     /// Runs while the "system prompt" is up.
-    var duringRequest: (@MainActor @Sendable () -> Void)?
+    var duringRequest: (@MainActor @Sendable () -> Void)? {
+        get { lock.withLock { _duringRequest } }
+        set { lock.withLock { _duringRequest = newValue } }
+    }
 
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool {
         if let duringRequest { await duringRequest() }
