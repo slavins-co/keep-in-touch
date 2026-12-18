@@ -27,13 +27,22 @@ final class HomeShellViewModelTests: XCTestCase {
         touchRepo = MockTouchEventRepository()
     }
 
-    private func makeViewModel() -> HomeViewModel {
+    /// Throwaway suite so tests never read the simulator's real App Group value.
+    private func makeStore(showsNicknames: Bool) -> NicknameDisplayStore {
+        let defaults = UserDefaults(suiteName: "HomeShellViewModelTests-\(UUID())")!
+        let store = NicknameDisplayStore(defaults: defaults)
+        store.showsNicknames = showsNicknames
+        return store
+    }
+
+    private func makeViewModel(showsNicknames: Bool = true) -> HomeViewModel {
         HomeViewModel(
             personRepository: personRepo,
             cadenceRepository: cadenceRepo,
             groupRepository: groupRepo,
             settingsRepository: settingsRepo,
-            touchEventRepository: touchRepo
+            touchEventRepository: touchRepo,
+            nicknameDisplayStore: makeStore(showsNicknames: showsNicknames)
         )
     }
 
@@ -67,11 +76,34 @@ final class HomeShellViewModelTests: XCTestCase {
 
     func testShortName_prefersNickname_thenFirstName() {
         var person = TestFactory.makePerson(name: "Katherine Bell")
-        XCTAssertEqual(HomeViewModel.shortName(for: person), "Katherine")
+        XCTAssertEqual(HomeViewModel.shortName(for: person, showsNicknames: true), "Katherine")
         person.nickname = "Kate"
-        XCTAssertEqual(HomeViewModel.shortName(for: person), "Kate")
+        XCTAssertEqual(HomeViewModel.shortName(for: person, showsNicknames: true), "Kate")
         person.nickname = "  "
-        XCTAssertEqual(HomeViewModel.shortName(for: person), "Katherine")
+        XCTAssertEqual(HomeViewModel.shortName(for: person, showsNicknames: true), "Katherine")
+    }
+
+    func testShortName_settingOff_alwaysFirstName() {
+        var person = TestFactory.makePerson(name: "Katherine Bell")
+        person.nickname = "Kate"
+        XCTAssertEqual(HomeViewModel.shortName(for: person, showsNicknames: false), "Katherine")
+    }
+
+    func testSummary_nextUp_usesNicknameWhenOn_fullNameWhenOff() {
+        var person = TestFactory.makePerson(name: "Sooner Person", cadenceId: cadenceId, lastTouchAt: daysAgo(1))
+        person.nickname = "Soon"
+        personRepo.people = [person]
+        settingsRepo.settings = nil
+        XCTAssertEqual(makeViewModel(showsNicknames: true).summary?.headline, "Next up: Soon, in 6 days")
+        XCTAssertEqual(makeViewModel(showsNicknames: false).summary?.headline, "Next up: Sooner Person, in 6 days")
+    }
+
+    func testSummary_soleOverdue_usesShortNameRespectingSetting() {
+        var person = TestFactory.makePerson(name: "Katherine Bell", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        person.nickname = "Kate"
+        personRepo.people = [person]
+        XCTAssertEqual(makeViewModel(showsNicknames: true).summary?.headline, "Reach out to Kate.")
+        XCTAssertEqual(makeViewModel(showsNicknames: false).summary?.headline, "Reach out to Katherine.")
     }
 
     func testSummary_singleOverdueOnViewModel_namesThePerson() {

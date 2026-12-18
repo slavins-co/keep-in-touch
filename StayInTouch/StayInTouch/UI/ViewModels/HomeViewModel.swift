@@ -101,6 +101,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     private let groupRepository: GroupRepository
     private let settingsRepository: AppSettingsRepository
     private var promptStore: FreshStartPromptStore
+    private let nicknameDisplayStore: NicknameDisplayStore
     /// Optional so existing call sites (and tests) that never log from Home
     /// don't touch `AppDependencies.shared`; resolved lazily in `logTouch`.
     private let touchEventRepository: TouchEventRepository?
@@ -112,8 +113,10 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
         groupRepository: GroupRepository = AppDependencies.shared.groupRepository,
         settingsRepository: AppSettingsRepository = AppDependencies.shared.settingsRepository,
         promptStore: FreshStartPromptStore = FreshStartPromptStore(),
-        touchEventRepository: TouchEventRepository? = nil
+        touchEventRepository: TouchEventRepository? = nil,
+        nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore()
     ) {
+        self.nicknameDisplayStore = nicknameDisplayStore
         self.personRepository = personRepository
         self.cadenceRepository = cadenceRepository
         self.groupRepository = groupRepository
@@ -340,6 +343,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
             summary = nil
             return
         }
+        let showsNicknames = nicknameDisplayStore.showsNicknames
         var nextUp: NextUp?
         if overduePeople.isEmpty && dueSoonPeople.isEmpty {
             let now = Date()
@@ -350,7 +354,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
                 nextUp = allGoodPeople
                     .compactMap { person -> NextUp? in
                         guard let days = service.daysUntilAttention(for: person, cadencesById: cadencesById) else { return nil }
-                        return NextUp(name: person.displayName, daysUntilDue: days)
+                        return NextUp(name: person.shownName(showsNicknames: showsNicknames), daysUntilDue: days)
                     }
                     .min { $0.daysUntilDue < $1.daysUntilDue }
             }
@@ -359,16 +363,13 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
             overdueCount: overduePeople.count,
             dueSoonCount: dueSoonPeople.count,
             nextUp: nextUp,
-            soleOverdueName: overduePeople.count == 1 ? overduePeople.first.map(Self.shortName(for:)) : nil
+            soleOverdueName: overduePeople.count == 1 ? overduePeople.first.map { Self.shortName(for: $0, showsNicknames: showsNicknames) } : nil
         )
     }
 
-    /// The nickname when one is set, otherwise the first name.
-    static func shortName(for person: Person) -> String {
-        if let nickname = person.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nickname.isEmpty {
-            return nickname
-        }
-        return person.displayName.split(separator: " ").first.map(String.init) ?? person.displayName
+    /// The nickname when the setting is on and one is set, otherwise the first name.
+    static func shortName(for person: Person, showsNicknames: Bool) -> String {
+        person.shortName(showsNicknames: showsNicknames)
     }
 
     // MARK: - Fresh Start Prompt

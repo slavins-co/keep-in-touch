@@ -81,6 +81,7 @@ struct LogSheetHeader: View {
     let person: Person
     var date: Date?
 
+    @Environment(\.showsNicknames) private var showsNicknames
     @ScaledMetric(relativeTo: .body) private var scaledStampWidth: CGFloat = StampSize.row.base
 
     var body: some View {
@@ -93,7 +94,7 @@ struct LogSheetHeader: View {
                     width: StampSize.row.width(scaled: scaledStampWidth)
                 )
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(person.displayName)
+                    Text(person.shownName(showsNicknames: showsNicknames))
                         .font(DS.Typography.rowName)
                         .foregroundStyle(DS.Colors.primaryText)
                         .fixedSize(horizontal: false, vertical: true)

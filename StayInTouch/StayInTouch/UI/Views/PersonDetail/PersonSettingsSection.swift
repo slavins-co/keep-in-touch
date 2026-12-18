@@ -15,6 +15,7 @@ struct PersonSettingsSection: View {
     /// toolbar's menu.
     var collapsible: Bool = true
     @Environment(\.dependencies) private var dependencies
+    @Environment(\.showsNicknames) private var showsNicknames
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var purchaseManager: PurchaseManager
 
@@ -271,7 +272,7 @@ struct PersonSettingsSection: View {
             rowLabel("Birthday notifications")
         }
         .frame(minHeight: rowMinHeight)
-        .accessibilityLabel("Birthday notifications for \(viewModel.person.displayName)")
+        .accessibilityLabel("Birthday notifications for \(viewModel.person.shownName(showsNicknames: showsNicknames))")
         .accessibilityHint("Sends a reminder on this contact's birthday")
     }
 
@@ -326,7 +327,7 @@ struct PersonSettingsSection: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Remove \(viewModel.person.displayName)")
+        .accessibilityLabel("Remove \(viewModel.person.shownName(showsNicknames: showsNicknames))")
         .accessibilityHint("Confirms removal")
     }
 

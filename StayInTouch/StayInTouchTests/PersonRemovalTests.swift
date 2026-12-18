@@ -115,7 +115,14 @@ final class PersonRemovalTests: XCTestCase {
     }
 
     func test_removedToastMessage_namesThePerson() {
-        XCTAssertEqual(PersonDetailView.removedToastMessage(for: person), "Removed Sample Person")
+        XCTAssertEqual(PersonDetailView.removedToastMessage(for: person, showsNicknames: true), "Removed Sample Person")
+    }
+
+    func test_removedToastMessage_usesNicknameWhenShown() {
+        var nicknamed = person!
+        nicknamed.nickname = "Sam"
+        XCTAssertEqual(PersonDetailView.removedToastMessage(for: nicknamed, showsNicknames: true), "Removed Sam")
+        XCTAssertEqual(PersonDetailView.removedToastMessage(for: nicknamed, showsNicknames: false), "Removed Sample Person")
     }
 
     private func makeViewModel() -> PersonDetailViewModel {
