@@ -32,6 +32,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     /// Stamps or circles (#518). Lives in App Group defaults, not Core Data,
     /// so widgets read it without a fetch.
     @Published private(set) var avatarStyle: AvatarStyle
+    /// Nicknames in place of names (#521). App Group defaults, like avatarStyle.
+    @Published private(set) var showsNicknames: Bool
 
     private let settingsRepository: AppSettingsRepository
     private let cadenceRepository: CadenceRepository
@@ -40,6 +42,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     private let touchEventRepository: TouchEventRepository
     private let notificationCenter: UserNotificationCenterProtocol
     private let avatarStyleStore: AvatarStyleStore
+    private let nicknameDisplayStore: NicknameDisplayStore
 
     private let exportService: DataExportService
     private let importService: DataImportService
@@ -53,11 +56,14 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         personRepository: PersonRepository = AppDependencies.shared.personRepository,
         touchEventRepository: TouchEventRepository = AppDependencies.shared.touchEventRepository,
         notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current(),
-        avatarStyleStore: AvatarStyleStore = AvatarStyleStore()
+        avatarStyleStore: AvatarStyleStore = AvatarStyleStore(),
+        nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore()
     ) {
         self.notificationCenter = notificationCenter
         self.avatarStyleStore = avatarStyleStore
         self.avatarStyle = avatarStyleStore.style
+        self.nicknameDisplayStore = nicknameDisplayStore
+        self.showsNicknames = nicknameDisplayStore.showsNicknames
         self.settingsRepository = settingsRepository
         self.cadenceRepository = cadenceRepository
         self.groupRepository = groupRepository
@@ -137,6 +143,16 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         avatarStyleStore.style = style
         avatarStyle = style
         WidgetRefresher.reloadAllTimelines()
+    }
+
+    func setShowsNicknames(_ enabled: Bool) {
+        guard enabled != showsNicknames else { return }
+        AnalyticsService.track("settings.showNicknames.toggled", parameters: ["enabled": String(enabled)])
+        nicknameDisplayStore.showsNicknames = enabled
+        showsNicknames = enabled
+        WidgetRefresher.reloadAllTimelines()
+        // Notification copy uses the shown name, so the scheduler reschedules.
+        NotificationCenter.default.post(name: .settingsDidChange, object: nil)
     }
 
     // MARK: - Notification Authorization

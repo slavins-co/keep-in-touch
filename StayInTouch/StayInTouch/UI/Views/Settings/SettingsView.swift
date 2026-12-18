@@ -290,6 +290,14 @@ struct SettingsView: View {
             }
             .pickerStyle(.menu)
 
+            Toggle(isOn: Binding(
+                get: { viewModel.showsNicknames },
+                set: { newValue in viewModel.setShowsNicknames(newValue) }
+            )) {
+                rowLabel("Show nicknames", systemImage: SettingsSymbol.showNicknames)
+            }
+            .accessibilityHint("Shows a person's nickname in place of their name")
+
             if purchaseManager.isPro {
                 NavigationLink {
                     StatsView(viewModel: StatsViewModel())
