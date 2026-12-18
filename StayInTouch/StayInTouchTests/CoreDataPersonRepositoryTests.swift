@@ -77,6 +77,27 @@ final class CoreDataPersonRepositoryTests: XCTestCase {
         XCTAssertEqual(results.first?.displayName, "Sarah Chen")
     }
 
+    func testSearchByNameFindsPersonByNickname() throws {
+        var mom = makePerson(name: "Margaret Slavin", cadenceId: UUID(), isPaused: false, isTracked: true)
+        mom.nickname = "Mom"
+        let plain = makePerson(name: "Momo Tanaka", cadenceId: UUID(), isPaused: false, isTracked: true)
+        let other = makePerson(name: "Boss", cadenceId: UUID(), isPaused: false, isTracked: true)
+        try repo.save(mom)
+        try repo.save(plain)
+        try repo.save(other)
+
+        let results = repo.searchByName("mom", includePaused: false)
+        XCTAssertEqual(Set(results.map(\.displayName)), ["Margaret Slavin", "Momo Tanaka"])
+    }
+
+    func testSearchByNameStillFindsNilNicknamePersonByName() throws {
+        let person = makePerson(name: "Sarah Chen", cadenceId: UUID(), isPaused: false, isTracked: true)
+        XCTAssertNil(person.nickname)
+        try repo.save(person)
+
+        XCTAssertEqual(repo.searchByName("chen", includePaused: false).map(\.displayName), ["Sarah Chen"])
+    }
+
     // MARK: - Edge Cases: Fetch
 
     func testFetchNonExistentIdReturnsNil() {

@@ -34,7 +34,7 @@ struct GetDueSoonContactsIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[PersonAppEntity]> {
         let dueSoon = IntentActions().dueSoonContacts()
-        let entities = dueSoon.map(PersonAppEntity.init(person:))
+        let entities = dueSoon.map { PersonAppEntity(person: $0) }
         return .result(value: entities)
     }
 }

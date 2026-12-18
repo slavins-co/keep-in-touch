@@ -237,6 +237,29 @@ final class AccessoryWidgetLogicTests: XCTestCase {
         XCTAssertEqual(person.displayShortName, "")
     }
 
+    func testNicknamesOff_shortNameIsFirstNameAndShownNameIsFull() {
+        var person = makeFeatured(displayName: "Robert Smith", nickname: "Bobby", status: .overdue(daysOverdue: 1))
+        person.showsNicknames = false
+        XCTAssertEqual(person.displayShortName, "Robert")
+        XCTAssertEqual(person.shownName, "Robert Smith")
+        XCTAssertEqual(person.widgetAccessibilityLabel, "Robert Smith, \(person.status.subtitle)")
+    }
+
+    func testNicknamesOn_shownNameIsNickname() {
+        let person = makeFeatured(displayName: "Robert Smith", nickname: "Bobby", status: .overdue(daysOverdue: 1))
+        XCTAssertEqual(person.shownName, "Bobby")
+        XCTAssertEqual(person.widgetAccessibilityLabel, "Bobby, \(person.status.subtitle)")
+    }
+
+    func testBirthdayNicknamesOff_usesFullAndFirstName() {
+        var birthday = BirthdaySummary(id: UUID(), displayName: "Margaret Slavin", nickname: "Mom", initials: "MS", avatarColorHex: "#FF6B6B", daysUntil: 1, nextOccurrence: Date())
+        XCTAssertEqual(birthday.shownName, "Mom")
+        XCTAssertEqual(birthday.displayShortName, "Mom")
+        birthday.showsNicknames = false
+        XCTAssertEqual(birthday.shownName, "Margaret Slavin")
+        XCTAssertEqual(birthday.displayShortName, "Margaret")
+    }
+
     // MARK: - Fixtures
 
     private func makeFeatured(displayName: String, nickname: String?, status: WidgetPersonStatus) -> OverduePerson {

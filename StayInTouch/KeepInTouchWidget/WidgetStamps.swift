@@ -108,7 +108,7 @@ struct WidgetRowContent {
     let stamps: [(initials: String, colorHex: String)]
 
     init(person: OverduePerson) {
-        name = person.displayName
+        name = person.shownName
         shortName = person.displayShortName
         dueWords = person.status.subtitle
         if case .overdue = person.status { isPastDue = true } else { isPastDue = false }
@@ -128,11 +128,11 @@ struct WidgetRowContent {
     }
 
     init(birthday: BirthdaySummary) {
-        name = birthday.displayName
+        name = birthday.shownName
         shortName = birthday.displayShortName
         dueWords = birthday.dueWords
         isPastDue = false
-        accessibilityLabel = "\(birthday.displayName), \(birthday.dueWords)"
+        accessibilityLabel = "\(birthday.shownName), \(birthday.dueWords)"
         stamps = [(birthday.initials, birthday.avatarColorHex)]
     }
 }

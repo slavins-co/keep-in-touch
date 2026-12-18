@@ -59,7 +59,7 @@ struct LogTouchIntent: AppIntent {
                 notes: notes,
                 date: when
             )
-            let dialog = IntentDialog("Logged \(method.loggedPhrase) with \(updated.displayName).")
+            let dialog = IntentDialog("Logged \(method.loggedPhrase) with \(updated.shownName(showsNicknames: NicknameDisplayStore().showsNicknames)).")
             return .result(dialog: dialog)
         } catch let error as IntentError {
             throw error

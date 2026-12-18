@@ -24,6 +24,8 @@ struct PersonAppEntity: AppEntity, Identifiable {
     let displayName: String
     let nickname: String?
     let lastTouchAt: Date?
+    /// Title shown in Siri/Shortcuts. Resolved at init so `displayRepresentation` never reads defaults.
+    let shownName: String
 
     nonisolated(unsafe) private static let relativeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
@@ -40,24 +42,26 @@ struct PersonAppEntity: AppEntity, Identifiable {
             subtitle = "No touches yet"
         }
         return DisplayRepresentation(
-            title: "\(displayName)",
+            title: "\(shownName)",
             subtitle: subtitle
         )
     }
 
-    init(id: UUID, displayName: String, nickname: String?, lastTouchAt: Date?) {
+    init(id: UUID, displayName: String, nickname: String?, lastTouchAt: Date?, shownName: String? = nil) {
         self.id = id
+        self.shownName = shownName ?? displayName
         self.displayName = displayName
         self.nickname = nickname
         self.lastTouchAt = lastTouchAt
     }
 
-    init(person: Person) {
+    init(person: Person, showsNicknames: Bool = NicknameDisplayStore().showsNicknames) {
         self.init(
             id: person.id,
             displayName: person.displayName,
             nickname: person.displayNickname,
-            lastTouchAt: person.lastTouchAt
+            lastTouchAt: person.lastTouchAt,
+            shownName: person.shownName(showsNicknames: showsNicknames)
         )
     }
 }
@@ -97,7 +101,7 @@ struct PersonAppEntityQuery: EntityQuery, EntityStringQuery {
         guard !trimmed.isEmpty else { return [] }
         let repository = IntentContainer.current.dependencies.personRepository
         let matches = repository.searchByName(trimmed, includePaused: true)
-        return matches.map(PersonAppEntity.init(person:))
+        return matches.map { PersonAppEntity(person: $0) }
     }
 
     /// Siri renders the top suggestions inline in its parameter picker, so
@@ -112,6 +116,6 @@ struct PersonAppEntityQuery: EntityQuery, EntityStringQuery {
         let topRecent = tracked
             .sorted { ($0.lastTouchAt ?? .distantPast) > ($1.lastTouchAt ?? .distantPast) }
             .prefix(Self.suggestedEntitiesLimit)
-        return topRecent.map(PersonAppEntity.init(person:))
+        return topRecent.map { PersonAppEntity(person: $0) }
     }
 }

@@ -55,6 +55,7 @@ final class NotificationScheduler {
     private let personRepository: PersonRepository
     private let cadenceRepository: CadenceRepository
     private let notificationCenter: UserNotificationCenterProtocol
+    private let nicknameDisplayStore: NicknameDisplayStore
     private var settingsObserver: NSObjectProtocol?
     private var personObserver: NSObjectProtocol?
 
@@ -76,13 +77,15 @@ final class NotificationScheduler {
         personRepository: PersonRepository = AppDependencies.shared.personRepository,
         cadenceRepository: CadenceRepository = AppDependencies.shared.cadenceRepository,
         notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current(),
-        debounceInterval: TimeInterval = 1.0
+        debounceInterval: TimeInterval = 1.0,
+        nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore()
     ) {
         self.settingsRepository = settingsRepository
         self.personRepository = personRepository
         self.cadenceRepository = cadenceRepository
         self.notificationCenter = notificationCenter
         self.debounceInterval = debounceInterval
+        self.nicknameDisplayStore = nicknameDisplayStore
     }
 
     func registerCategories() {
@@ -364,7 +367,7 @@ final class NotificationScheduler {
             if hideNames {
                 content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Time to reach out to someone."
             } else {
-                content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@.", person.displayName)
+                content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@.", person.shownName(showsNicknames: showsNicknames))
             }
             content.sound = .default
             content.badge = NSNumber(value: badgeCount)
@@ -408,10 +411,10 @@ final class NotificationScheduler {
 
         if people.count == 1, let person = people.first {
             let template = Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@."
-            return String(format: template, person.displayName)
+            return String(format: template, person.shownName(showsNicknames: showsNicknames))
         }
 
-        let preview = people.prefix(3).map { firstName(from: $0.displayName) }.joined(separator: ", ")
+        let preview = people.prefix(3).map { $0.shortName(showsNicknames: showsNicknames) }.joined(separator: ", ")
         let template = Self.multiPersonTemplates.randomElement() ?? "%d people are due, including %@."
         return String(format: template, people.count, preview)
     }
@@ -430,9 +433,8 @@ final class NotificationScheduler {
         ]
     }
 
-    private func firstName(from displayName: String) -> String {
-        displayName.split(separator: " ").first.map(String.init) ?? displayName
-    }
+    /// Read at build time so each scheduling pass reflects the current setting.
+    private var showsNicknames: Bool { nicknameDisplayStore.showsNicknames }
 
     private func nextDailyDate(for time: LocalTime) -> DateComponents {
         // Return only hour/minute so UNCalendarNotificationTrigger with
@@ -466,7 +468,7 @@ private extension NotificationScheduler {
         if hideNames {
             content.body = Self.privateSinglePersonTemplates.randomElement() ?? "Time to reach out to someone."
         } else {
-            content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@.", person.displayName)
+            content.body = String(format: Self.singlePersonTemplates.randomElement() ?? "Time to catch up with %@.", person.shownName(showsNicknames: showsNicknames))
         }
         content.sound = .default
         content.badge = NSNumber(value: badgeCount)
@@ -603,7 +605,7 @@ private extension NotificationScheduler {
             let templates = isLeapDayFallback ? Self.leapDayBirthdayTemplates : Self.birthdayTemplates
             content.body = String(
                 format: templates.randomElement() ?? "%@'s birthday is today.",
-                person.displayName
+                person.shownName(showsNicknames: showsNicknames)
             )
         }
         content.sound = .default
@@ -652,7 +654,7 @@ private extension NotificationScheduler {
                 ? "\(people.count) Feb 29 birthdays are observed today."
                 : "\(people.count) people have birthdays today."
         }
-        let firstNames = people.map { firstName(from: $0.displayName) }
+        let firstNames = people.map { $0.shortName(showsNicknames: showsNicknames) }
         let names: String
         switch firstNames.count {
         case 2:

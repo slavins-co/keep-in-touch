@@ -63,7 +63,7 @@ final class CoreDataPersonRepository: PersonRepository, @unchecked Sendable {
     func searchByName(_ query: String, includePaused: Bool) -> [Person] {
         context.performAndWait {
             let request: NSFetchRequest<PersonEntity> = PersonEntity.fetchRequest()
-            let namePredicate = NSPredicate(format: "displayName CONTAINS[cd] %@", query)
+            let namePredicate = NSPredicate(format: "displayName CONTAINS[cd] %@ OR nickname CONTAINS[cd] %@", query, query)
             request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 basePredicate(includePaused: includePaused),
                 namePredicate
