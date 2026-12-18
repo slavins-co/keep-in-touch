@@ -768,9 +768,9 @@ final class SettingsViewModelTests: XCTestCase {
 
     // MARK: - Avatar style (#518)
 
-    private func makeAvatarStore() -> (AvatarStyleStore, UserDefaults, String) {
+    private func makeAvatarStore() throws -> (AvatarStyleStore, UserDefaults, String) {
         let suite = "SettingsViewModelTests.avatar.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         return (AvatarStyleStore(defaults: defaults), defaults, suite)
     }
 
@@ -786,8 +786,8 @@ final class SettingsViewModelTests: XCTestCase {
         )
     }
 
-    func testSetAvatarStyleWritesStoreAndPublishes() {
-        let (store, defaults, suite) = makeAvatarStore()
+    func testSetAvatarStyleWritesStoreAndPublishes() throws {
+        let (store, defaults, suite) = try makeAvatarStore()
         defer { defaults.removePersistentDomain(forName: suite) }
         let vm = makeViewModel(avatarStyleStore: store)
         XCTAssertEqual(vm.avatarStyle, .stamp)
@@ -798,8 +798,8 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(vm.avatarStyle, .circle)
     }
 
-    func testAvatarStyleReadsStoredValueOnInit() {
-        let (store, defaults, suite) = makeAvatarStore()
+    func testAvatarStyleReadsStoredValueOnInit() throws {
+        let (store, defaults, suite) = try makeAvatarStore()
         defer { defaults.removePersistentDomain(forName: suite) }
         store.style = .circle
 
@@ -808,8 +808,8 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(vm.avatarStyle, .circle)
     }
 
-    func testSetAvatarStyleBackToStampRestoresDefault() {
-        let (store, defaults, suite) = makeAvatarStore()
+    func testSetAvatarStyleBackToStampRestoresDefault() throws {
+        let (store, defaults, suite) = try makeAvatarStore()
         defer { defaults.removePersistentDomain(forName: suite) }
         let vm = makeViewModel(avatarStyleStore: store)
 

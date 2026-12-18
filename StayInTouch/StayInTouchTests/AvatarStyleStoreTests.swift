@@ -13,10 +13,10 @@ final class AvatarStyleStoreTests: XCTestCase {
     private var suiteName = ""
     private var defaults = UserDefaults.standard
 
-    override func setUp() {
-        super.setUp()
+    override func setUpWithError() throws {
+        try super.setUpWithError()
         suiteName = "AvatarStyleStoreTests-\(UUID())"
-        defaults = UserDefaults(suiteName: suiteName)!
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
     override func tearDown() {
