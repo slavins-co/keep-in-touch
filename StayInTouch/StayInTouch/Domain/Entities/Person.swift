@@ -211,4 +211,14 @@ struct Person: Identifiable, Equatable, Hashable, Sendable {
         else { return nil }
         return raw
     }
+
+    /// Name for the full-name slot under the "Show nicknames" setting (#521).
+    func shownName(showsNicknames: Bool) -> String {
+        PersonNameDisplay.shownName(displayName: displayName, nickname: nickname, showsNicknames: showsNicknames)
+    }
+
+    /// Name for the short-name slot (greetings, chips) under the setting (#521).
+    func shortName(showsNicknames: Bool) -> String {
+        PersonNameDisplay.shortName(displayName: displayName, nickname: nickname, showsNicknames: showsNicknames)
+    }
 }
