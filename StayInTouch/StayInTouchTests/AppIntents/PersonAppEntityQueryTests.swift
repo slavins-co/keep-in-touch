@@ -79,4 +79,12 @@ final class PersonAppEntityQueryTests: XCTestCase {
         let results = try await PersonAppEntityQuery().suggestedEntities()
         XCTAssertEqual(results.map(\.displayName), ["Recent", "Stale", "Never"])
     }
+
+    func testEntityShownNameFollowsSettingButDisplayNameStaysFull() {
+        var mom = TestFactory.makePerson(name: "Margaret Slavin")
+        mom.nickname = "Mom"
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).shownName, "Mom")
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: false).shownName, "Margaret Slavin")
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).displayName, "Margaret Slavin")
+    }
 }

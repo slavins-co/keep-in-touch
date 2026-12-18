@@ -279,6 +279,11 @@ private struct MethodPickerDemo: View {
     singleStateHome([longNameSpec, spec("Kate Bell")])
 }
 
+#Preview("Home, H22b row long name, nickname, setting off") {
+    singleStateHome([longNameSpec, spec("Kate Bell")])
+        .environment(\.showsNicknames, false)
+}
+
 #Preview("Home, H23 row Dynamic Type xLarge, long name") {
     singleStateHome([longNameSpec, spec("Mom")])
         .dynamicTypeSize(.xLarge)

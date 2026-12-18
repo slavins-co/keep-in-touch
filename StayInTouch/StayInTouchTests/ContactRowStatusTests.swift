@@ -165,7 +165,6 @@ final class ContactRowStatusTests: XCTestCase {
     func test_accessibilityLabel_combinesNameLastTalkedAndDue() {
         let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
-            nickname: nil,
             birthdayToday: false,
             rowStatus: make(status: .dueSoon, daysUntilDue: 2, daysSinceLogged: 21),
             groupNames: []
@@ -176,7 +175,6 @@ final class ContactRowStatusTests: XCTestCase {
     func test_accessibilityLabel_pastDueRowKeepsReachOut() {
         let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
-            nickname: nil,
             birthdayToday: false,
             rowStatus: make(status: .overdue, daysUntilDue: -3, daysSinceLogged: 21),
             groupNames: []
@@ -184,17 +182,16 @@ final class ContactRowStatusTests: XCTestCase {
         XCTAssertEqual(label, "Sample Person, last in touch 3 weeks ago, reach out, 3 days past due")
     }
 
-    func test_accessibilityLabel_includesBirthdayNicknameAndGroups() {
+    func test_accessibilityLabel_includesBirthdayAndGroups() {
         let label = RegisterRow.accessibilityLabel(
             name: "Sample Person",
-            nickname: "Sam",
             birthdayToday: true,
             rowStatus: make(status: .overdue, daysUntilDue: -3, daysSinceLogged: nil),
             groupNames: ["Family", "Book club"]
         )
         XCTAssertEqual(
             label,
-            "Sample Person, also known as Sam, birthday today, not logged yet, reach out, 3 days past due, groups Family, Book club"
+            "Sample Person, birthday today, not logged yet, reach out, 3 days past due, groups Family, Book club"
         )
     }
 

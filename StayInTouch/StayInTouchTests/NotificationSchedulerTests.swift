@@ -14,6 +14,8 @@ final class NotificationSchedulerTests: XCTestCase {
     private var mockCadenceRepo: MockCadenceRepository!
     private var mockSettingsRepo: MockSettingsRepository!
     private var sut: NotificationScheduler!
+    private var nicknameSuite = ""
+    private var nicknameStore = NicknameDisplayStore()
 
     private let cadenceId = UUID()
 
@@ -23,15 +25,19 @@ final class NotificationSchedulerTests: XCTestCase {
         mockPersonRepo = MockPersonRepository()
         mockCadenceRepo = MockCadenceRepository()
         mockSettingsRepo = MockSettingsRepository()
+        nicknameSuite = "NotificationSchedulerTests-\(UUID())"
+        nicknameStore = NicknameDisplayStore(defaults: try XCTUnwrap(UserDefaults(suiteName: nicknameSuite)))
         sut = NotificationScheduler(
             settingsRepository: mockSettingsRepo,
             personRepository: mockPersonRepo,
             cadenceRepository: mockCadenceRepo,
-            notificationCenter: mockNotificationCenter
+            notificationCenter: mockNotificationCenter,
+            nicknameDisplayStore: nicknameStore
         )
     }
 
     override func tearDown() async throws {
+        UserDefaults(suiteName: nicknameSuite)?.removePersistentDomain(forName: nicknameSuite)
         sut = nil
         mockNotificationCenter = nil
         mockPersonRepo = nil
@@ -376,6 +382,71 @@ final class NotificationSchedulerTests: XCTestCase {
 
         let request = try XCTUnwrap(mockNotificationCenter.addedRequests.first)
         XCTAssertTrue(request.content.body.contains("Sarah"), "Notification body should contain person's name")
+    }
+
+    func testSinglePersonNotification_usesNicknameWhenOn() async throws {
+        nicknameStore.showsNicknames = true
+        mockSettingsRepo.settings = makeSettingsWithNotifications(grouping: .perPerson)
+        seedWeeklyGroup()
+        var person = makeOverduePerson(name: "Margaret Slavin")
+        person.nickname = "Mom"
+        mockPersonRepo.people = [person]
+
+        await sut.scheduleAll()
+
+        let body = try XCTUnwrap(mockNotificationCenter.addedRequests.first).content.body
+        XCTAssertTrue(body.contains("Mom"), body)
+        XCTAssertFalse(body.contains("Margaret"), body)
+    }
+
+    func testSinglePersonNotification_usesFullNameWhenOff() async throws {
+        nicknameStore.showsNicknames = false
+        mockSettingsRepo.settings = makeSettingsWithNotifications(grouping: .perPerson)
+        seedWeeklyGroup()
+        var person = makeOverduePerson(name: "Margaret Slavin")
+        person.nickname = "Mom"
+        mockPersonRepo.people = [person]
+
+        await sut.scheduleAll()
+
+        let body = try XCTUnwrap(mockNotificationCenter.addedRequests.first).content.body
+        XCTAssertTrue(body.contains("Margaret Slavin"), body)
+        XCTAssertFalse(body.contains("Mom"), body)
+    }
+
+    func testGroupedPreview_usesNicknameOrFirstName() async throws {
+        mockSettingsRepo.settings = makeSettingsWithNotifications(grouping: .perType)
+        seedWeeklyGroup()
+        var mom = makeOverduePerson(name: "Margaret Slavin")
+        mom.nickname = "Mom"
+        mockPersonRepo.people = [mom, makeOverduePerson(name: "Bob Jones")]
+
+        nicknameStore.showsNicknames = true
+        await sut.scheduleAll()
+        let on = mockNotificationCenter.addedRequests.map(\.content.body).joined(separator: "|")
+        XCTAssertTrue(on.contains("Mom"), on)
+        XCTAssertFalse(on.contains("Margaret"), on)
+
+        mockNotificationCenter.addedRequests.removeAll()
+        nicknameStore.showsNicknames = false
+        await sut.scheduleAll()
+        let off = mockNotificationCenter.addedRequests.map(\.content.body).joined(separator: "|")
+        XCTAssertTrue(off.contains("Margaret"), off)
+        XCTAssertFalse(off.contains("Mom"), off)
+    }
+
+    func testHideNames_stillWinsOverNickname() async throws {
+        nicknameStore.showsNicknames = true
+        mockSettingsRepo.settings = makeSettingsWithNotifications(grouping: .perPerson, hideNames: true)
+        seedWeeklyGroup()
+        var person = makeOverduePerson(name: "Margaret Slavin")
+        person.nickname = "Mom"
+        mockPersonRepo.people = [person]
+
+        await sut.scheduleAll()
+
+        let body = try XCTUnwrap(mockNotificationCenter.addedRequests.first).content.body
+        XCTAssertFalse(body.contains("Mom"), body)
     }
 
     func testNotification_hasBadgeCount() async {

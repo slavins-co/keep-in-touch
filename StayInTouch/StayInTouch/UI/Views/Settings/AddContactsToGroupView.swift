@@ -9,6 +9,7 @@ import SwiftUI
 
 struct AddContactsToGroupView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.showsNicknames) private var showsNicknames
     @Environment(\.editMode) private var editMode
 
     let available: [Person]
@@ -20,7 +21,7 @@ struct AddContactsToGroupView: View {
     var body: some View {
         NavigationStack {
             List(available, id: \.id, selection: $selection) { person in
-                Text(person.displayName)
+                Text(person.shownName(showsNicknames: showsNicknames))
             }
             .navigationTitle("Add contacts")
             .navigationBarTitleDisplayMode(.inline)

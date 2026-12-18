@@ -15,6 +15,7 @@ struct ManageStampRow: View {
     var detail: String?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.showsNicknames) private var showsNicknames
     @ScaledMetric(relativeTo: .body) private var scaledStampWidth: CGFloat = StampSize.row.base
 
     var body: some View {
@@ -36,8 +37,10 @@ struct ManageStampRow: View {
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(detail.map { "\(person.displayName), \($0)" } ?? person.displayName)
+        .accessibilityLabel(detail.map { "\(shownName), \($0)" } ?? shownName)
     }
+
+    private var shownName: String { person.shownName(showsNicknames: showsNicknames) }
 
     private var stamp: some View {
         ContactStampView(
@@ -51,7 +54,7 @@ struct ManageStampRow: View {
 
     private var text: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-            Text(verbatim: person.displayName)
+            Text(verbatim: shownName)
                 .font(DS.Typography.rowName)
                 .foregroundStyle(DS.Colors.primaryText)
             if let detail {

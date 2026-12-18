@@ -819,6 +819,73 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(store.style, .stamp)
         XCTAssertEqual(vm.avatarStyle, .stamp)
     }
+
+    // MARK: - Show nicknames (#521)
+
+    private func makeNicknameStore() throws -> (NicknameDisplayStore, UserDefaults, String) {
+        let suite = "SettingsViewModelTests.nickname.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        return (NicknameDisplayStore(defaults: defaults), defaults, suite)
+    }
+
+    private func makeViewModel(nicknameStore: NicknameDisplayStore) -> SettingsViewModel {
+        SettingsViewModel(
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            notificationCenter: MockUserNotificationCenter(),
+            nicknameDisplayStore: nicknameStore
+        )
+    }
+
+    func testShowsNicknamesDefaultsOnAndReadsStoredValue() throws {
+        let (store, defaults, suite) = try makeNicknameStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertTrue(makeViewModel(nicknameStore: store).showsNicknames)
+
+        store.showsNicknames = false
+        XCTAssertFalse(makeViewModel(nicknameStore: store).showsNicknames)
+    }
+
+    func testSetShowsNicknamesWritesStorePublishesAndPostsSettingsDidChange() throws {
+        let (store, defaults, suite) = try makeNicknameStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let vm = makeViewModel(nicknameStore: store)
+        let posted = XCTNSNotificationExpectation(name: .settingsDidChange)
+
+        vm.setShowsNicknames(false)
+
+        XCTAssertFalse(store.showsNicknames)
+        XCTAssertFalse(vm.showsNicknames)
+        wait(for: [posted], timeout: 1)
+    }
+
+    func testSetShowsNicknamesUnchangedDoesNotPost() throws {
+        let (store, defaults, suite) = try makeNicknameStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let vm = makeViewModel(nicknameStore: store)
+        let notPosted = XCTNSNotificationExpectation(name: .settingsDidChange)
+        notPosted.isInverted = true
+
+        vm.setShowsNicknames(true)
+
+        wait(for: [notPosted], timeout: 0.3)
+        XCTAssertTrue(store.showsNicknames)
+    }
+
+    func testSetShowsNicknamesBackOnRestoresDefault() throws {
+        let (store, defaults, suite) = try makeNicknameStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let vm = makeViewModel(nicknameStore: store)
+
+        vm.setShowsNicknames(false)
+        vm.setShowsNicknames(true)
+
+        XCTAssertTrue(store.showsNicknames)
+        XCTAssertTrue(vm.showsNicknames)
+    }
 }
 
 // MARK: - Notification authorization (#409)

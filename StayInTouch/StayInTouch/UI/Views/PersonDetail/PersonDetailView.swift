@@ -11,6 +11,7 @@ struct PersonDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.showsNicknames) private var showsNicknames
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dependencies) private var dependencies
     @EnvironmentObject private var purchaseManager: PurchaseManager
@@ -80,8 +81,8 @@ struct PersonDetailView: View {
         return false
     }
 
-    static func removedToastMessage(for person: Person) -> String {
-        "Removed \(person.displayName)"
+    static func removedToastMessage(for person: Person, showsNicknames: Bool) -> String {
+        "Removed \(person.shownName(showsNicknames: showsNicknames))"
     }
 
     /// A confirmed removal waits until no alert is up: dismissing the sheet,
@@ -162,7 +163,7 @@ struct PersonDetailView: View {
         // Inside the Log bar's safe area, so the toast sits above the button.
         .toastHost()
         .personDetailBottomBar { logConnectionButton }
-        .navigationTitle(viewModel.person.displayName)
+        .navigationTitle(viewModel.person.shownName(showsNicknames: showsNicknames))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { detailToolbar }
         .sheet(item: $activeSheet, onDismiss: startPendingLanding) { sheet in
@@ -236,7 +237,7 @@ struct PersonDetailView: View {
         // the bar shows the name only once the title block's has scrolled
         // away, so the screen never says it twice (P17).
         ToolbarItem(placement: .principal) {
-            Text(viewModel.person.displayName)
+            Text(viewModel.person.shownName(showsNicknames: showsNicknames))
                 .font(DS.Typography.button)
                 .lineLimit(1)
                 .opacity(isNameVisible ? 0 : 1)
@@ -277,7 +278,7 @@ struct PersonDetailView: View {
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
-        .accessibilityLabel("Log connection with \(viewModel.person.displayName)")
+        .accessibilityLabel("Log connection with \(viewModel.person.shownName(showsNicknames: showsNicknames))")
         .tutorialAnchor(TutorialAnchor.personLogTouch)
         // 24 pt page margin; 8 pt above and below the 50 pt capsule, which
         // the detail toast's 74 pt clearance counts on (DESIGN.md Toasts).
@@ -428,7 +429,7 @@ struct PersonDetailView: View {
     }
 
     private func promptTitle(for alert: PersonDetailAlert) -> String {
-        alert.title(personName: viewModel.person.displayName)
+        alert.title(personName: viewModel.person.shownName(showsNicknames: showsNicknames))
     }
 
     @ViewBuilder
@@ -728,7 +729,7 @@ struct PersonDetailView: View {
 
         // Undo runs through the store the removal used.
         let useCase = viewModel.removalUseCase
-        let message = Self.removedToastMessage(for: removed.person)
+        let message = Self.removedToastMessage(for: removed.person, showsNicknames: showsNicknames)
         ToastCenter.shared.show(message, actionTitle: "Undo") {
             do {
                 try useCase.restore(removed)

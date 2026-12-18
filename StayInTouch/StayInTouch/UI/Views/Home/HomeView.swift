@@ -19,6 +19,7 @@ struct HomeView: View {
     @ObservedObject var selectionCoordinator: SelectionCoordinator
     @EnvironmentObject private var purchaseManager: PurchaseManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.showsNicknames) private var showsNicknames
     var recentGroups: [RecentGroup]
     var selectPerson: (Person) -> Void
     @StateObject private var settingsViewModel = SettingsViewModel()
@@ -53,6 +54,9 @@ struct HomeView: View {
             MotionPolicy.withMotion(Motion.quick, reduceMotion: reduceMotion) { viewModel.applyFilters() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .personDidChange)) { _ in
+            viewModel.load()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .settingsDidChange)) { _ in
             viewModel.load()
         }
         .onReceive(NotificationCenter.default.publisher(for: .contactsDidSync)) { _ in
@@ -471,7 +475,7 @@ struct HomeView: View {
             viewModel.releaseReloads()
             return false
         }
-        ToastCenter.shared.show("Logged a connection with \(person.displayName)")
+        ToastCenter.shared.show("Logged a connection with \(person.shownName(showsNicknames: showsNicknames))")
         personToLog = nil
         return true
     }

@@ -43,12 +43,12 @@ final class SelectModeTextTests: XCTestCase {
     // MARK: - Recent-group chips
 
     func test_chipNames_firstNamesUpToThree() {
-        XCTAssertEqual(RecentGroupsSection.chipNames(["Kate Bell", "Maximiliana Longname-Fixture", "Mom"]), "Kate, Maximiliana, Mom")
-        XCTAssertEqual(RecentGroupsSection.chipNames(["Anna Haro"]), "Anna")
+        XCTAssertEqual(RecentGroupsSection.chipNames(["Kate", "Maximiliana", "Mom"]), "Kate, Maximiliana, Mom")
+        XCTAssertEqual(RecentGroupsSection.chipNames(["Anna"]), "Anna")
     }
 
     func test_chipNames_countsTheRest() {
-        XCTAssertEqual(RecentGroupsSection.chipNames(["Kate Bell", "Mom", "Anna Haro", "Daniel Higgins Jr.", "Hank M. Zakroff"]), "Kate, Mom, Anna +2")
+        XCTAssertEqual(RecentGroupsSection.chipNames(["Kate", "Mom", "Anna", "Daniel", "Hank"]), "Kate, Mom, Anna +2")
     }
 
     func test_chipAccessibilityLabel_fullNames() {

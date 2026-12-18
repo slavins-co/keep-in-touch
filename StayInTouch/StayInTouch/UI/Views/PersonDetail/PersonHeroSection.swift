@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// Person detail's title block and status (P17, #461; DESIGN.md Person
-/// detail): the name, "Friend. Bi-Weekly.", "Goes by Max" and the birthday
+/// detail): the shown name, "Friend. Bi-Weekly.", the full name (when a nickname is shown) and the birthday
 /// line on the leading edge, the cancelled stamp trailing (above the title
 /// at accessibility sizes); then the status headline and body, Resume when
 /// paused, and the contact-unavailable block.
@@ -23,6 +23,7 @@ struct PersonHeroSection: View {
     var postmarkIsLanding = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.showsNicknames) private var showsNicknames
 
     /// DESIGN.md Stamp sizes: 64 at Large, scaled with `.title`, cap 96.
     @ScaledMetric(relativeTo: .title) private var scaledStampWidth: CGFloat = StampSize.detail.base
@@ -76,7 +77,7 @@ struct PersonHeroSection: View {
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-            Text(viewModel.person.displayName)
+            Text(viewModel.person.shownName(showsNicknames: showsNicknames))
                 .font(DS.Typography.personName)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -90,10 +91,11 @@ struct PersonHeroSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if let nickname = viewModel.person.displayNickname {
-                Text("Goes by \(nickname)")
+            if showsNicknames, viewModel.person.displayNickname != nil {
+                Text(viewModel.person.displayName)
                     .font(DS.Typography.meta)
                     .foregroundStyle(DS.Colors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if let birthday = viewModel.displayBirthday {

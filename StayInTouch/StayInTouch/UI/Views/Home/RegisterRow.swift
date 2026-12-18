@@ -3,7 +3,7 @@
 //  KeepInTouch
 //
 //  One register row for Home and the Contacts tab (P10, #455; replaces
-//  ContactCard): the stamp, the name block (name, "Goes by" line, status
+//  ContactCard): the stamp, the name block (shown name, status
 //  line, and the groups line while searching or filtering by group), then
 //  the days column on the trailing edge, on the name's first baseline.
 //  Brick only on past-due status lines, due today included (Q5). At
@@ -26,6 +26,7 @@ struct RegisterRow: View {
     var isSelected: Bool? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.showsNicknames) private var showsNicknames
     @ScaledMetric(relativeTo: .body) private var scaledStampWidth: CGFloat = StampSize.row.base
 
     private var stampWidth: CGFloat { StampSize.row.width(scaled: scaledStampWidth) }
@@ -82,8 +83,7 @@ struct RegisterRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(
-            name: person.displayName,
-            nickname: person.displayNickname,
+            name: person.shownName(showsNicknames: showsNicknames),
             birthdayToday: isBirthdayToday,
             rowStatus: rowStatus,
             groupNames: groups.map(\.name)
@@ -114,9 +114,6 @@ struct RegisterRow: View {
     private var nameBlock: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
             nameLine
-            if let nickname = person.displayNickname {
-                metaLine("Goes by \(nickname)")
-            }
             if let dueText = rowStatus.dueText {
                 Text(dueText)
                     .font(DS.Typography.meta)
@@ -130,7 +127,7 @@ struct RegisterRow: View {
 
     private var nameLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
-            Text(person.displayName)
+            Text(person.shownName(showsNicknames: showsNicknames))
                 .font(DS.Typography.rowName)
                 .foregroundStyle(DS.Colors.primaryText)
                 .lineLimit(isStacked ? nil : 2)
@@ -184,15 +181,11 @@ struct RegisterRow: View {
     /// the `.isSelected` trait, not words (`selectModeAccessibility`).
     nonisolated static func accessibilityLabel(
         name: String,
-        nickname: String?,
         birthdayToday: Bool,
         rowStatus: ContactRowStatus,
         groupNames: [String]
     ) -> String {
         var parts: [String] = [name]
-        if let nickname {
-            parts.append("also known as \(nickname)")
-        }
         if birthdayToday {
             parts.append("birthday today")
         }

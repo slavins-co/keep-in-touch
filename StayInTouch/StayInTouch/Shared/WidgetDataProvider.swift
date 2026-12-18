@@ -51,23 +51,25 @@ struct OverduePerson: Hashable {
     let groupName: String
     let groupColorHex: String?
     let status: WidgetPersonStatus
+    /// Resolved once per snapshot (#521) so the display properties stay pure.
+    var showsNicknames: Bool = true
 }
 
 extension OverduePerson {
-    /// Short display preference: nickname (when present) > first name > displayName.
+    /// Short name: nickname (when shown) > first name > displayName (#521).
     /// Used by accessory rectangular and inline widgets where space is constrained.
     var displayShortName: String {
-        if let nick = nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nick.isEmpty {
-            return nick
-        }
-        let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let first = trimmed.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? trimmed : first
+        PersonNameDisplay.shortName(displayName: displayName, nickname: nickname, showsNicknames: showsNicknames)
+    }
+
+    /// Full-name slot: nickname when shown, otherwise the full name (#521).
+    var shownName: String {
+        PersonNameDisplay.shownName(displayName: displayName, nickname: nickname, showsNicknames: showsNicknames)
     }
 
     /// One VoiceOver element per widget row: the name, then the due words.
     var widgetAccessibilityLabel: String {
-        "\(displayName), \(status.subtitle)"
+        "\(shownName), \(status.subtitle)"
     }
 }
 
@@ -81,17 +83,19 @@ struct BirthdaySummary: Hashable {
     /// Whole calendar days until the next occurrence (0 == today).
     let daysUntil: Int
     let nextOccurrence: Date
+    /// Resolved once per snapshot (#521) so the display properties stay pure.
+    var showsNicknames: Bool = true
 }
 
 extension BirthdaySummary {
-    /// Short display preference: nickname > first name > displayName.
+    /// Short name: nickname (when shown) > first name > displayName (#521).
     var displayShortName: String {
-        if let nick = nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nick.isEmpty {
-            return nick
-        }
-        let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let first = trimmed.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? trimmed : first
+        PersonNameDisplay.shortName(displayName: displayName, nickname: nickname, showsNicknames: showsNicknames)
+    }
+
+    /// Full-name slot: nickname when shown, otherwise the full name (#521).
+    var shownName: String {
+        PersonNameDisplay.shownName(displayName: displayName, nickname: nickname, showsNicknames: showsNicknames)
     }
 
     /// The day words alone: "today", "tomorrow", "in 3 days".
@@ -129,7 +133,7 @@ struct BirthdayCohort: Equatable {
     var smallWidgetName: String {
         additionalCount > 0
             ? "\(primary.displayShortName) +\(additionalCount)"
-            : primary.displayName
+            : primary.shownName
     }
 
     /// Tap target: the person when alone; the app overview when several share
@@ -215,7 +219,8 @@ enum WidgetDataProvider {
         context: NSManagedObjectContext,
         now: Date = Date(),
         groupFilter: UUID? = nil,
-        showBirthdays: Bool = true
+        showBirthdays: Bool = true,
+        showsNicknames: Bool = NicknameDisplayStore().showsNicknames
     ) -> Snapshot {
         context.performAndWait {
             let hasTrackedPeople = countTrackedPeople(context: context) > 0
@@ -227,7 +232,7 @@ enum WidgetDataProvider {
             // back-fill is off — nothing downstream reads it then.
             // Called inside this performAndWait, as upcomingBirthdays requires.
             let birthdays = showBirthdays
-                ? upcomingBirthdays(context: context, now: now, within: birthdayWindowDays, limit: birthdayFetchLimit, groupFilter: groupFilter)
+                ? upcomingBirthdays(context: context, now: now, within: birthdayWindowDays, limit: birthdayFetchLimit, groupFilter: groupFilter, showsNicknames: showsNicknames)
                 : []
 
             let atRisk = people
@@ -251,7 +256,8 @@ enum WidgetDataProvider {
                         avatarColorHex: avatarColor,
                         groupName: groupName,
                         groupColorHex: group.colorHex,
-                        status: status
+                        status: status,
+                        showsNicknames: showsNicknames
                     )
                 }
                 .sorted(by: sortPriority)
@@ -319,7 +325,8 @@ enum WidgetDataProvider {
         limit: Int = maxFeaturedPeople,
         groupFilter: UUID? = nil,
         calendar: Calendar = .current,
-        cache: [UUID: Birthday]? = nil
+        cache: [UUID: Birthday]? = nil,
+        showsNicknames: Bool = NicknameDisplayStore().showsNicknames
     ) -> [BirthdaySummary] {
         let resolvedCache = cache ?? BirthdayCache.read()
         let people = fetchBirthdayCandidates(context: context, groupFilter: groupFilter)
@@ -349,7 +356,8 @@ enum WidgetDataProvider {
                 initials: initials,
                 avatarColorHex: avatarColor,
                 daysUntil: daysUntil,
-                nextOccurrence: nextOccurrence
+                nextOccurrence: nextOccurrence,
+                showsNicknames: showsNicknames
             )
         }
 

@@ -29,8 +29,10 @@ final class MockPersonRepository: PersonRepository, @unchecked Sendable {
         fetchTracked(includePaused: includePaused).filter { $0.groupIds.contains(id) }
     }
     func searchByName(_ query: String, includePaused: Bool) -> [Person] {
+        // Mirrors CoreDataPersonRepository: name or nickname (#521).
         fetchTracked(includePaused: includePaused).filter {
             $0.displayName.localizedCaseInsensitiveContains(query)
+                || ($0.nickname?.localizedCaseInsensitiveContains(query) ?? false)
         }
     }
 

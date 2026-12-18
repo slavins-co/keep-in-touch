@@ -249,6 +249,11 @@ private let manyEvents: [PreviewTouch] = [
     detailPreview(detailData(name: PreviewFixtures.longName, nickname: "Max", daysSince: 41, groupCount: 5))
 }
 
+#Preview("Detail, P9b long name, nickname, setting off") {
+    detailPreview(detailData(name: PreviewFixtures.longName, nickname: "Max", daysSince: 41, groupCount: 5))
+        .environment(\.showsNicknames, false)
+}
+
 #Preview("Detail, P11 no phone, no email") {
     detailPreview(detailData(daysSince: 4, phone: nil, email: nil))
 }

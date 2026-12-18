@@ -37,7 +37,7 @@ struct GetOverdueContactsIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[PersonAppEntity]> {
         let people = IntentActions().overdueContacts()
-        let entities = people.map(PersonAppEntity.init(person:))
+        let entities = people.map { PersonAppEntity(person: $0) }
         return .result(value: entities)
     }
 }
