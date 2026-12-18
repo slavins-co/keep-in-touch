@@ -18,6 +18,7 @@ struct KeepInTouchApp: App {
     @State private var showMigrationAlert = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var foregroundTracker = ForegroundActivationTracker()
+    @AppStorage(AvatarStyleStore.key, store: AvatarStyleStore.sharedDefaults) private var avatarStyle: AvatarStyle = .stamp
 
     init() {
         // TipKit needs to be configured BEFORE any tip can render. The
@@ -49,6 +50,7 @@ struct KeepInTouchApp: App {
                 .environment(\.managedObjectContext, coreDataStack.viewContext)
                 .environment(\.dependencies, AppDependencies(context: coreDataStack.viewContext))
                 .environmentObject(purchaseManager)
+                .environment(\.avatarStyle, avatarStyle)
                 .task {
                     // Start StoreKit entitlement loading + the updates listener.
                     // Skipped under UI testing to keep launch smoke tests hermetic.

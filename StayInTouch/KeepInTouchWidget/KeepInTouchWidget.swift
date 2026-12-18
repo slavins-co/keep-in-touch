@@ -103,6 +103,7 @@ struct OverdueWidgetEntryView: View {
                 SmallWidgetView(snapshot: entry.snapshot)
             }
         }
+        .environment(\.avatarStyle, AvatarStyleStore().style)
         .widgetAppTheme(entry.snapshot.themeOverride)
     }
 }

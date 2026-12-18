@@ -7,7 +7,8 @@
 //  width, the stamp shifted 0.5 x width to the trailing side, the ring's top
 //  at 0.62 x width, so the ring sits over the stamp's lower leading edge and
 //  the lines run across it and off its trailing edge. Nothing logged: the
-//  stamp alone. Hidden from VoiceOver; the status lines say the same.
+//  stamp alone. Circle mode (#518): the avatar alone, no postmark and no
+//  shift, as when nothing is logged. Hidden from VoiceOver; the status lines say the same.
 //
 
 import SwiftUI
@@ -26,13 +27,14 @@ struct CancelledStampView: View {
     var postmarkEventID: UUID?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.avatarStyle) private var avatarStyle
 
     static let ringScale: CGFloat = 0.85
     static let stampShift: CGFloat = 0.5
     static let ringTop: CGFloat = 0.62
 
     var body: some View {
-        if let postmark {
+        if let postmark, avatarStyle == .stamp {
             ZStack(alignment: .topLeading) {
                 stamp
                     .padding(.leading, width * Self.stampShift)

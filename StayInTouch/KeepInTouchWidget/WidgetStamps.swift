@@ -7,7 +7,7 @@
 //  In accented (tinted) and vibrant rendering modes the system flattens every
 //  fill to one tint, which left the stamp a blank shape; there the stamp is
 //  drawn as its perforated outline with the initials, both in the accent
-//  group, so it stays legible.
+//  group, so it stays legible. In circle mode (#518) the outline is a circle.
 //
 
 import SwiftUI
@@ -31,14 +31,14 @@ struct WidgetStamp: View {
     var width: CGFloat = StampSize.widget.base
 
     @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.avatarStyle) private var avatarStyle
 
     var body: some View {
         if renderingMode == .fullColor {
             StampView(initials: initials, colorHex: colorHex, width: width)
         } else {
             ZStack {
-                PerforatedEdge(stampWidth: width)
-                    .stroke(.primary, lineWidth: max(0.75, width * 0.03))
+                outline
                 Text(initials)
                     .font(.system(size: width * StampView.initialsScale * 0.75, weight: .bold).width(.compressed))
                     .lineLimit(1)
@@ -48,6 +48,17 @@ struct WidgetStamp: View {
             .frame(width: width, height: width * StampView.aspect)
             .widgetAccentable()
             .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var outline: some View {
+        let lineWidth = max(0.75, width * 0.03)
+        switch avatarStyle {
+        case .stamp:
+            PerforatedEdge(stampWidth: width).stroke(.primary, lineWidth: lineWidth)
+        case .circle:
+            Circle().stroke(.primary, lineWidth: lineWidth).frame(width: width, height: width)
         }
     }
 }

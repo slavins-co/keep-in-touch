@@ -7,6 +7,9 @@
 //  Decorative: hidden from VoiceOver, the name next to it carries the person
 //  (I57). The app hands in the contact photo it fetched by `cnIdentifier`
 //  (I34, `ContactStampView`); the widget draws initials only.
+//  Circle mode (#518): with `\.avatarStyle` = `.circle` the same field is
+//  clipped to a circle of diameter `width`, centered in the same
+//  `width x width * aspect` frame, with no perforations, paper or edge.
 //
 
 import SwiftUI
@@ -16,6 +19,8 @@ struct StampView: View {
     let colorHex: String
     let width: CGFloat
     var photo: Image? = nil
+
+    @Environment(\.avatarStyle) private var avatarStyle
 
     /// Height is 1.2 x width everywhere.
     static let aspect: CGFloat = 1.2
@@ -29,20 +34,37 @@ struct StampView: View {
     static let isHiddenFromAccessibility = true
 
     var body: some View {
-        let edge = PerforatedEdge(stampWidth: width)
-        let inset = width * Self.fieldInset
-
-        ZStack {
-            edge.fill(Palette.stampPaper)
-            edge.stroke(Palette.stampEdge, lineWidth: max(0.75, width * 0.022))
-            StampFieldView(initials: initials, colorHex: colorHex, stampWidth: width, photo: photo)
-                .frame(width: width - inset * 2, height: width * Self.aspect - inset * 2)
-                .clipShape(.rect(cornerRadius: width * 0.04))
+        SwiftUI.Group {
+            switch avatarStyle {
+            case .stamp: stamp
+            case .circle: circle
+            }
         }
         .frame(width: width, height: width * Self.aspect)
         .compositingGroup()
         .shadow(color: .black.opacity(0.08), radius: 1, y: 0.5)
         .accessibilityHidden(Self.isHiddenFromAccessibility)
+    }
+
+    private var stamp: some View {
+        let edge = PerforatedEdge(stampWidth: width)
+        let inset = width * Self.fieldInset
+
+        return ZStack {
+            edge.fill(Palette.stampPaper)
+            edge.stroke(Palette.stampEdge, lineWidth: max(0.75, width * 0.022))
+            StampFieldView(initials: initials, colorHex: colorHex, stampWidth: width, fieldWidth: width - inset * 2, photo: photo)
+                .frame(width: width - inset * 2, height: width * Self.aspect - inset * 2)
+                .clipShape(.rect(cornerRadius: width * 0.04))
+        }
+    }
+
+    /// The same field in a circle of diameter `width`; the frame keeps the
+    /// stamp's height so layouts don't move.
+    private var circle: some View {
+        StampFieldView(initials: initials, colorHex: colorHex, stampWidth: width, fieldWidth: width, photo: photo)
+            .frame(width: width, height: width)
+            .clipShape(.circle)
     }
 }
 
@@ -53,11 +75,12 @@ private struct StampFieldView: View {
     let initials: String
     let colorHex: String
     let stampWidth: CGFloat
+    /// The width the initials fit inside: the field's in stamp mode, the circle's diameter in circle mode.
+    let fieldWidth: CGFloat
     let photo: Image?
 
     var body: some View {
         let field = StampFields.field(for: colorHex)
-        let fieldWidth = stampWidth * (1 - StampView.fieldInset * 2)
         if let photo {
             Color.clear.overlay {
                 photo
