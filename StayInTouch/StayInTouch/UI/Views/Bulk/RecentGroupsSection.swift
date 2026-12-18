@@ -18,6 +18,7 @@ struct RecentGroupsSection: View {
     let onSelect: ([UUID]) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.showsNicknames) private var showsNicknames
 
     /// The page margin (DESIGN.md Layout).
     private static let edge: CGFloat = DS.Spacing.xxl
@@ -57,19 +58,17 @@ struct RecentGroupsSection: View {
     // MARK: - Words
 
     /// "Kate, Maximiliana, Mom", then "+2" for anyone past the three stamps.
-    nonisolated static func chipNames(_ displayNames: [String]) -> String {
-        let shown = displayNames.prefix(StampSpacing.maxChipStamps).map(firstName).joined(separator: ", ")
-        let rest = displayNames.count - StampSpacing.maxChipStamps
+    /// Takes short names (`Person.shortName(showsNicknames:)`), so the
+    /// "Show nicknames" setting is applied by the caller.
+    nonisolated static func chipNames(_ shortNames: [String]) -> String {
+        let shown = shortNames.prefix(StampSpacing.maxChipStamps).joined(separator: ", ")
+        let rest = shortNames.count - StampSpacing.maxChipStamps
         return rest > 0 ? "\(shown) +\(rest)" : shown
     }
 
     /// VoiceOver reads every full name: "Select Kate Bell, Mom".
     nonisolated static func chipAccessibilityLabel(_ displayNames: [String]) -> String {
         "Select \(displayNames.joined(separator: ", "))"
-    }
-
-    private nonisolated static func firstName(_ name: String) -> String {
-        name.split(separator: " ").first.map(String.init) ?? name
     }
 
     // MARK: - Chips
@@ -92,7 +91,8 @@ struct RecentGroupsSection: View {
 
     private func chip(for group: RecentGroup) -> some View {
         let members = group.personIds.compactMap { peopleById[$0] }
-        let names = members.map(\.displayName)
+        let names = members.map { $0.shownName(showsNicknames: showsNicknames) }
+        let shortNames = members.map { $0.shortName(showsNicknames: showsNicknames) }
         let isStacked = dynamicTypeSize.isAccessibilitySize
 
         return Button {
@@ -102,7 +102,7 @@ struct RecentGroupsSection: View {
             // DESIGN.md Stamp spacing, "Recent-group chip" (#450).
             HStack(spacing: StampSpacing.recentChipStampsToNames) {
                 stamps(members: Array(members.prefix(StampSpacing.maxChipStamps)))
-                Text(Self.chipNames(names))
+                Text(Self.chipNames(shortNames))
                     .font(DS.Typography.meta)
                     .foregroundStyle(DS.Colors.primaryText)
                     .multilineTextAlignment(.leading)

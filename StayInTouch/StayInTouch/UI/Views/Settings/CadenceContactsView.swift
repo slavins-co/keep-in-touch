@@ -9,6 +9,7 @@ import SwiftUI
 
 struct CadenceContactsView: View {
     let cadence: Cadence
+    @Environment(\.showsNicknames) private var showsNicknames
 
     @StateObject private var viewModel: CadenceContactsViewModel
     @State private var showAddContacts = false
@@ -27,7 +28,7 @@ struct CadenceContactsView: View {
                     .foregroundStyle(DS.Colors.secondaryText)
             } else {
                 ForEach(viewModel.people, id: \.id) { person in
-                    Text(person.displayName)
+                    Text(person.shownName(showsNicknames: showsNicknames))
                         .font(DS.Typography.contactName)
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
