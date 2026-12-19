@@ -102,13 +102,15 @@ final class WidgetDataProviderTests: XCTestCase {
     func testSnapshot_hasLoggedTouch_scopedToGroupFilter() {
         let cadenceA = UUID()
         let cadenceB = UUID()
+        let groupA = UUID()
+        let groupB = UUID()
         _ = seedGroup(id: cadenceA, frequencyDays: 30, warningDays: 3)
         _ = seedGroup(id: cadenceB, frequencyDays: 30, warningDays: 3)
-        _ = seedPerson(name: "Alice", cadenceId: cadenceA, lastTouchAt: nil, groupAddedAt: Date())
-        _ = seedPerson(name: "Bob", cadenceId: cadenceB, lastTouchAt: daysAgo(1))
+        _ = seedPerson(name: "Alice", cadenceId: cadenceA, lastTouchAt: nil, groupAddedAt: Date(), tagIds: [groupA])
+        _ = seedPerson(name: "Bob", cadenceId: cadenceB, lastTouchAt: daysAgo(1), tagIds: [groupB])
 
-        XCTAssertFalse(WidgetDataProvider.snapshot(context: context, groupFilter: cadenceA).hasLoggedTouch)
-        XCTAssertTrue(WidgetDataProvider.snapshot(context: context, groupFilter: cadenceB).hasLoggedTouch)
+        XCTAssertFalse(WidgetDataProvider.snapshot(context: context, groupFilter: groupA).hasLoggedTouch)
+        XCTAssertTrue(WidgetDataProvider.snapshot(context: context, groupFilter: groupB).hasLoggedTouch)
         XCTAssertTrue(WidgetDataProvider.snapshot(context: context).hasLoggedTouch)
     }
 
@@ -196,17 +198,57 @@ final class WidgetDataProviderTests: XCTestCase {
     func testSnapshot_groupFilter_narrowsFeaturedButTracksGlobalCount() {
         let cadenceA = UUID()
         let cadenceB = UUID()
+        let groupA = UUID()
+        let groupB = UUID()
         _ = seedGroup(id: cadenceA, frequencyDays: 10, warningDays: 2)
         _ = seedGroup(id: cadenceB, frequencyDays: 10, warningDays: 2)
 
-        _ = seedPerson(name: "A1", cadenceId: cadenceA, lastTouchAt: daysAgo(30))
-        _ = seedPerson(name: "B1", cadenceId: cadenceB, lastTouchAt: daysAgo(30))
+        _ = seedPerson(name: "A1", cadenceId: cadenceA, lastTouchAt: daysAgo(30), tagIds: [groupA])
+        _ = seedPerson(name: "B1", cadenceId: cadenceB, lastTouchAt: daysAgo(30), tagIds: [groupB])
 
-        let filtered = WidgetDataProvider.snapshot(context: context, groupFilter: cadenceA)
+        let filtered = WidgetDataProvider.snapshot(context: context, groupFilter: groupA)
         XCTAssertTrue(filtered.hasTrackedPeople, "hasTrackedPeople must reflect unfiltered count so empty-filter and empty-app are distinguishable")
         XCTAssertEqual(filtered.featured.count, 1)
         XCTAssertEqual(filtered.featured.first?.displayName, "A1")
         XCTAssertEqual(filtered.overdueCount, 1)
+    }
+
+    /// I46: the widget's "Group" option feeds `groupFilter`, which matches `PersonEntity.groupId`
+    /// (the cadence), not `tagIds` (the app's Groups). The picker (`GroupAppEntityQuery`) lists
+    /// `GroupEntity` rows, which are cadences. A real Group id therefore matches nobody.
+    /// The picker itself is widget-extension code and is not in the test target, so this test
+    /// covers the filter half: filtering by a real Group should find its members.
+    func testSnapshot_groupFilter_matchesRealGroupMembers() {
+        let cadenceId = UUID()
+        seedGroup(id: cadenceId, name: "Monthly", frequencyDays: 10, warningDays: 2)
+
+        let groupId = UUID()
+        let tag = TagEntity(context: context)
+        tag.id = groupId
+        tag.name = "Family"
+        tag.colorHex = "#FF6B6B"
+        tag.sortOrder = 0
+        tag.createdAt = Date()
+        tag.modifiedAt = Date()
+
+        let member = seedPerson(name: "Member", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        member.tagIds = [groupId] as NSArray
+        _ = seedPerson(name: "Outsider", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        try? context.save()
+
+        let filtered = WidgetDataProvider.snapshot(context: context, groupFilter: groupId)
+        XCTAssertEqual(filtered.featured.map(\.displayName), ["Member"], "Filtering by a real Group should show that Group's members")
+    }
+
+    /// A cadence id is not a Group: a widget still holding one (set before #439) matches nobody.
+    func testSnapshot_groupFilter_cadenceIdNoLongerMatches() {
+        let cadenceId = UUID()
+        seedGroup(id: cadenceId, name: "Monthly", frequencyDays: 10, warningDays: 2)
+        _ = seedPerson(name: "Someone", cadenceId: cadenceId, lastTouchAt: daysAgo(30))
+        try? context.save()
+
+        let filtered = WidgetDataProvider.snapshot(context: context, groupFilter: cadenceId)
+        XCTAssertTrue(filtered.featured.isEmpty)
     }
 
     func testSnapshot_excludesPausedAndDemoAndUntracked() {
@@ -307,16 +349,18 @@ final class WidgetDataProviderTests: XCTestCase {
     func testSnapshot_trackedCount_respectsGroupFilter() {
         let cadenceA = UUID()
         let cadenceB = UUID()
+        let groupA = UUID()
+        let groupB = UUID()
         _ = seedGroup(id: cadenceA, frequencyDays: 10, warningDays: 2)
         _ = seedGroup(id: cadenceB, frequencyDays: 10, warningDays: 2)
 
-        for i in 0..<3 { _ = seedPerson(name: "A\(i)", cadenceId: cadenceA, lastTouchAt: daysAgo(2)) }
-        for i in 0..<5 { _ = seedPerson(name: "B\(i)", cadenceId: cadenceB, lastTouchAt: daysAgo(2)) }
+        for i in 0..<3 { _ = seedPerson(name: "A\(i)", cadenceId: cadenceA, lastTouchAt: daysAgo(2), tagIds: [groupA]) }
+        for i in 0..<5 { _ = seedPerson(name: "B\(i)", cadenceId: cadenceB, lastTouchAt: daysAgo(2), tagIds: [groupB]) }
 
         let unfiltered = WidgetDataProvider.snapshot(context: context)
         XCTAssertEqual(unfiltered.trackedCount, 8)
 
-        let filteredA = WidgetDataProvider.snapshot(context: context, groupFilter: cadenceA)
+        let filteredA = WidgetDataProvider.snapshot(context: context, groupFilter: groupA)
         XCTAssertEqual(filteredA.trackedCount, 3)
     }
 
@@ -458,17 +502,19 @@ final class WidgetDataProviderTests: XCTestCase {
     func testUpcomingBirthdays_respectsGroupFilter() {
         let cadenceA = UUID()
         let cadenceB = UUID()
+        let groupA = UUID()
+        let groupB = UUID()
         _ = seedGroup(id: cadenceA, frequencyDays: 30, warningDays: 3)
         _ = seedGroup(id: cadenceB, frequencyDays: 30, warningDays: 3)
-        _ = seedPerson(name: "InGroupA", cadenceId: cadenceA, birthday: Birthday(month: 6, day: 17, year: nil))
-        _ = seedPerson(name: "InGroupB", cadenceId: cadenceB, birthday: Birthday(month: 6, day: 18, year: nil))
+        _ = seedPerson(name: "InGroupA", cadenceId: cadenceA, birthday: Birthday(month: 6, day: 17, year: nil), tagIds: [groupA])
+        _ = seedPerson(name: "InGroupB", cadenceId: cadenceB, birthday: Birthday(month: 6, day: 18, year: nil), tagIds: [groupB])
 
         let scopedToA = WidgetDataProvider.upcomingBirthdays(
             context: context,
             now: refDate(),
             within: 7,
             limit: 3,
-            groupFilter: cadenceA,
+            groupFilter: groupA,
             calendar: gregorian,
             cache: [:]
         )
@@ -676,7 +722,8 @@ final class WidgetDataProviderTests: XCTestCase {
         isDemoData: Bool = false,
         nickname: String? = nil,
         birthday: Birthday? = nil,
-        birthdayNotificationsEnabled: Bool = true
+        birthdayNotificationsEnabled: Bool = true,
+        tagIds: [UUID] = []
     ) -> PersonEntity {
         let entity = PersonEntity(context: context)
         entity.id = UUID()
@@ -684,6 +731,7 @@ final class WidgetDataProviderTests: XCTestCase {
         entity.initials = String(name.prefix(2))
         entity.avatarColor = "#FF6B6B"
         entity.groupId = cadenceId
+        entity.tagIds = tagIds as NSArray
         entity.lastTouchAt = lastTouchAt
         entity.customDueDate = customDueDate
         entity.snoozedUntil = snoozedUntil
