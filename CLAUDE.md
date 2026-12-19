@@ -31,7 +31,7 @@ Background task ID: `com.slavins.keepintouch.refresh`
 
 ### Continuous Integration
 
-`.github/workflows/ci.yml` builds the app and runs the **unit** suite (UI tests excluded) on every PR to `main` and on push to `main`, via the committed shared `StayInTouch.xcscheme`. Runner: `macos-26`, latest-stable Xcode, SwiftPM cache, runtime simulator selection (no hardcoded OS). ~10-13 min/run.
+`.github/workflows/ci.yml` builds the app and runs the **unit** suite (UI tests excluded) on every PR to `main` and on push to `main`, via the committed shared `StayInTouch.xcscheme`. Two matrix entries, both pinned (never `latest-stable`): `Build & Unit Test` on `macos-26` with Xcode 26.6 and `iPhone 17 Pro` (the required check), and `Build & Unit Test (Xcode 27.1)` on the `xcode-27` preview runner with Xcode 27.1 and `iPhone 18 Pro` (non-required, `continue-on-error` until it has been green for a few PRs; #367). Simulator picked by exact name on the newest runtime and logged; SwiftPM cache. ~10-13 min/run.
 
 **`main` branch protection requires the `Build & Unit Test` check to pass before merge.** This is the only *mechanical* merge gate — enforced by GitHub itself, not by an agent. It is distinct from the `/code-review` + `/security-review` requirements below, which are conventions the agent must remember to run. `enforce_admins` is off, so a human admin can override in an emergency; agents and the normal merge button cannot.
 
