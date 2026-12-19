@@ -42,9 +42,10 @@ private struct WalkthroughOverHome: View {
 
     var body: some View {
         TabView {
-            HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: [], selectPerson: { _ in })
-                .tabItem { Label("Home", systemImage: "house") }
-            Text("Contacts").tabItem { Label("Contacts", systemImage: "person.2") }
+            Tab("Home", systemImage: "house") {
+                HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: [], selectPerson: { _ in })
+            }
+            Tab("Contacts", systemImage: "person.2") { Text("Contacts") }
         }
         .tint(DS.Colors.accent)
         .overlayPreferenceValue(TutorialAnchorKey.self) { anchors in

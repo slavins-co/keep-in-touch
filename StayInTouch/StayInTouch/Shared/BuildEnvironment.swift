@@ -43,6 +43,10 @@ enum BuildEnvironment {
     /// out-of-process extension (no app-store receipt).
     static var grantsProForTesting: Bool {
         #if BETA_PRO
+        // `appStoreReceiptURL` is deprecated (NSBundle.h) but still builds
+        // with 0 warnings at the iOS 26 minimum. Move to
+        // `AppTransaction.shared` (its `environment`, async) if it starts
+        // warning, since the receipt file may stop being written (#374).
         guard let url = Bundle.main.appStoreReceiptURL else { return false }
         let exists = FileManager.default.fileExists(atPath: url.path)
         return grantsPro(receiptName: url.lastPathComponent, receiptExists: exists)
