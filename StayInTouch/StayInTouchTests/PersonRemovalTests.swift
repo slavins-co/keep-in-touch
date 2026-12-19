@@ -102,16 +102,15 @@ final class PersonRemovalTests: XCTestCase {
 
     // MARK: - Presentation
 
-    func test_inlineSettings_onlyInPreviewMode() {
+    func test_moreMenu_onlyInNormalMode() {
         let cadence = TestFactory.makeCadence(id: person.cadenceId)
         let data = PersonDetailViewModel.PreviewData(
             cadence: cadence, cadences: [cadence], groups: [], touchEvents: [],
             phone: nil, email: nil, contactBirthday: nil
         )
-        XCTAssertFalse(PersonDetailView.showsInlineSettings(for: .normal),
-                       "Normal mode reaches Contact Settings from the toolbar Edit button")
-        XCTAssertTrue(PersonDetailView.showsInlineSettings(for: .preview(data)),
-                      "The walkthrough anchors on the inline settings rows")
+        XCTAssertTrue(PersonDetailView.showsMoreMenu(for: .normal))
+        XCTAssertFalse(PersonDetailView.showsMoreMenu(for: .preview(data)),
+                       "The walkthrough's sample person can't be removed")
     }
 
     func test_removedToastMessage_namesThePerson() {

@@ -42,7 +42,7 @@ final class WalkthroughCoordinatorTests: XCTestCase {
             .homeFilters, .homeSearch,
             .detailHero, .detailQuickActions, .detailLogTouch,
             .detailNextTouchNotes, .detailTimeline,
-            .detailCadenceGroupTags, .detailSettingsMenu, .detailWrap,
+            .detailEdit, .detailWrap,
         ]
         for step in expected {
             XCTAssertEqual(coordinator.currentStep, step)
@@ -50,6 +50,15 @@ final class WalkthroughCoordinatorTests: XCTestCase {
         }
         XCTAssertNil(coordinator.currentStep)
         XCTAssertTrue(coordinator.didComplete)
+    }
+
+    /// The person page's settings live behind the toolbar's Edit button
+    /// (#435). A toolbar item can't be spotlighted reliably (#382), so the
+    /// Edit step is a centered card, never skipped for a missing anchor.
+    func test_detailEdit_isACenteredCardTeachingEdit() {
+        XCTAssertTrue(WalkthroughStep.detailEdit.isCentered)
+        XCTAssertNil(WalkthroughStep.detailEdit.anchorID)
+        XCTAssertEqual(WalkthroughStep.detailEdit.phase, .detailB)
     }
 
     func test_advance_acrossAtoBBoundary_setsIsPresentingDemoDetail() {
@@ -91,8 +100,8 @@ final class WalkthroughCoordinatorTests: XCTestCase {
 
     func test_advance_atFinalStep_marksComplete_persistsFlag() async {
         coordinator.start()
-        // Advance to .detailWrap (13th step, index 13).
-        for _ in 0..<13 { coordinator.advance() }
+        // Advance to .detailWrap, the last step.
+        for _ in 0..<(WalkthroughCoordinator.stepOrder.count - 1) { coordinator.advance() }
         XCTAssertEqual(coordinator.currentStep, .detailWrap)
         XCTAssertEqual(settingsRepo.saveCount, 0)
         coordinator.advance()
@@ -163,7 +172,7 @@ final class WalkthroughCoordinatorTests: XCTestCase {
     /// initial completion.
     func test_markComplete_isIdempotent_underReentry() {
         coordinator.start()
-        for _ in 0..<13 { coordinator.advance() }
+        for _ in 0..<(WalkthroughCoordinator.stepOrder.count - 1) { coordinator.advance() }
         XCTAssertEqual(coordinator.currentStep, .detailWrap)
         XCTAssertEqual(settingsRepo.saveCount, 0)
 

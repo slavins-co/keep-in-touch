@@ -136,9 +136,7 @@ private struct SettingsSheetScreen: View {
         NavigationStack {
             PersonSettingsSection(
                 viewModel: viewModel,
-                settingsExpanded: .constant(true),
-                onAction: { _ in },
-                collapsible: false
+                onAction: { _ in }
             )
             .navigationTitle("Contact settings")
             .navigationBarTitleDisplayMode(.inline)
