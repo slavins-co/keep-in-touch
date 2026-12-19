@@ -48,12 +48,12 @@ private struct ContactsStateScreen: View {
 
     var body: some View {
         TabView(selection: .constant(1)) {
-            Text("Home").tabItem { Label("Home", systemImage: "house") }.tag(0)
-            ContactsListView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: recentGroups, selectPerson: { _ in })
-                .selectionCommitBar(selection, onCommit: {})
-                .tabItem { Label("Contacts", systemImage: "person.2") }
-                .tag(1)
-            Text("Settings").tabItem { Label("Settings", systemImage: "gearshape") }.tag(2)
+            Tab("Home", systemImage: "house", value: 0) { Text("Home") }
+            Tab("Contacts", systemImage: "person.2", value: 1) {
+                ContactsListView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: recentGroups, selectPerson: { _ in })
+                    .selectionCommitBar(selection, onCommit: {})
+            }
+            Tab("Settings", systemImage: "gearshape", value: 2) { Text("Settings") }
         }
         .tint(DS.Colors.accent)
     }

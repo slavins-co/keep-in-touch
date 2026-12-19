@@ -130,7 +130,7 @@ struct AccessoryCircularView: View {
         let atRisk = overdue + dueSoon
         if atRisk == 0 {
             return snapshot.hasTrackedPeople
-                ? AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch)
+                ? AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName)
                 : "Keep In Touch. Add someone to track."
         }
         var parts: [String] = []
@@ -160,7 +160,8 @@ struct AccessoryCircularView: View {
             // Bigger digit dominates the widget; small people icon stays
             // for "this is people" context. The digit is marked
             // .widgetAccentable() so it picks up the wallpaper-derived accent color instead of
-            // pure white in monochrome contexts.
+            // pure white in monochrome contexts. Fixed sizes: the circular
+            // accessory's canvas is fixed, and text styles would overflow it.
             VStack(spacing: 0) {
                 Image(systemName: "person.2")
                     .font(.system(size: 9, weight: .semibold))
@@ -205,7 +206,7 @@ struct AccessoryRectangularView: View {
                             : DeepLinkRoute.person(featured.id).url()
                     )
             } else if snapshot.hasTrackedPeople {
-                Label(AccessoryWidgetLogic.idleText(hasLoggedTouch: snapshot.hasLoggedTouch), systemImage: "hand.wave")
+                Label(AccessoryWidgetLogic.idleText(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName), systemImage: "hand.wave")
                     .font(.headline)
                     .widgetURL(DeepLinkRoute.overdue.url())
             } else {
@@ -243,7 +244,7 @@ struct AccessoryRectangularView: View {
             return "Keep In Touch. \(primary)."
         }
         if snapshot.hasTrackedPeople {
-            return AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch)
+            return AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName)
         }
         return "Keep In Touch. Add someone to track."
     }
@@ -331,7 +332,7 @@ struct AccessoryInlineView: View {
             }
         }
         if snapshot.hasTrackedPeople {
-            return AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch)
+            return AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName)
         }
         return "Keep In Touch. Add someone to track."
     }

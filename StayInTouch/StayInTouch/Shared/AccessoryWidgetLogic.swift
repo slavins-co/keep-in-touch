@@ -162,13 +162,15 @@ enum AccessoryWidgetLogic {
 
     /// Label for "no one at risk" on lock-screen widgets. Praise only after a
     /// touch has been logged; otherwise stay neutral (#395).
-    static func idleText(hasLoggedTouch: Bool) -> String {
-        hasLoggedTouch ? "All caught up" : "No one is due yet"
+    static func idleText(hasLoggedTouch: Bool, filterName: String? = nil) -> String {
+        guard hasLoggedTouch else { return "No one is due yet" }
+        // Filtered to a group: say so, since others outside it may be due (#436).
+        return filterName.map { "\($0) is caught up" } ?? "All caught up"
     }
 
     /// VoiceOver sentence for the same state.
-    static func idleAccessibilityLabel(hasLoggedTouch: Bool) -> String {
-        "Keep In Touch. \(idleText(hasLoggedTouch: hasLoggedTouch))."
+    static func idleAccessibilityLabel(hasLoggedTouch: Bool, filterName: String? = nil) -> String {
+        "Keep In Touch. \(idleText(hasLoggedTouch: hasLoggedTouch, filterName: filterName))."
     }
 
     // MARK: - Inline label
@@ -200,7 +202,7 @@ enum AccessoryWidgetLogic {
             }
         }
         if snapshot.hasTrackedPeople {
-            return InlineLabel(symbol: "hand.wave", text: idleText(hasLoggedTouch: snapshot.hasLoggedTouch))
+            return InlineLabel(symbol: "hand.wave", text: idleText(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName))
         }
         return InlineLabel(symbol: "person.crop.circle.badge.plus", text: "Add someone to track")
     }
