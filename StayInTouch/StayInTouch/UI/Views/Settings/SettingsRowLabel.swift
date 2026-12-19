@@ -5,13 +5,23 @@
 //  A Settings row's title and glyph (P34): the glyph in `secondaryText` in a
 //  fixed 28 pt column, so every title shares one leading edge. At
 //  accessibility sizes the column hides and the title keeps the row's full
-//  width instead of breaking mid-word.
+//  width. A one-word title still wider than the row ("Notifications" at
+//  AX 5) shrinks to fit on one line instead of breaking mid-word (#513);
+//  longer titles wrap between words.
 //
 
 import SwiftUI
 
 struct SettingsRowLabel: View {
     nonisolated static let iconColumnWidth: CGFloat = 28
+    /// The section-label rule (DESIGN.md Type): shrink, never hyphenate.
+    nonisolated static let accessibilityMinimumScale: CGFloat = 0.75
+
+    /// Only a one-word title shrinks: it can't break anywhere but mid-word.
+    /// A title with spaces wraps between its words, as before.
+    nonisolated static func shrinksToOneLine(_ title: String) -> Bool {
+        !title.contains(where: \.isWhitespace)
+    }
 
     let title: String
     let systemImage: String
@@ -20,8 +30,15 @@ struct SettingsRowLabel: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            Text(title)
-                .foregroundStyle(DS.Colors.primaryText)
+            if Self.shrinksToOneLine(title) {
+                Text(title)
+                    .foregroundStyle(DS.Colors.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(Self.accessibilityMinimumScale)
+            } else {
+                Text(title)
+                    .foregroundStyle(DS.Colors.primaryText)
+            }
         } else {
             Label {
                 Text(title)

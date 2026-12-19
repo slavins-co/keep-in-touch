@@ -105,7 +105,7 @@ Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotificatio
 
 ## Testing
 
-- **Unit tests** (1244 `func test` across StayInTouchTests as of 2026-12-18; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
+- **Unit tests** (1247 `func test` across StayInTouchTests as of 2026-12-18; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
 - **UI tests**: 3 launch-only smoke/perf tests (`-uiTesting` flag → in-memory store). Flow coverage (onboarding, log touch) does NOT exist yet - planned, see tasks/ARCHITECTURE-REVIEW.md step A5
 - **Manual QA**: See FINAL-PRD.md section 7
 
