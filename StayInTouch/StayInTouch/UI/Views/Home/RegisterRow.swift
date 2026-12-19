@@ -115,9 +115,12 @@ struct RegisterRow: View {
         VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
             nameLine
             if let dueText = rowStatus.dueText {
+                // Wraps rather than truncating, as the name does: beside the
+                // select check at AX 5 it ran out of width (#513).
                 Text(dueText)
                     .font(DS.Typography.meta)
                     .foregroundStyle(dueColor)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if showsGroups, !groups.isEmpty {
                 metaLine(groups.map(\.name).joined(separator: ", "))
@@ -145,6 +148,7 @@ struct RegisterRow: View {
             .font(DS.Typography.meta)
             .foregroundStyle(DS.Colors.secondaryText)
             .lineLimit(isStacked ? nil : 2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Brick only on past-due lines (due today included, Q5). Due soon

@@ -187,7 +187,7 @@ struct SmallWidgetView: View {
     var body: some View {
         Group {
             if rows.isEmpty {
-                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
+                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName)
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -232,7 +232,7 @@ struct MediumWidgetView: View {
     var body: some View {
         Group {
             if people.isEmpty && birthdayCohorts.isEmpty {
-                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch)
+                EmptyStateView(hasTrackedPeople: snapshot.hasTrackedPeople, hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName)
                     .widgetURL(DeepLinkRoute.overdue.url())
             } else {
                 VStack(alignment: .leading, spacing: 8) {
@@ -262,18 +262,19 @@ struct MediumWidgetView: View {
 struct EmptyStateView: View {
     let hasTrackedPeople: Bool
     var hasLoggedTouch: Bool = false
+    var filterName: String? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var headline: String {
         guard hasTrackedPeople else { return "Add someone to track" }
-        return hasLoggedTouch ? WidgetDataProvider.caughtUpTitle : "No one is due yet"
+        return hasLoggedTouch ? WidgetDataProvider.caughtUpTitle(filterName: filterName) : "No one is due yet"
     }
 
     /// The second sentence: only for caught up, and not at accessibility sizes.
     private var detail: String? {
         guard hasTrackedPeople, hasLoggedTouch, !dynamicTypeSize.isAccessibilitySize else { return nil }
-        return WidgetDataProvider.caughtUpDetail
+        return WidgetDataProvider.caughtUpDetail(filterName: filterName)
     }
 
     var body: some View {

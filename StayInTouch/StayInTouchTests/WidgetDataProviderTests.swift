@@ -151,6 +151,43 @@ final class WidgetDataProviderTests: XCTestCase {
         )
     }
 
+    func testEmptyStateMessage_filtered_namesTheGroup() {
+        XCTAssertEqual(
+            WidgetDataProvider.emptyStateMessage(hasTrackedPeople: true, hasLoggedTouch: true, filterName: "Monthly"),
+            "Monthly is caught up.\nNo one in Monthly needs a nudge today."
+        )
+        XCTAssertEqual(
+            WidgetDataProvider.emptyStateMessage(hasTrackedPeople: true, hasLoggedTouch: false, filterName: "Monthly"),
+            "No one is due yet"
+        )
+    }
+
+    /// #436: a widget filtered to one group must not claim no one needs a nudge
+    /// while someone outside the group is overdue.
+    func testSnapshot_groupFilter_caughtUpCopyIsScopedWhileOutsiderOverdue() {
+        let monthly = UUID()
+        let weekly = UUID()
+        _ = seedGroup(id: monthly, name: "Monthly", frequencyDays: 30, warningDays: 3)
+        _ = seedGroup(id: weekly, name: "Weekly", frequencyDays: 7, warningDays: 1)
+        _ = seedPerson(name: "Inside", cadenceId: monthly, lastTouchAt: daysAgo(1))
+        _ = seedPerson(name: "Outside", cadenceId: weekly, lastTouchAt: daysAgo(30))
+
+        let filtered = WidgetDataProvider.snapshot(context: context, groupFilter: monthly)
+        XCTAssertTrue(filtered.featured.isEmpty)
+        XCTAssertTrue(filtered.hasLoggedTouch)
+        XCTAssertEqual(filtered.filterName, "Monthly")
+        let message = WidgetDataProvider.emptyStateMessage(
+            hasTrackedPeople: filtered.hasTrackedPeople,
+            hasLoggedTouch: filtered.hasLoggedTouch,
+            filterName: filtered.filterName
+        )
+        XCTAssertEqual(message, "Monthly is caught up.\nNo one in Monthly needs a nudge today.")
+
+        let unfiltered = WidgetDataProvider.snapshot(context: context)
+        XCTAssertNil(unfiltered.filterName)
+        XCTAssertEqual(unfiltered.featured.map(\.displayName), ["Outside"])
+    }
+
     func testSnapshot_onlyOnTrackPeople() {
         let cadenceId = UUID()
         _ = seedGroup(id: cadenceId, frequencyDays: 30, warningDays: 3)

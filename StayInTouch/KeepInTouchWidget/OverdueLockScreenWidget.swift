@@ -130,7 +130,7 @@ struct AccessoryCircularView: View {
         let atRisk = overdue + dueSoon
         if atRisk == 0 {
             return snapshot.hasTrackedPeople
-                ? AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch)
+                ? AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName)
                 : "Keep In Touch. Add someone to track."
         }
         var parts: [String] = []
@@ -206,7 +206,7 @@ struct AccessoryRectangularView: View {
                             : DeepLinkRoute.person(featured.id).url()
                     )
             } else if snapshot.hasTrackedPeople {
-                Label(AccessoryWidgetLogic.idleText(hasLoggedTouch: snapshot.hasLoggedTouch), systemImage: "hand.wave")
+                Label(AccessoryWidgetLogic.idleText(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName), systemImage: "hand.wave")
                     .font(.headline)
                     .widgetURL(DeepLinkRoute.overdue.url())
             } else {
@@ -244,7 +244,7 @@ struct AccessoryRectangularView: View {
             return "Keep In Touch. \(primary)."
         }
         if snapshot.hasTrackedPeople {
-            return AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch)
+            return AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName)
         }
         return "Keep In Touch. Add someone to track."
     }
@@ -332,7 +332,7 @@ struct AccessoryInlineView: View {
             }
         }
         if snapshot.hasTrackedPeople {
-            return AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch)
+            return AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: snapshot.hasLoggedTouch, filterName: snapshot.filterName)
         }
         return "Keep In Touch. Add someone to track."
     }
