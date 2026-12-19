@@ -196,6 +196,9 @@ final class AccessoryWidgetLogicTests: XCTestCase {
         XCTAssertEqual(AccessoryWidgetLogic.idleText(hasLoggedTouch: false), "No one is due yet")
         XCTAssertEqual(AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: true), "Keep In Touch. All caught up.")
         XCTAssertEqual(AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: false), "Keep In Touch. No one is due yet.")
+        XCTAssertEqual(AccessoryWidgetLogic.idleText(hasLoggedTouch: true, filterName: "Monthly"), "Monthly is caught up")
+        XCTAssertEqual(AccessoryWidgetLogic.idleText(hasLoggedTouch: false, filterName: "Monthly"), "No one is due yet")
+        XCTAssertEqual(AccessoryWidgetLogic.idleAccessibilityLabel(hasLoggedTouch: true, filterName: "Monthly"), "Keep In Touch. Monthly is caught up.")
     }
 
     func testInlineLabel_noTrackedPeople() {

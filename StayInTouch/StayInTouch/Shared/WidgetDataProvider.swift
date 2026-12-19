@@ -211,6 +211,11 @@ enum WidgetDataProvider {
         /// AppSettings flag gating whether the home widget back-fills empty
         /// space with birthdays. Defaults true when no settings row exists.
         let birthdaysFillWidget: Bool
+        /// Name of the group the widget is filtered to; nil when unfiltered
+        /// (or the group no longer exists). Scopes the caught-up copy so a
+        /// filtered widget never says no one needs a nudge while people
+        /// outside the group are due (#436).
+        var filterName: String? = nil
     }
 
     /// Testable core. `loadSnapshot` in the widget target wraps this
@@ -281,7 +286,8 @@ enum WidgetDataProvider {
                 trackedCount: people.count,
                 themeOverride: themeOverride,
                 upcomingBirthdays: birthdays,
-                birthdaysFillWidget: showBirthdays
+                birthdaysFillWidget: showBirthdays,
+                filterName: groupFilter.flatMap { groupsByID[$0]?.name }
             )
         }
     }
@@ -291,11 +297,25 @@ enum WidgetDataProvider {
     static let caughtUpTitle = "All caught up."
     static let caughtUpDetail = "No one needs a nudge today."
 
+    /// Caught-up copy for a widget filtered to one group. People outside the
+    /// group may still be due, so the copy names the group instead of
+    /// claiming no one needs a nudge (#436).
+    static func caughtUpTitle(filterName: String?) -> String {
+        guard let filterName else { return caughtUpTitle }
+        return "\(filterName) is caught up."
+    }
+
+    static func caughtUpDetail(filterName: String?) -> String {
+        guard let filterName else { return caughtUpDetail }
+        return "No one in \(filterName) needs a nudge today."
+    }
+
     /// Home-widget empty-state copy. "All caught up" only when someone has
     /// actually been logged; otherwise stay neutral (#395).
-    static func emptyStateMessage(hasTrackedPeople: Bool, hasLoggedTouch: Bool) -> String {
+    static func emptyStateMessage(hasTrackedPeople: Bool, hasLoggedTouch: Bool, filterName: String? = nil) -> String {
         guard hasTrackedPeople else { return "Add someone to track" }
-        return hasLoggedTouch ? "\(caughtUpTitle)\n\(caughtUpDetail)" : "No one is due yet"
+        guard hasLoggedTouch else { return "No one is due yet" }
+        return "\(caughtUpTitle(filterName: filterName))\n\(caughtUpDetail(filterName: filterName))"
     }
 
     /// The next local midnight strictly after `date`. Widget timelines emit
