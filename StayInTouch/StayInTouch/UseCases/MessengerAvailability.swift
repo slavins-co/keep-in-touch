@@ -43,6 +43,10 @@ struct SystemMessengerAvailability: MessengerAvailabilityChecking {
         guard let url = URL(string: scheme) else { return false }
         // `canOpenURL` is main-actor-isolated; availability is only ever
         // checked from the (MainActor) UI, so asserting isolation is safe.
+        // Deprecated in iOS 27 ("attempt to open and handle failure"). It
+        // decides which messenger buttons show, so replacing it is a design
+        // change: revisit when the minimum is iOS 27, while
+        // `LSApplicationQueriesSchemes` still works (#374).
         return MainActor.assumeIsolated { UIApplication.shared.canOpenURL(url) }
         #else
         return false

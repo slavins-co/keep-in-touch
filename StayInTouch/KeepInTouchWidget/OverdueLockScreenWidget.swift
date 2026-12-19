@@ -160,7 +160,8 @@ struct AccessoryCircularView: View {
             // Bigger digit dominates the widget; small people icon stays
             // for "this is people" context. The digit is marked
             // .widgetAccentable() so it picks up the wallpaper-derived accent color instead of
-            // pure white in monochrome contexts.
+            // pure white in monochrome contexts. Fixed sizes: the circular
+            // accessory's canvas is fixed, and text styles would overflow it.
             VStack(spacing: 0) {
                 Image(systemName: "person.2")
                     .font(.system(size: 9, weight: .semibold))
