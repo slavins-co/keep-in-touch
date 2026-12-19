@@ -75,6 +75,9 @@ struct StampRemoveBadge: View {
     let fullName: String
     let action: () -> Void
 
+    /// Fixed, not scaled: the badge's glyph, ring and 44 pt hit area are
+    /// one geometry tied to the stamp (DESIGN.md, the remove badge). At
+    /// accessibility sizes the chips become a list with its own badge.
     static let glyphSize: CGFloat = 16
     static let ringWidth: CGFloat = 1.5
     static let hitSize: CGFloat = 44

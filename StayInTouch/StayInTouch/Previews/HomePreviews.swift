@@ -47,12 +47,13 @@ private struct HomeStateScreen: View {
 
     var body: some View {
         TabView {
-            HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: recentGroups, selectPerson: { _ in })
-                .toastHost()
-                .selectionCommitBar(selection, onCommit: {})
-                .tabItem { Label("Home", systemImage: "house") }
-            Text("Contacts").tabItem { Label("Contacts", systemImage: "person.2") }
-            Text("Settings").tabItem { Label("Settings", systemImage: "gearshape") }
+            Tab("Home", systemImage: "house") {
+                HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: recentGroups, selectPerson: { _ in })
+                    .toastHost()
+                    .selectionCommitBar(selection, onCommit: {})
+            }
+            Tab("Contacts", systemImage: "person.2") { Text("Contacts") }
+            Tab("Settings", systemImage: "gearshape") { Text("Settings") }
         }
         .tint(DS.Colors.accent)
     }
