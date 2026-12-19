@@ -24,7 +24,7 @@ final class WalkthroughCoordinator: ObservableObject, ViewModelErrorHandling {
         .homeFilters, .homeSearch,
         .detailHero, .detailQuickActions, .detailLogTouch,
         .detailNextTouchNotes, .detailTimeline,
-        .detailCadenceGroupTags, .detailSettingsMenu, .detailWrap,
+        .detailEdit, .detailWrap,
     ]
 
     /// Seconds the demo PersonDetail stays visible after the user taps the

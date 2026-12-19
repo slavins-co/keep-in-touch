@@ -45,17 +45,22 @@ struct WalkthroughHost<Content: View>: View {
                     }
                 }
             )) {
-                TutorialPersonDetailHost()
-                    // PersonDetailView (inside the host) requires PurchaseManager
-                    // from the environment; a fullScreenCover is a separate
-                    // presentation context that doesn't reliably inherit it, so
-                    // re-inject — matches every other modal in the freemium work.
-                    .environmentObject(purchaseManager)
-                    .overlayPreferenceValue(TutorialAnchorKey.self) { anchors in
-                        if coordinator.currentStep?.phase == .detailB {
-                            WalkthroughOverlayView(coordinator: coordinator, anchors: anchors)
+                // In a NavigationStack like a real person page, so the
+                // sample shows the Edit button the Edit step points at (#435).
+                // The overlay sits inside the stack, where the anchors are.
+                NavigationStack {
+                    TutorialPersonDetailHost()
+                        // PersonDetailView (inside the host) requires PurchaseManager
+                        // from the environment; a fullScreenCover is a separate
+                        // presentation context that doesn't reliably inherit it, so
+                        // re-inject — matches every other modal in the freemium work.
+                        .environmentObject(purchaseManager)
+                        .overlayPreferenceValue(TutorialAnchorKey.self) { anchors in
+                            if coordinator.currentStep?.phase == .detailB {
+                                WalkthroughOverlayView(coordinator: coordinator, anchors: anchors)
+                            }
                         }
-                    }
+                }
             }
             .onAppear { coordinator.start() }
     }

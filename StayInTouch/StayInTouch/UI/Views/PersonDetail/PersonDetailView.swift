@@ -40,7 +40,6 @@ struct PersonDetailView: View {
 
     // Inline toggles
     @State private var showFullHistory = false
-    @State private var settingsExpanded: Bool
 
     // Date picker working values
     @State private var pickedResumeDate = Date()
@@ -63,22 +62,13 @@ struct PersonDetailView: View {
             mode: mode,
             removalStore: AppDependencies.shared.personRemovalStore
         ))
-        // No declaration default: with @State as a macro (27 SDK) an init assignment
-        // is discarded when an inline default exists (TN3211).
-        self.settingsExpanded = Self.initialSettingsExpanded(for: mode)
     }
 
-    /// Preview/tutorial mode opens the settings zone; normal mode starts collapsed.
-    static func initialSettingsExpanded(for mode: PersonDetailViewModel.Mode) -> Bool {
-        if case .preview = mode { return true }
-        return false
-    }
-
-    /// The walkthrough (preview mode) anchors on the inline settings rows, so
-    /// it keeps them. Normal mode reaches Contact Settings from the toolbar.
-    static func showsInlineSettings(for mode: PersonDetailViewModel.Mode) -> Bool {
-        if case .preview = mode { return true }
-        return false
+    /// Edit shows in every mode, so the walkthrough's sample page matches a
+    /// real one (#435). Remove, under More, is for real contacts only.
+    static func showsMoreMenu(for mode: PersonDetailViewModel.Mode) -> Bool {
+        if case .preview = mode { return false }
+        return true
     }
 
     static func removedToastMessage(for person: Person, showsNicknames: Bool) -> String {
@@ -136,16 +126,6 @@ struct PersonDetailView: View {
                     )
                     .tutorialAnchor(TutorialAnchor.personTimeline)
                     .tutorialScrollID(TutorialAnchor.personTimeline, isPreview: viewModel.isPreview)
-
-                    // TIER 3: Settings Zone. Walkthrough only; normal mode
-                    // opens it from the toolbar's Edit button.
-                    if Self.showsInlineSettings(for: viewModel.mode) {
-                        PersonSettingsSection(
-                            viewModel: viewModel,
-                            settingsExpanded: $settingsExpanded,
-                            onAction: { handleSettingsAction($0) }
-                        )
-                    }
                 }
                 .padding(.horizontal, DS.Spacing.xxl)
                 .padding(.top, DS.Spacing.sm)
@@ -244,11 +224,16 @@ struct PersonDetailView: View {
                 .motion(Motion.fade, value: isNameVisible)
                 .accessibilityHidden(isNameVisible)
         }
-        if !viewModel.isPreview {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Edit") { showContactSettings = true }
-                    .accessibilityLabel("Edit contact settings")
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            // The walkthrough's overlay covers the sample page, so Edit only
+            // has to be seen there; it never opens settings for the sample.
+            Button("Edit") {
+                guard !viewModel.isPreview else { return }
+                showContactSettings = true
+            }
+            .accessibilityLabel("Edit contact settings")
 
+            if Self.showsMoreMenu(for: viewModel.mode) {
                 Menu {
                     Button("Remove from Keep In Touch", systemImage: "trash", role: .destructive) {
                         activeAlert = .removeConfirm
@@ -292,9 +277,7 @@ struct PersonDetailView: View {
         NavigationStack(path: $settingsPath) {
             PersonSettingsSection(
                 viewModel: viewModel,
-                settingsExpanded: .constant(true),
-                onAction: { handleSettingsAction($0) },
-                collapsible: false
+                onAction: { handleSettingsAction($0) }
             )
             .navigationTitle("Contact settings")
             .navigationBarTitleDisplayMode(.inline)
