@@ -218,6 +218,14 @@ final class NotificationScheduler {
             requests.append(contentsOf: birthdayRequests(settings: settings, now: now))
         }
 
+        // iOS permission off (denied or not yet asked): nothing can be delivered,
+        // so add nothing and clear the badge. Stored preferences stay untouched
+        // and the next run restores the reminders once permission is back (#437).
+        if !canDeliver {
+            try? await notificationCenter.setBadgeCount(0)
+            return
+        }
+
         if !settings.notificationsEnabled {
             // Still issue any birthday requests built above before resetting
             // the badge — birthdays are gated on their own setting.
