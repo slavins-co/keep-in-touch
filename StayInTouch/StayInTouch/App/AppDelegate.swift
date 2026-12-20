@@ -97,6 +97,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     private func scheduleAppRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: BackgroundTaskIdentifier.refresh)
         request.earliestBeginDate = Calendar.current.date(byAdding: .hour, value: 6, to: Date())
+        // `submit(_:)` is deprecated in iOS 27 for `submitTaskRequest(_:)`,
+        // which is iOS 27-only and must not run on the main thread (#374).
+        // Migrate when the minimum is iOS 27: call the async form off the
+        // main actor and log its error.
         try? BGTaskScheduler.shared.submit(request)
     }
 }

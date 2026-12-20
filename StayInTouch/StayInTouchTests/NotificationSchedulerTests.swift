@@ -165,6 +165,41 @@ final class NotificationSchedulerTests: XCTestCase {
         XCTAssertTrue(mockNotificationCenter.addedRequests.isEmpty, "Should not schedule any notifications")
     }
 
+    // MARK: - iOS permission off (#437)
+
+    func testScheduleAll_notAuthorized_addsNothingAndClearsBadge() async {
+        mockSettingsRepo.settings = makeSettingsWithNotifications(birthdayNotificationsEnabled: true)
+        mockPersonRepo.people = [makeOverduePerson(), makePersonWithBirthday(birthday: Birthday(month: 7, day: 4, year: nil))]
+        seedWeeklyGroup()
+
+        var runs = 0
+        for status in [UNAuthorizationStatus.denied, .notDetermined] {
+            mockNotificationCenter.status = status
+            await sut.scheduleAll()
+            runs += 1
+
+            XCTAssertEqual(mockNotificationCenter.removeAllCallCount, runs, "Clears the queue while status is \(status.rawValue)")
+            XCTAssertTrue(mockNotificationCenter.addedRequests.isEmpty, "No requests while status is \(status.rawValue)")
+            XCTAssertEqual(mockNotificationCenter.badgeCounts, Array(repeating: 0, count: runs), "Badge cleared while status is \(status.rawValue)")
+        }
+    }
+
+    func testScheduleAll_authorizationRestored_bringsBackStoredReminders() async {
+        mockSettingsRepo.settings = makeSettingsWithNotifications(birthdayNotificationsEnabled: false)
+        mockPersonRepo.people = [makeOverduePerson()]
+        seedWeeklyGroup()
+
+        mockNotificationCenter.status = .denied
+        await sut.scheduleAll()
+        XCTAssertTrue(mockNotificationCenter.addedRequests.isEmpty)
+        XCTAssertTrue(mockSettingsRepo.settings?.notificationsEnabled == true, "Stored preference is untouched")
+
+        mockNotificationCenter.status = .authorized
+        await sut.scheduleAll()
+        XCTAssertFalse(mockNotificationCenter.addedRequests.isEmpty, "Reminders return once permission does")
+        XCTAssertEqual(mockNotificationCenter.badgeCounts.last, 1)
+    }
+
     // MARK: - No Settings
 
     func testScheduleAll_noSettings_doesNothing() async {

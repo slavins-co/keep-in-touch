@@ -393,10 +393,11 @@ struct PreviewHomeScreen: View {
 
     var body: some View {
         TabView {
-            HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: [], selectPerson: { _ in })
-                .tabItem { Label("Home", systemImage: "house") }
-            Text("Contacts").tabItem { Label("Contacts", systemImage: "person.2") }
-            Text("Settings").tabItem { Label("Settings", systemImage: "gearshape") }
+            Tab("Home", systemImage: "house") {
+                HomeView(viewModel: viewModel, selectionCoordinator: selection, recentGroups: [], selectPerson: { _ in })
+            }
+            Tab("Contacts", systemImage: "person.2") { Text("Contacts") }
+            Tab("Settings", systemImage: "gearshape") { Text("Settings") }
         }
         .tint(DS.Colors.accent)
     }

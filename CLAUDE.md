@@ -25,6 +25,12 @@ xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -desti
 
 # Test
 xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' -sdk iphonesimulator test
+
+# Layout checks at Duo/iPad widths (#373)
+# - Previews: open StayInTouch/StayInTouch/Previews/LayoutPreviews.swift in the Xcode 27.1 canvas ("Layout, ..." previews, sizes 433/469/466x678/669x951/951x669). Sizes live in `LayoutSize`.
+# - Unit check: LayoutOverflowTests (runs in the normal unit suite; uses the same widths).
+# - UI smoke `testRegularWidthLaunch_showsTabsAndHome` (StayInTouchUITests): the UI target is not in the shared scheme (CI stays unit-only), so run it from Xcode's Test navigator with an iPad destination, e.g. name='iPad Pro 13-inch (M5)'.
+# iPhone Duo destination: 'platform=iOS Simulator,name=iPhone Duo' (iOS 27.1+ runtime; present on the xcode-27 CI image, see #367)
 ```
 
 Background task ID: `com.slavins.keepintouch.refresh`
@@ -105,7 +111,7 @@ Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotificatio
 
 ## Testing
 
-- **Unit tests** (1243 `func test` across StayInTouchTests as of 2026-12-18; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
+- **Unit tests** (1255 `func test` across StayInTouchTests as of 2026-12-18; 0 failures, 0 compiler warnings on Xcode 27.2): repository implementations (in-memory Core Data), use cases, view models, notification scheduling, entity mappings, App Intents (via `IntentTestHarness`), widget snapshot logic
 - **UI tests**: 3 launch-only smoke/perf tests (`-uiTesting` flag → in-memory store). Flow coverage (onboarding, log touch) does NOT exist yet - planned, see tasks/ARCHITECTURE-REVIEW.md step A5
 - **Manual QA**: See FINAL-PRD.md section 7
 

@@ -96,4 +96,32 @@ final class PaletteTests: XCTestCase {
         XCTAssertEqual(rgb(paper, traits(.light)), rgb(hex: Palette.paperHex.light))
         XCTAssertEqual(rgb(paper, traits(.dark)), rgb(hex: Palette.paperHex.dark))
     }
+
+    // MARK: - Filled buttons (#434)
+
+    /// Every filled button (Log a connection, onboarding, paywall, the
+    /// selection bar) labels its ink fill in `onInk`. White on the light
+    /// dark-mode ink fails AA, so the pair must clear 4.5:1 in every
+    /// appearance, Increased Contrast included.
+    func test_onInkLabel_onInkFill_meetsAAInEveryAppearance() {
+        let appearances: [(String, UITraitCollection)] = [
+            ("light", traits(.light)),
+            ("dark", traits(.dark)),
+            ("light, increased contrast", traits(.light, contrast: .high)),
+            ("dark, increased contrast", traits(.dark, contrast: .high))
+        ]
+        for (name, appearance) in appearances {
+            let ratio = AvatarColors.contrastRatio(
+                Palette.inkHex.hex(for: appearance),
+                Palette.onInkHex.hex(for: appearance)
+            )
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "onInk on ink in \(name): \(ratio)")
+        }
+    }
+
+    func test_whiteLabel_onDarkModeInk_failsAA() {
+        // Why `onInk` is near-black in dark mode, not white.
+        let ratio = AvatarColors.contrastRatio(Palette.inkHex.dark, "FFFFFF")
+        XCTAssertLessThan(ratio, 4.5)
+    }
 }
