@@ -6,30 +6,15 @@
 import SwiftUI
 
 struct PersonSettingsSection: View {
+    /// The Contact Settings sheet's rows (#406, P20), in a system `Form`.
+    /// Remove lives in the detail toolbar's menu, not here.
     @ObservedObject var viewModel: PersonDetailViewModel
-    @Binding var settingsExpanded: Bool
     var onAction: (PersonSettingsAction) -> Void
-    /// True for the inline, collapsible zone (walkthrough preview). False when
-    /// the rows fill the Contact Settings sheet (#406, P20): a system `Form`,
-    /// no gear header, and no Remove row because Remove lives in the detail
-    /// toolbar's menu.
-    var collapsible: Bool = true
     @Environment(\.dependencies) private var dependencies
     @Environment(\.showsNicknames) private var showsNicknames
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var purchaseManager: PurchaseManager
 
     var body: some View {
-        if collapsible {
-            collapsibleBody
-        } else {
-            formBody
-        }
-    }
-
-    // MARK: - Contact Settings sheet (P20)
-
-    private var formBody: some View {
         Form {
             Section {
                 frequencyRow
@@ -50,78 +35,6 @@ struct PersonSettingsSection: View {
         }
         .labeledContentStyle(SettingsValueStyle(minHeight: nil))
         .tint(DS.Colors.ink)
-    }
-
-    // MARK: - Inline zone (walkthrough)
-
-    private var collapsibleBody: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Collapsible header
-            Button {
-                MotionPolicy.withMotion(
-                    Motion.quick,
-                    reduceMotion: reduceMotion,
-                    fadeWhenReduced: true
-                ) {
-                    settingsExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: DS.Spacing.sm) {
-                    Image(systemName: "gearshape")
-                        .foregroundStyle(DS.Colors.settingsGearIcon)
-                    Text("Contact settings")
-                        .font(DS.Typography.settingsHeaderTitle)
-                        .foregroundStyle(DS.Colors.settingsTitle)
-                    Spacer()
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(DS.Colors.settingsChevron)
-                        .rotationEffect(.degrees(settingsExpanded ? 0 : -90))
-                        .motion(Motion.quick, value: settingsExpanded)
-                }
-                .padding(.vertical, DS.Spacing.md)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Contact settings")
-            .accessibilityHint(settingsExpanded ? "Collapses settings" : "Expands settings")
-            .tutorialAnchor(TutorialAnchor.personMenuButton)
-            .tutorialScrollID(TutorialAnchor.personMenuButton, isPreview: viewModel.isPreview)
-
-            if settingsExpanded {
-                inlineContent
-                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .slide))
-            }
-        }
-        .padding(.vertical, DS.Spacing.md)
-    }
-
-    /// The same rows as the sheet, in cards on the detail page (a `Form`
-    /// can't sit inside the detail's ScrollView).
-    private var inlineContent: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.lg) {
-            settingsCard {
-                frequencyRow
-                customDueDateRows
-            }
-            .tutorialAnchor(TutorialAnchor.personCadenceRow)
-            .tutorialScrollID(TutorialAnchor.personCadenceRow, isPreview: viewModel.isPreview)
-
-            sectionHeader(ContactSettingsText.detailsHeader)
-            settingsCard { detailsRows }
-
-            sectionHeader(ContactSettingsText.trackingHeader)
-            settingsCard { trackingRows }
-
-            settingsRowRemoveContact
-        }
-        .labeledContentStyle(SettingsValueStyle(minHeight: DS.Spacing.menuRowHeight))
-        .tint(DS.Colors.ink)
-    }
-
-    /// A Form row is already at least 44 pt; the inline cards set their own.
-    private var rowMinHeight: CGFloat? {
-        collapsible ? DS.Spacing.menuRowHeight : nil
     }
 
     // MARK: - Row groups
@@ -271,7 +184,6 @@ struct PersonSettingsSection: View {
         )) {
             rowLabel("Birthday notifications")
         }
-        .frame(minHeight: rowMinHeight)
         .accessibilityLabel("Birthday notifications for \(viewModel.person.shownName(showsNicknames: showsNicknames))")
         .accessibilityHint("Sends a reminder on this contact's birthday")
     }
@@ -294,7 +206,6 @@ struct PersonSettingsSection: View {
         )) {
             rowLabel("Mute notifications")
         }
-        .frame(minHeight: rowMinHeight)
     }
 
     @ViewBuilder
@@ -313,22 +224,7 @@ struct PersonSettingsSection: View {
             )) {
                 rowLabel("Pause tracking")
             }
-            .frame(minHeight: rowMinHeight)
-        }
-    }
-
-    private var settingsRowRemoveContact: some View {
-        Button { onAction(.removeConfirm) } label: {
-            Text("Remove contact")
-                .font(DS.Typography.settingsRowLabel)
-                .foregroundStyle(DS.Colors.settingsRemoveText)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .frame(minHeight: DS.Spacing.menuRowHeight)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Remove \(viewModel.person.shownName(showsNicknames: showsNicknames))")
-        .accessibilityHint("Confirms removal")
+            }
     }
 
     // MARK: - Row builders
@@ -366,7 +262,7 @@ struct PersonSettingsSection: View {
             Text(title)
                 .font(DS.Typography.settingsRowLabel)
                 .foregroundStyle(DS.Colors.ink)
-                .frame(maxWidth: .infinity, minHeight: rowMinHeight, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .accessibilityHint(hint)
@@ -429,12 +325,6 @@ struct PersonSettingsSection: View {
             return settings.breachTimeOfDay.formatted
         }
         return "Default"
-    }
-
-    private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) { content() }
-            .padding(.horizontal, DS.Spacing.lg).background(DS.Colors.settingsCardBg)
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md))
     }
 }
 

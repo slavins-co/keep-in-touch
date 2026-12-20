@@ -126,28 +126,6 @@ enum DS {
             dark: UIColor(Color(hex: "4B5563"))
         )
 
-        // MARK: Contact Settings
-
-        static let settingsGearIcon = adaptiveColor(
-            light: UIColor.secondaryLabel,
-            dark: UIColor(Color(hex: "6B7280"))
-        )
-        static let settingsTitle = adaptiveColor(
-            light: UIColor.label,
-            dark: UIColor.white
-        )
-        static let settingsChevron = adaptiveColor(
-            light: UIColor.secondaryLabel,
-            dark: UIColor(Color(hex: "6B7280"))
-        )
-        static let settingsRemoveText = adaptiveColor(
-            light: UIColor.systemRed,
-            dark: UIColor(Color(hex: "F87171"))
-        )
-        static let settingsCardBg = adaptiveColor(
-            light: UIColor.systemGray6,
-            dark: UIColor(Color(hex: "1C1C1E"))
-        )
         // MARK: Group Badge
 
         static let groupBadgeBackground = adaptiveColor(
@@ -312,7 +290,6 @@ enum DS {
         static let contactCardMeta = Font.footnote.weight(.medium)
         static let ctaButton = Font.callout.weight(.bold)
         static let notesBody = Font.body
-        static let settingsHeaderTitle = Font.body.weight(.semibold)
         static let settingsRowLabel = Font.body
         static let settingsSectionLabel = sectionLabel
 
@@ -335,11 +312,6 @@ enum DS {
         static let tapTarget: CGFloat = 44  // Apple HIG minimum tap target
         /// Between person-detail blocks, and between its quick actions (DESIGN.md Spacing).
         static let block: CGFloat = 28
-        /// Settings menu row height — slightly taller than `tapTarget` so the
-        /// row has visual breathing room around its content. **48px is
-        /// intentional and not the same as `tapTarget` (44)** — see PR #312
-        /// Q12 trade-off. Used across PersonSettingsSection rows.
-        static let menuRowHeight: CGFloat = 48
     }
 
     // MARK: - Corner Radius

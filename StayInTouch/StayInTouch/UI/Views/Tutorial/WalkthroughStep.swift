@@ -17,14 +17,13 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
     case homeFilters
     case homeSearch
 
-    // Walkthrough B — Demo PersonDetail (8 steps)
+    // Walkthrough B — Demo PersonDetail (7 steps)
     case detailHero
     case detailQuickActions
     case detailLogTouch
     case detailNextTouchNotes
     case detailTimeline
-    case detailCadenceGroupTags
-    case detailSettingsMenu
+    case detailEdit
     case detailWrap
 
     var id: String { rawValue }
@@ -37,8 +36,8 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
              .homeFilters, .homeSearch:
             return .homeA
         case .detailHero, .detailQuickActions, .detailLogTouch,
-             .detailNextTouchNotes, .detailTimeline, .detailCadenceGroupTags,
-             .detailSettingsMenu, .detailWrap:
+             .detailNextTouchNotes, .detailTimeline, .detailEdit,
+             .detailWrap:
             return .detailB
         }
     }
@@ -51,7 +50,8 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
             return nil
         // System search (`.searchable`) and toolbar items live in UIKit chrome
         // we cannot anchor reliably, so these are centered cards (#382).
-        case .homeFilters, .homeSearch:
+        // The person page's Edit button is a toolbar item too (#435).
+        case .homeFilters, .homeSearch, .detailEdit:
             return nil
         case .homeOverdue:        return TutorialAnchor.sectionOverdue
         case .homeDueSoon:        return TutorialAnchor.sectionDueSoon
@@ -61,8 +61,6 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .detailLogTouch:     return TutorialAnchor.personLogTouch
         case .detailNextTouchNotes: return TutorialAnchor.personNextTouchNotes
         case .detailTimeline:     return TutorialAnchor.personTimeline
-        case .detailCadenceGroupTags: return TutorialAnchor.personCadenceRow
-        case .detailSettingsMenu: return TutorialAnchor.personMenuButton
         }
     }
 
@@ -79,8 +77,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .detailLogTouch:         return "One-tap logging"
         case .detailNextTouchNotes:   return "For next time"
         case .detailTimeline:         return "Connection history"
-        case .detailCadenceGroupTags: return "Set the rhythm"
-        case .detailSettingsMenu:    return "More options here"
+        case .detailEdit:             return "Edit for the rest"
         case .detailWrap:             return "You're all set"
         }
     }
@@ -100,7 +97,7 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
         case .homeSearch:
             return "Pull down on the list to search by name or nickname when you need to log a touch in a hurry. Let's see what a contact looks like."
         case .detailHero:
-            return "The header shows their name, birthday, and how long since you last connected."
+            return "The top shows their name, how often you keep in touch, and whether it's time to reach out."
         case .detailQuickActions:
             return "Message, call or email from here. We'll log it to history for you."
         case .detailLogTouch:
@@ -109,10 +106,8 @@ enum WalkthroughStep: String, CaseIterable, Identifiable {
             return "Jot a thread to pick up later. We'll surface it the next time you're catching up."
         case .detailTimeline:
             return "Every text, call and meetup, in your private timeline. Tap an entry to edit or remove it."
-        case .detailCadenceGroupTags:
-            return "Change how often you'd like to stay in touch, what circle they're in, or add tags from this card."
-        case .detailSettingsMenu:
-            return "Snooze a reminder, pause check-ins entirely, or fine-tune notification timing here."
+        case .detailEdit:
+            return "Tap Edit at the top right to change how often you keep in touch, their groups and birthday, or to snooze, pause or mute reminders."
         case .detailWrap:
             return "Alex is a sample and won't show up in your real list. Your contacts and history are yours alone, stored only on this device."
         }
@@ -150,6 +145,4 @@ enum TutorialAnchor {
     static let personLogTouch        = "person-log-touch"
     static let personNextTouchNotes  = "person-next-touch-notes"
     static let personTimeline        = "person-timeline"
-    static let personCadenceRow      = "person-cadence-row"
-    static let personMenuButton      = "person-menu-button"
 }
