@@ -1,19 +1,23 @@
 //
-//  ContactPickerAccessibilityLayoutUITests.swift
+//  AccessibilityLayoutUITests.swift
 //  KeepInTouchUITests
 //
-//  #513 item 3: at AX 5 the onboarding picker's bottom toolbar (count and
-//  Continue) must not cover the list's rows. Needs Contacts access granted
+//  #513 at AX 5 (and default size for the picker):
+//  - item 3: the onboarding picker's bottom bar (count and Continue) must
+//    not cover the last row once the list is scrolled to the end. Rows
+//    scrolling under the glass bar mid-list is the system design, not a bug.
+//  - item 1: Settings' "Notifications" stays on one line (no mid-word hyphen).
+//  Reference shots: design/audits/2026-12-19-513-ax5/. Needs Contacts access granted
 //  to the app on the simulator (`xcrun simctl privacy <udid> grant contacts
 //  slavins.co.KeepInTouch`) and at least one contact (the stock simulator
 //  contacts are enough); it skips otherwise. The UI target is not in the
 //  shared scheme, so run it from Xcode's Test navigator or with
-//  `-only-testing:StayInTouchUITests/ContactPickerAccessibilityLayoutUITests`.
+//  `-only-testing:StayInTouchUITests/AccessibilityLayoutUITests`.
 //
 
 import XCTest
 
-final class ContactPickerAccessibilityLayoutUITests: XCTestCase {
+final class AccessibilityLayoutUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -30,8 +34,8 @@ final class ContactPickerAccessibilityLayoutUITests: XCTestCase {
     }
 
     /// #513 item 1: "Notifications" in Settings stays on one line at AX 5
-    /// (no mid-word hyphen). Measured against "Appearance", a one-word title
-    /// that fits on one line at every size.
+    /// (no mid-word hyphen). Its row is measured against "Reset tips", a
+    /// one-line button row.
     @MainActor
     func testSettingsNotificationsTitleOneLine_AX5() throws {
         let app = XCUIApplication()
@@ -137,10 +141,15 @@ final class ContactPickerAccessibilityLayoutUITests: XCTestCase {
         attach(app, "\(name)-picker-top")
 
         // Scrolled to the end, the last row ends above the bar's controls.
-        app.swipeUp(velocity: .fast)
-        app.swipeUp(velocity: .fast)
-        app.swipeUp(velocity: .fast)
-        sleep(1)
+        // Swipe until the bottom row stops changing (any address book size).
+        var lastSeen = ""
+        for _ in 0..<30 {
+            app.swipeUp(velocity: .fast)
+            sleep(1)
+            let bottom = personRows(app).max { $0.frame.maxY < $1.frame.maxY }.map(rowName) ?? ""
+            if bottom == lastSeen { break }
+            lastSeen = bottom
+        }
         attach(app, "\(name)-picker-bottom")
         let barTop = min(count.frame.minY, continueButton.frame.minY)
         let last = try XCTUnwrap(personRows(app).max { $0.frame.maxY < $1.frame.maxY })
