@@ -30,6 +30,7 @@ xcodebuild -project StayInTouch/StayInTouch.xcodeproj -scheme StayInTouch -desti
 # - Previews: open StayInTouch/StayInTouch/Previews/LayoutPreviews.swift in the Xcode 27.1 canvas ("Layout, ..." previews, sizes 433/469/466x678/669x951/951x669). Sizes live in `LayoutSize`.
 # - Unit check: LayoutOverflowTests (runs in the normal unit suite; uses the same widths).
 # - UI smoke `testRegularWidthLaunch_showsTabsAndHome` (StayInTouchUITests): the UI target is not in the shared scheme (CI stays unit-only), so run it from Xcode's Test navigator with an iPad destination, e.g. name='iPad Pro 13-inch (M5)'.
+# AX 5 layout checks (#513): ContactPickerAccessibilityLayoutUITests (UI target, so Xcode's Test navigator, not the shared scheme). Grant Contacts first: `xcrun simctl privacy <udid> grant contacts slavins.co.KeepInTouch`; it skips without contacts. Reference shots: design/audits/2026-12-19-513-ax5/.
 # iPhone Duo destination: 'platform=iOS Simulator,name=iPhone Duo' (iOS 27.1+ runtime; present on the xcode-27 CI image, see #367)
 ```
 
