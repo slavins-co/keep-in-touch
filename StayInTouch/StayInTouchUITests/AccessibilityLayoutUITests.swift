@@ -11,8 +11,8 @@
 //  to the app on the simulator (`xcrun simctl privacy <udid> grant contacts
 //  slavins.co.KeepInTouch`) and at least one contact (the stock simulator
 //  contacts are enough); it skips otherwise. The UI target is not in the
-//  shared scheme, so run it from Xcode's Test navigator or with
-//  `-only-testing:StayInTouchUITests/AccessibilityLayoutUITests`.
+//  shared scheme, so `xcodebuild -scheme StayInTouch` can't run it: use
+//  Xcode's Test navigator.
 //
 
 import XCTest
@@ -41,13 +41,6 @@ final class AccessibilityLayoutUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting", "-UIPreferredContentSizeCategoryName",
                                 "UICTContentSizeCategoryAccessibilityXXXL"]
-        addUIInterruptionMonitor(withDescription: "Notifications prompt") { alert in
-            for title in ["Don't Allow", "Allow"] where alert.buttons[title].exists {
-                alert.buttons[title].tap()
-                return true
-            }
-            return false
-        }
         app.launch()
 
         // Through onboarding with nobody picked: Get started, Continue,
@@ -57,11 +50,22 @@ final class AccessibilityLayoutUITests: XCTestCase {
             let button = app.buttons[title]
             guard button.waitForExistence(timeout: timeout) else {
                 attach(app, "Settings-stuck-at-\(title)")
-                throw XCTSkip("Onboarding step '\(title)' not found (needs Contacts access on this simulator)")
+                // Only the picker's Skip depends on Contacts access.
+                if title == "Skip" {
+                    throw XCTSkip("No picker list: grant Contacts access and add contacts on this simulator")
+                }
+                XCTFail("Onboarding step '\(title)' not found")
+                return
             }
             button.tap()
         }
-        app.tap() // lets the interruption monitor handle the system prompt
+
+        // The system prompt shows only until it has been answered once on
+        // this simulator, and onboarding ends only after it is answered.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) {
+            allow.tap()
+        }
 
         let settingsTab = app.tabBars.buttons["Settings"]
         if !settingsTab.waitForExistence(timeout: 10) {
@@ -74,9 +78,9 @@ final class AccessibilityLayoutUITests: XCTestCase {
         // The row is the NavigationLink's button. Its height is measured
         // against "Reset tips", a one-line button row lower down. The List
         // loads rows lazily, so scroll in short drags until each shows.
-        let notificationsHeight = try rowHeight(app.buttons["Notifications"], in: app)
+        let notificationsHeight = rowHeight(app.buttons["Notifications"], in: app)
         attach(app, "AX5-settings")
-        let oneLineHeight = try rowHeight(app.buttons["Reset tips"], in: app)
+        let oneLineHeight = rowHeight(app.buttons["Reset tips"], in: app)
         XCTAssertLessThanOrEqual(
             notificationsHeight, oneLineHeight + 1,
             "The Notifications row (\(notificationsHeight) pt) is taller than a one-line row (\(oneLineHeight) pt)"
@@ -84,7 +88,7 @@ final class AccessibilityLayoutUITests: XCTestCase {
     }
 
     @MainActor
-    private func rowHeight(_ row: XCUIElement, in app: XCUIApplication) throws -> CGFloat {
+    private func rowHeight(_ row: XCUIElement, in app: XCUIApplication) -> CGFloat {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         for _ in 0..<15 where !(row.exists && row.isHittable) {
@@ -92,7 +96,8 @@ final class AccessibilityLayoutUITests: XCTestCase {
         }
         guard row.exists, row.isHittable else {
             attach(app, "row-not-found")
-            throw XCTSkip("Row not found: \(row)")
+            XCTFail("Row not found: \(row)")
+            return 0
         }
         return row.frame.height
     }
@@ -107,7 +112,9 @@ final class AccessibilityLayoutUITests: XCTestCase {
 
         let getStarted = app.buttons["Get started"]
         guard getStarted.waitForExistence(timeout: 10) else {
-            throw XCTSkip("Onboarding did not appear")
+            attach(app, "\(name)-no-onboarding")
+            XCTFail("Onboarding did not appear")
+            return
         }
         getStarted.tap()
 
