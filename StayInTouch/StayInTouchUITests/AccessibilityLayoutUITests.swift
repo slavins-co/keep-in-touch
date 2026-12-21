@@ -45,20 +45,15 @@ final class AccessibilityLayoutUITests: XCTestCase {
 
         // Through onboarding with nobody picked: Get started, Continue,
         // Skip, then the notifications step's Continue.
-        let steps: [(String, TimeInterval)] = [("Get started", 10), ("Continue", 5), ("Skip", 10), ("Continue", 5)]
-        for (title, timeout) in steps {
-            let button = app.buttons[title]
-            guard button.waitForExistence(timeout: timeout) else {
-                attach(app, "Settings-stuck-at-\(title)")
-                // Only the picker's Skip depends on Contacts access.
-                if title == "Skip" {
-                    throw XCTSkip("No picker list: grant Contacts access and add contacts on this simulator")
-                }
-                XCTFail("Onboarding step '\(title)' not found")
-                return
-            }
-            button.tap()
+        XCTAssertTrue(tapStep("Get started", in: app), "Welcome step")
+        XCTAssertTrue(tapStep("Continue", leaving: "Choose your people", in: app), "Contacts step")
+        guard tapStep("Skip", in: app) else {
+            attach(app, "Settings-no-picker")
+            try skipIfNoContacts(app)
+            XCTFail("The picker's Skip button did not appear")
+            return
         }
+        XCTAssertTrue(tapStep("Continue", leaving: "Get a nudge", in: app), "Notifications step")
 
         // The system prompt shows only until it has been answered once on
         // this simulator, and onboarding ends only after it is answered.
@@ -104,29 +99,55 @@ final class AccessibilityLayoutUITests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Taps an onboarding button and checks that its step went away or a
+    /// system prompt came up. A tap sent while the step is still sliding in
+    /// is lost, so it tries again; a simulator that has just booted can also
+    /// take well over 10 s to show its first prompt. `heading` starts the
+    /// step's title, for steps that share the "Continue" label; without it
+    /// the button is watched.
+    @MainActor
+    private func tapStep(_ title: String, leaving heading: String? = nil, in app: XCUIApplication) -> Bool {
+        let button = app.buttons[title]
+        let marker = heading.map {
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", $0)).firstMatch
+        } ?? button
+        guard marker.waitForExistence(timeout: 10), button.waitForExistence(timeout: 5) else { return false }
+        let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        for _ in 0..<12 {
+            if button.exists { button.tap() }
+            if marker.waitForNonExistence(timeout: 3) || prompt.exists { return true }
+        }
+        return false
+    }
+
+    /// Skips only when the screen shows that Contacts access or contacts are
+    /// missing: a no-contacts step, or the system prompt still waiting. Any
+    /// other missing element is a regression, for the caller to fail on.
+    @MainActor
+    private func skipIfNoContacts(_ app: XCUIApplication) throws {
+        let titles = ["No one in Contacts yet", "No one shared yet", "Keep In Touch starts with Contacts"]
+        let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if prompt.exists || titles.contains(where: { app.staticTexts[$0].exists }) {
+            throw XCTSkip("Grant Contacts access and add contacts on this simulator")
+        }
+    }
+
     @MainActor
     private func assertPickerToolbarClearsRows(contentSize: String, name: String) throws {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting", "-UIPreferredContentSizeCategoryName", contentSize]
         app.launch()
 
-        let getStarted = app.buttons["Get started"]
-        guard getStarted.waitForExistence(timeout: 10) else {
-            attach(app, "\(name)-no-onboarding")
-            XCTFail("Onboarding did not appear")
-            return
-        }
-        getStarted.tap()
-
-        let allow = app.buttons["Continue"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 5))
-        allow.tap()
+        XCTAssertTrue(tapStep("Get started", in: app), "Welcome step")
+        XCTAssertTrue(tapStep("Continue", leaving: "Choose your people", in: app), "Contacts step")
 
         // The bar's controls: the count ("N of 12 free") and Skip/Continue.
         let count = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'free' OR label ENDSWITH 'selected'")).firstMatch
         guard count.waitForExistence(timeout: 10) else {
             attach(app, "\(name)-no-picker")
-            throw XCTSkip("No picker list: grant Contacts access and add contacts on this simulator")
+            try skipIfNoContacts(app)
+            XCTFail("The picker's count label did not appear")
+            return
         }
 
         // Pick up to five people, as in the report ("5 of 12 free").
