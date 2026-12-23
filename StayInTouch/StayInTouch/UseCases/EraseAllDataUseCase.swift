@@ -37,7 +37,6 @@ struct EraseAllDataUseCase {
         clearMemory()
         clearDefaults()
         clearFiles()
-        notificationCenter.removeAllDeliveredNotifications()
         reloadWidgets()
         // Before the first await, so no screen draws the old people again.
         NotificationCenter.default.post(name: .dataDidErase, object: nil)
@@ -45,6 +44,9 @@ struct EraseAllDataUseCase {
         // Waits for a run already in progress, which may have read people
         // before the erase, then clears the queue and the badge.
         await rescheduler.rescheduleAll()
+        // Once the queue is empty, or a reminder that fires in between would
+        // stay in Notification Center with a name on it.
+        notificationCenter.removeAllDeliveredNotifications()
         // After the old screens are gone, or Home would open on the way out.
         resetNavigation()
     }

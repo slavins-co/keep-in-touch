@@ -2,9 +2,10 @@
 //  StoreWriteActivity.swift
 //  KeepInTouch
 //
-//  Counts background work that is saving people: imports, sample data and the
-//  Contacts sync, started from any screen. "Erase all data" waits for it, or
-//  that work would save its people back into the empty store (#536).
+//  Counts background work that is saving people: imports, sample data, the
+//  last contact reset and the Contacts sync, started from any screen. "Erase
+//  all data" waits for it, or that work would save its people back into the
+//  empty store (#536).
 //
 
 import Foundation

@@ -1033,6 +1033,23 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
         XCTAssertTrue(settingsRepo.settings?.birthdayNotificationsEnabled ?? false)
     }
 
+    /// "Erase all data" can land while the system prompt is up (#536).
+    func testToggleAnsweredAfterEraseDoesNotPutOldSettingsBack() async {
+        center.status = .notDetermined
+        center.grantOnRequest = true
+        let repo = settingsRepo!
+        let erased = AppSettingsDefaults.defaultSettings()
+        center.duringRequest = {
+            repo.settings = erased
+            NotificationCenter.default.post(name: .dataDidErase, object: nil)
+        }
+
+        await sut.setNotificationsEnabled(true)
+
+        XCTAssertEqual(center.requestAuthorizationCallCount, 1)
+        XCTAssertEqual(settingsRepo.settings, erased)
+    }
+
     func testBirthdayToggleStaysOffWhenDenied() async {
         center.status = .denied
 

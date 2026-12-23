@@ -58,8 +58,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let messengerAvailability: MessengerAvailabilityChecking
     /// Removal and Undo both go through this one store.
     private let removalStore: PersonRemovalStore
-    /// Set once the person is deleted; later writes are ignored (#406, #407).
+    /// Set once the person is deleted, alone or by "Erase all data"; later
+    /// writes are ignored (#406, #407, #536).
     private(set) var isRemoved = false
+    private var eraseObserver: AnyCancellable?
     /// Notes were saved without a `.personDidChange` post (#407).
     private var hasQuietChanges = false
 
@@ -96,6 +98,11 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         load()
         if case .normal = mode {
             AnalyticsService.track("person.viewed")
+        }
+        // An erase can land while this sheet is open. Its closing flush, or a
+        // Contacts read still running, would save the person back (#536).
+        eraseObserver = NotificationCenter.default.publisher(for: .dataDidErase).sink { [weak self] _ in
+            self?.isRemoved = true
         }
     }
 

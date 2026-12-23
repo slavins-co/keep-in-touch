@@ -50,6 +50,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     private let contactImportService: ContactImportService
     private let eraseAll: @MainActor () async throws -> Void
     private let writeActivity: StoreWriteActivity
+    /// Set by "Erase all data": `settings` is then the erased copy (#536).
+    private var isErased = false
+    private var eraseObserver: AnyCancellable?
 
     init(
         coreDataStack: CoreDataStack = .shared,
@@ -100,6 +103,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
         self.settings = settingsRepository.fetch() ?? AppSettingsDefaults.defaultSettings()
         load()
+        eraseObserver = NotificationCenter.default.publisher(for: .dataDidErase).sink { [weak self] _ in
+            self?.isErased = true
+        }
     }
 
     convenience init(dependencies: AppDependencies) {
@@ -366,6 +372,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func resetAllFrequencies() async {
         AnalyticsService.track("freshStart.confirmed")
+        writeActivity.begin()
+        defer { writeActivity.end() }
         let now = Date()
         let backgroundContext = CoreDataStack.shared.newBackgroundContext()
         await backgroundContext.perform {
@@ -568,6 +576,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     // MARK: - Private
 
     private func save() {
+        // A toggle still waiting on the iOS permission prompt would put the
+        // old settings back, finished onboarding included.
+        guard !isErased else { return }
         handleRepositoryWrite("SettingsViewModel.save", fallback: .saveFailed("Settings")) {
             try settingsRepository.save(settings)
         }

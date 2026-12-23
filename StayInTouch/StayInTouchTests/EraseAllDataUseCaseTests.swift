@@ -16,7 +16,8 @@ final class EraseAllDataUseCaseTests: XCTestCase {
 
     private final class Recorder: NotificationRescheduling {
         var steps: [String] = []
-        func rescheduleAll() async { steps.append("reschedule") }
+        var onReschedule: () -> Void = {}
+        func rescheduleAll() async { steps.append("reschedule"); onReschedule() }
     }
 
     private var folder: URL!
@@ -122,9 +123,15 @@ final class EraseAllDataUseCaseTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: "hasMigratedToAppGroup"))
     }
 
-    func testErase_removesDeliveredNotificationsThenReschedules() async throws {
+    func testErase_reschedulesThenRemovesDeliveredNotifications() async throws {
+        let center = center!
+        var removedBeforeReschedule = 0
+        recorder.onReschedule = { removedBeforeReschedule = center.removeAllDeliveredCallCount }
+
         try await makeSUT().execute()
 
+        // A reminder can still fire until the queue is empty.
+        XCTAssertEqual(removedBeforeReschedule, 0)
         XCTAssertEqual(center.removeAllDeliveredCallCount, 1)
         // Navigation last: switching tabs while the old screens are still up
         // would open Home on the people just erased.
