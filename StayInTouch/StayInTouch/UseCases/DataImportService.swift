@@ -80,6 +80,8 @@ struct DataImportService {
         // Every starter frequency carries the default flag until someone chooses
         // one (I9), so a single flag is a choice. One made in this app stays:
         // choosing moves `modifiedAt`, an import or deleting the others doesn't.
+        // One an import set on a frequency edited here also counts as chosen
+        // here: a known limit, in the #547 spec.
         let fileDefaults = importedCadences.filter(\.isDefault)
         let appDefaults = existingCadences.filter(\.isDefault)
         let choseHere = appDefaults.count == 1 && appDefaults[0].modifiedAt != appDefaults[0].createdAt
