@@ -30,7 +30,7 @@ final class PausedContactsViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func resume(_ person: Person, lastTouchAt: Date?) {
-        var updated = person
+        var updated = personRepository.latest(person)
         updated.isPaused = false
         if let lastTouchAt {
             updated.lastTouchAt = lastTouchAt
