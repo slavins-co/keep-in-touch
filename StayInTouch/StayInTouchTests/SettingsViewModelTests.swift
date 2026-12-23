@@ -886,6 +886,49 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertTrue(store.showsNicknames)
         XCTAssertTrue(vm.showsNicknames)
     }
+
+    // MARK: - Erase all data (#536)
+
+    private func makeEraseSUT(_ eraseAll: @escaping @MainActor () async throws -> Void) -> SettingsViewModel {
+        SettingsViewModel(
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            notificationCenter: MockUserNotificationCenter(),
+            eraseAll: eraseAll
+        )
+    }
+
+    func testEraseAllData_runsOnceEvenWhenTappedTwice() async {
+        var runs = 0
+        var viewModel: SettingsViewModel!
+        viewModel = makeEraseSUT {
+            runs += 1
+            XCTAssertFalse(viewModel.canEraseAllData, "the row is off while it runs")
+            await viewModel.eraseAllData()
+        }
+        XCTAssertTrue(viewModel.canEraseAllData)
+        ToastCenter.shared.reset() // other tests share it
+
+        await viewModel.eraseAllData()
+
+        XCTAssertEqual(runs, 1)
+        XCTAssertTrue(viewModel.canEraseAllData)
+        XCTAssertNil(ToastCenter.shared.current)
+    }
+
+    func testEraseAllData_saysSoWhenNothingWasRemoved() async {
+        struct EraseFailure: Error {}
+        let viewModel = makeEraseSUT { throw EraseFailure() }
+        defer { ToastCenter.shared.reset() }
+
+        await viewModel.eraseAllData()
+
+        XCTAssertEqual(ToastCenter.shared.current?.message, SettingsEraseRow.failure)
+        XCTAssertTrue(viewModel.canEraseAllData, "so it can be tried again")
+    }
 }
 
 // MARK: - Notification authorization (#409)

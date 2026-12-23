@@ -16,6 +16,9 @@ struct KeepInTouchApp: App {
     private let isUITesting: Bool
     @StateObject private var purchaseManager: PurchaseManager
     @State private var showMigrationAlert = false
+    /// Goes up when all data is erased (#536): a new root means every screen
+    /// and view model starts over, at onboarding.
+    @State private var rootGeneration = 0
     @Environment(\.scenePhase) private var scenePhase
     @State private var foregroundTracker = ForegroundActivationTracker()
     @AppStorage(AvatarStyleStore.key, store: AvatarStyleStore.sharedDefaults) private var avatarStyle: AvatarStyle = .stamp
@@ -48,6 +51,7 @@ struct KeepInTouchApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .id(rootGeneration)
                 .environment(\.managedObjectContext, coreDataStack.viewContext)
                 .environment(\.dependencies, AppDependencies(context: coreDataStack.viewContext))
                 .environmentObject(purchaseManager)
@@ -65,6 +69,9 @@ struct KeepInTouchApp: App {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .coreDataMigrationFailed)) { _ in
                     showMigrationAlert = true
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .dataDidErase)) { _ in
+                    rootGeneration += 1
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
                     purchaseManager.appWillEnterForeground()

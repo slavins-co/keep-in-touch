@@ -21,6 +21,10 @@ struct DataSettingsView: View {
     /// Bumped when a file import finishes, for the success haptic (P39).
     @State private var importSuccessCount = 0
     @State private var showExportFormatPicker = false
+    @State private var showEraseConfirmation = false
+    /// "Export first" was tapped; the format choice opens once the erase
+    /// dialog is gone.
+    @State private var exportRequested = false
     @State private var showPostImportMatch = false
     @State private var postImportResult: ImportResult?
     @State private var postImportMatchSummary: ContactMatchSummary?
@@ -29,6 +33,7 @@ struct DataSettingsView: View {
         List {
             exportImportSection
             privacySection
+            eraseSection
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Data & privacy")
@@ -180,6 +185,41 @@ struct DataSettingsView: View {
             Text("Privacy")
         } footer: {
             Text("Analytics never include names.")
+                .foregroundStyle(DS.Colors.secondaryText)
+        }
+    }
+
+    // MARK: - Erase
+
+    private var eraseSection: some View {
+        Section {
+            Button(role: .destructive) {
+                showEraseConfirmation = true
+            } label: {
+                Label(SettingsEraseRow.title, systemImage: SettingsSymbol.eraseAllData)
+            }
+            .disabled(!viewModel.canEraseAllData)
+            .confirmationDialog(
+                SettingsEraseRow.confirmTitle,
+                isPresented: $showEraseConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button(SettingsEraseRow.confirmAction, role: .destructive) {
+                    Haptics.medium()
+                    Task { await viewModel.eraseAllData() }
+                }
+                Button(SettingsEraseRow.exportAction) { exportRequested = true }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(SettingsEraseRow.confirmMessage)
+            }
+            .onChange(of: showEraseConfirmation) { _, isShown in
+                guard !isShown, exportRequested else { return }
+                exportRequested = false
+                showExportFormatPicker = true
+            }
+        } footer: {
+            Text(SettingsEraseRow.footer)
                 .foregroundStyle(DS.Colors.secondaryText)
         }
     }

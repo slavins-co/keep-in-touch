@@ -15,6 +15,13 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(SettingsSection.allCases, [.people, .reset, .general, .help, .pro, .about])
     }
 
+    /// #536: the dialog says what goes, that it is final, and what stays.
+    func test_eraseConfirmation_saysWhatGoesAndWhatStays() {
+        for words in ["everyone", "history", "notes", "groups", "settings", "can't be undone", "Contacts", "Pro"] {
+            XCTAssertTrue(SettingsEraseRow.confirmMessage.contains(words), words)
+        }
+    }
+
     func test_helpRows_withoutDebugRows_omitTestNotification() {
         XCTAssertEqual(
             SettingsHelpRow.rows(includeDebugRows: false),

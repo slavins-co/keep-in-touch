@@ -82,6 +82,18 @@ enum SettingsResetRow {
     static let footer = "Everyone starts fresh from today. History is kept."
 }
 
+/// "Erase all data", last on Data & privacy (#536).
+enum SettingsEraseRow {
+    static let title = "Erase all data…"
+    static let footer = "Removes everything in Keep In Touch. Your Contacts app isn't changed."
+    static let confirmTitle = "Erase all data?"
+    static let confirmMessage = "This removes everyone, your history, notes, groups and settings. It can't be undone. Your Contacts app and Pro stay as they are."
+    static let confirmAction = "Erase all data"
+    static let exportAction = "Export first"
+    static let failure = "Couldn't erase your data. Nothing was removed."
+    static let doneAnnouncement = "All data erased."
+}
+
 /// Copy for the Manage lists (P28).
 enum ManageListText {
     /// "until Dec 20", with the year only when it isn't this year.
@@ -103,6 +115,7 @@ enum SettingsSymbol {
     static let avatars = "person.crop.circle"
     static let showNicknames = "person.text.rectangle"
     static let dataAndPrivacy = "hand.raised"
+    static let eraseAllData = "trash"
     static let stats = Symbols.stats
     static let showMeAround = "questionmark.circle"
     static let resetTips = "lightbulb"
@@ -114,7 +127,7 @@ enum SettingsSymbol {
 
     static let all: [String] = [
         frequencies, groups, paused, snoozed, addFromContacts, resetLastContact,
-        notifications, appearance, avatars, showNicknames, dataAndPrivacy, stats, showMeAround, resetTips,
+        notifications, appearance, avatars, showNicknames, dataAndPrivacy, eraseAllData, stats, showMeAround, resetTips,
         sampleData, testNotification, pro, contactSupport, privacyPolicy
     ]
 }

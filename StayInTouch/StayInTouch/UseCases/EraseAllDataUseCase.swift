@@ -33,13 +33,14 @@ struct EraseAllDataUseCase {
         clearMemory()
         clearDefaults()
         clearFiles()
-
         notificationCenter.removeAllDeliveredNotifications()
+        reloadWidgets()
+        // Before the first await, so no screen draws the old people again.
+        NotificationCenter.default.post(name: .dataDidErase, object: nil)
+
         // Waits for a run already in progress, which may have read people
         // before the erase, then clears the queue and the badge.
         await rescheduler.rescheduleAll()
-        reloadWidgets()
-        NotificationCenter.default.post(name: .dataDidErase, object: nil)
     }
 
     private func clearDefaults() {

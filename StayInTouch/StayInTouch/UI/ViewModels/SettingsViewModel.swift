@@ -29,6 +29,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     @Published var contactAccessLimited = false
     @Published private(set) var isSyncing = false
     @Published private(set) var isImporting = false
+    @Published private(set) var isErasing = false
     /// Stamps or circles (#518). Lives in App Group defaults, not Core Data,
     /// so widgets read it without a fetch.
     @Published private(set) var avatarStyle: AvatarStyle
@@ -47,6 +48,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     private let exportService: DataExportService
     private let importService: DataImportService
     private let contactImportService: ContactImportService
+    private let eraseAll: @MainActor () async throws -> Void
 
     init(
         coreDataStack: CoreDataStack = .shared,
@@ -57,8 +59,10 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         touchEventRepository: TouchEventRepository = AppDependencies.shared.touchEventRepository,
         notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current(),
         avatarStyleStore: AvatarStyleStore = AvatarStyleStore(),
-        nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore()
+        nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore(),
+        eraseAll: (@MainActor () async throws -> Void)? = nil
     ) {
+        self.eraseAll = eraseAll ?? { try await EraseAllDataUseCase.live(stack: coreDataStack).execute() }
         self.notificationCenter = notificationCenter
         self.avatarStyleStore = avatarStyleStore
         self.avatarStyle = avatarStyleStore.style
@@ -479,6 +483,28 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             matchSummary = await matchImportedContacts(people: result.importedPeople)
         }
         return (result, matchSummary)
+    }
+
+    // MARK: - Erase All Data (delegates to EraseAllDataUseCase)
+
+    /// Off while an import or a contacts check runs: either could write people
+    /// back after the erase.
+    var canEraseAllData: Bool { !isImporting && !isSyncing && !isErasing }
+
+    /// Removes everything and starts over (#536). The app root rebuilds on
+    /// `.dataDidErase`, so there is nothing to reload here.
+    func eraseAllData() async {
+        guard canEraseAllData else { return }
+        isErasing = true
+        defer { isErasing = false }
+        do {
+            try await eraseAll()
+            AnalyticsService.track("data.erased")
+            AccessibilityAnnouncer.post(SettingsEraseRow.doneAnnouncement)
+        } catch {
+            AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.eraseAllData")
+            ToastCenter.shared.showError(AppError(message: SettingsEraseRow.failure))
+        }
     }
 
     // MARK: - Contact Import (delegates to ContactImportService)

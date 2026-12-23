@@ -124,7 +124,7 @@ final class EraseAllDataUseCaseTests: XCTestCase {
         try await makeSUT().execute()
 
         XCTAssertEqual(center.removeAllDeliveredCallCount, 1)
-        XCTAssertEqual(recorder.steps, ["store", "memory", "reschedule", "widgets"])
+        XCTAssertEqual(recorder.steps, ["store", "memory", "widgets", "reschedule"])
     }
 
     /// The real scheduler over an erased store: nothing pending, badge 0.
