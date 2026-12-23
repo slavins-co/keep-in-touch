@@ -72,7 +72,6 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
 
     let container: NSPersistentContainer
     private let shouldSeedDefaults: Bool
-    private let bootstrapEntitlements: (AppSettingsRepository) -> Void
     private(set) var loadError: Error?
     private(set) var isLoaded = false
     @Published private(set) var migrationFailed = false
@@ -87,26 +86,12 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
 
     /// A seeded store at a path of the caller's choosing, for tests that need
     /// a real file to damage.
-    static func make(
-        storeURL: URL,
-        bootstrapEntitlements: @escaping (AppSettingsRepository) -> Void
-    ) -> CoreDataStack {
-        CoreDataStack(storeURL: storeURL, bootstrapEntitlements: bootstrapEntitlements)
+    static func make(storeURL: URL) -> CoreDataStack {
+        CoreDataStack(storeURL: storeURL)
     }
 
-    private init(
-        inMemory: Bool = false,
-        storeURL: URL? = nil,
-        shouldSeedDefaults: Bool = true,
-        bootstrapEntitlements: ((AppSettingsRepository) -> Void)? = nil
-    ) {
+    private init(inMemory: Bool = false, storeURL: URL? = nil, shouldSeedDefaults: Bool = true) {
         self.shouldSeedDefaults = shouldSeedDefaults
-        self.bootstrapEntitlements = bootstrapEntitlements ?? {
-            EntitlementBootstrap(
-                settingsRepository: $0,
-                record: inMemory ? nil : GrandfatherRecord()
-            ).run()
-        }
         container = NSPersistentContainer(name: "StayInTouch")
 
         var didUseGroupURL = false
@@ -274,7 +259,8 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
             // The AppSettings row now exists (freshly seeded or pre-existing).
             // Evaluate the one-time Pro grandfather decision and refresh the App
             // Group entitlement cache. See #351.
-            bootstrapEntitlements(CoreDataAppSettingsRepository(context: context))
+            let settingsRepository = CoreDataAppSettingsRepository(context: context)
+            EntitlementBootstrap(settingsRepository: settingsRepository).run()
         } catch {
             AppLogger.logError(error, category: AppLogger.coreData, context: "CoreDataStack.seedDefaults")
             AppLogger.logWarning("App will continue without default groups/tags. User can create them manually.", category: AppLogger.coreData)

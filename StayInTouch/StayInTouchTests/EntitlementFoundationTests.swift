@@ -237,55 +237,6 @@ final class EntitlementFoundationTests: XCTestCase {
         XCTAssertEqual(cacheWriteCount, 0, "Cache untouched when there is no settings row to evaluate")
     }
 
-    // MARK: - Decision recorded outside the database (#542)
-
-    func testGrandfather_recordedDecision_winsOverOnboarding() {
-        let onboarded = makeSettings(onboardingCompleted: true)
-        let notOnboarded = makeSettings(onboardingCompleted: false)
-
-        XCTAssertTrue(GrandfatherEvaluator.evaluate(notOnboarded, recorded: true).isGrandfathered)
-        XCTAssertFalse(GrandfatherEvaluator.evaluate(onboarded, recorded: false).isGrandfathered)
-    }
-
-    func testGrandfather_frozenRow_winsOverRecordedDecision() {
-        let free = makeSettings(isGrandfathered: false, proStatusEvaluated: true)
-
-        XCTAssertFalse(GrandfatherEvaluator.evaluate(free, recorded: true).isGrandfathered)
-    }
-
-    /// Most existing users were decided by an earlier build, so their row
-    /// never changes again. Their next launch still has to record it.
-    func testBootstrap_alreadyDecidedRow_isRecorded() throws {
-        let suite = "EntitlementFoundationTests.record"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let record = GrandfatherRecord(defaults: defaults)
-
-        for decision in [true, false] {
-            let repo = MockSettingsRepository(
-                stored: makeSettings(isGrandfathered: decision, proStatusEvaluated: true)
-            )
-            EntitlementBootstrap(settingsRepository: repo, record: record).run { _ in }
-            XCTAssertEqual(record.isGrandfathered, decision)
-        }
-    }
-
-    /// The beta grant isn't an existing-user decision, so it must not outlive
-    /// the beta build.
-    func testBootstrap_betaGrant_isNotRecorded() throws {
-        let suite = "EntitlementFoundationTests.beta"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let record = GrandfatherRecord(defaults: defaults)
-
-        let repo = MockSettingsRepository(stored: makeSettings(onboardingCompleted: false))
-        EntitlementBootstrap(settingsRepository: repo, grantsProForTesting: true, record: record).run { _ in }
-
-        XCTAssertEqual(record.isGrandfathered, false)
-    }
-
     // MARK: - EntitlementBootstrap × testing override (#362)
 
     func testBootstrap_grantsProForTesting_cachesProForNonGrandfatheredFreshInstall() {
