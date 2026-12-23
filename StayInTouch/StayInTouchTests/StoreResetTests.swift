@@ -6,6 +6,7 @@
 //  against a real file, damaged the way a broken install would be.
 //
 
+import Combine
 import CoreData
 import XCTest
 @testable import StayInTouch
@@ -55,6 +56,26 @@ final class StoreResetTests: XCTestCase {
         let relaunched = CoreDataStack.make(storeURL: storeURL)
         XCTAssertNotNil(settings(in: relaunched), "And it must still be there after a relaunch")
         close(relaunched)
+    }
+
+    /// Onboarding reads the settings once, when it is created. The one on
+    /// screen was created while the database couldn't be opened (#544).
+    func testReset_onboardingCanFinishWithoutARelaunch() throws {
+        try Data(repeating: 0x41, count: 8192).write(to: storeURL)
+        let stack = CoreDataStack.make(storeURL: storeURL)
+        XCTAssertTrue(stack.migrationFailed)
+        var onboarding = OnboardingViewModel(coreDataStack: stack)
+        // What the app's root view does when this arrives.
+        let rebuild = NotificationCenter.default.publisher(for: .dataDidErase).sink { _ in
+            onboarding = OnboardingViewModel(coreDataStack: stack)
+        }
+        defer { rebuild.cancel() }
+
+        stack.resetStore()
+        onboarding.skipNotifications()
+
+        XCTAssertEqual(settings(in: stack)?.onboardingCompleted, true)
+        close(stack)
     }
 
     // MARK: - Helpers
