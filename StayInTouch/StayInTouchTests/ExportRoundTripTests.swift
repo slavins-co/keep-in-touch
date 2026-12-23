@@ -224,6 +224,20 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(calculator.effectiveDueDate(for: restored, in: app.cadences.fetchAll()), dueBefore)
     }
 
+    /// The reset moves the last contact's date without logging a connection.
+    func testRoundTrip_afterResettingDates_keepsTheMethodAndNote() async throws {
+        var original = fullPerson()
+        original.lastTouchAt = now
+        try saveWithHistory(original)
+
+        try await exportEraseImport()
+
+        let restored = try XCTUnwrap(app.people.fetchAll().first)
+        XCTAssertEqual(restored.lastTouchAt, now)
+        XCTAssertEqual(restored.lastTouchMethod, .call)
+        XCTAssertEqual(restored.lastTouchNotes, "Talked about the move")
+    }
+
     // MARK: - People already in the app
 
     func testImport_olderFile_clearsNothing() async throws {
@@ -304,6 +318,21 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(app.touches.fetchAll(for: stored.id).count, 1, "The older connection joins the history")
     }
 
+    /// The file stores whole seconds and the app doesn't, so the same
+    /// connection must not count as a newer one.
+    func testImport_sameConnection_stillFillsSnoozeAndDueDate() async throws {
+        let stored = try saveBarePerson(lastTouchAt: days(-3).addingTimeInterval(0.5))
+
+        try await importPerson(id: stored.id, [
+            "lastTouchAt": text(days(-3)), "snoozedUntil": text(days(9)), "customDueDate": text(days(12))
+        ])
+
+        let after = try XCTUnwrap(app.people.fetch(id: stored.id))
+        XCTAssertEqual(after.lastTouchAt, stored.lastTouchAt)
+        XCTAssertEqual(after.snoozedUntil, days(9))
+        XCTAssertEqual(after.customDueDate, days(12))
+    }
+
     func testImport_newerConnectionInTheFile_bringsItsMethodAndNote() async throws {
         var stored = try saveBarePerson(lastTouchAt: days(-30))
         stored.lastTouchMethod = .irl
@@ -341,6 +370,24 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(after.cadenceAddedAt, days(-8))
     }
 
+    /// The same, for someone onboarding puts back on the frequency they had.
+    func testImport_someoneBackOnTheirOldFrequency_keepsTheirStartDate() async throws {
+        let first = try XCTUnwrap(app.cadences.fetchAll().first)
+        var original = fullPerson()
+        original.cadenceId = first.id
+        original.lastTouchAt = nil
+        original.cadenceAddedAt = days(-5)
+        try app.people.save(original)
+
+        try await exportEraseImport { _ = try saveBarePerson() }
+
+        let after = try XCTUnwrap(app.people.fetchAll().first)
+        let sameFrequency = try XCTUnwrap(app.cadences.fetchAll().first)
+        XCTAssertEqual(sameFrequency.name, first.name)
+        XCTAssertEqual(after.cadenceId, sameFrequency.id)
+        XCTAssertEqual(after.cadenceAddedAt, days(-5))
+    }
+
     // MARK: - The file
 
     func testImport_unusableValues_areIgnored() async throws {
@@ -358,6 +405,18 @@ final class ExportRoundTripTests: XCTestCase {
         let event = try XCTUnwrap(app.touches.fetchAll(for: person.id).first)
         XCTAssertEqual(event.method, .call)
         XCTAssertNil(event.timeOfDay)
+    }
+
+    func testImport_timeOfDayOfTheWrongType_keepsTheHistory() async throws {
+        try await importPerson(id: UUID(), [
+            "touchEvents": [
+                ["id": UUID().uuidString, "at": text(days(-1)), "method": "Call", "timeOfDay": 5],
+                ["id": UUID().uuidString, "at": text(days(-4)), "method": "Text", "timeOfDay": "Morning"]
+            ]
+        ])
+
+        let person = try XCTUnwrap(app.people.fetchAll().first)
+        XCTAssertEqual(app.touches.fetchAll(for: person.id).map(\.timeOfDay), [nil, .morning])
     }
 
     /// Keys are written into people's backups (I60), and phone numbers, emails

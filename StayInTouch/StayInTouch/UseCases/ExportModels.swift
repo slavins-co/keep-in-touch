@@ -111,6 +111,19 @@ struct ExportTouchEvent: Codable {
     }
 }
 
+extension ExportTouchEvent {
+    /// An unreadable time of day is ignored. If it threw, the person's whole
+    /// history would be dropped with it (`ExportPerson.init(from:)`).
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        at = try c.decode(Date.self, forKey: .at)
+        method = try c.decode(String.self, forKey: .method)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        timeOfDay = try? c.decode(String.self, forKey: .timeOfDay)
+    }
+}
+
 /// Everything a person has, so that export and import work as a backup (#546).
 /// A new field on `Person` belongs here too, or in the spec's list of what
 /// stays out: `tasks/plans/2026-12-23-546-spec.md`.
@@ -243,10 +256,12 @@ struct ExportPerson: Codable {
 
 extension ExportPerson {
     /// The last contact with its method and note. The file has only its date;
-    /// the rest is in the history, on the connection logged at that moment.
+    /// the rest is in the history, on the newest connection up to that moment.
+    /// The two dates differ after "Reset last contact dates", which moves the
+    /// date, keeps the method and note, and logs nothing (I19).
     var lastTouch: (at: Date, method: TouchMethod?, notes: String?)? {
         guard let lastTouchAt else { return nil }
-        let event = touchEvents?.first { $0.at == lastTouchAt }
+        let event = touchEvents?.filter { $0.at <= lastTouchAt }.max { $0.at < $1.at }
         return (lastTouchAt, event.map { TouchMethod(rawValue: $0.method) ?? .other }, event?.notes)
     }
 
@@ -268,7 +283,10 @@ extension ExportPerson {
         if let birthday = birthday.flatMap(Birthday.from(jsonString:)) { person.birthday = birthday }
         if let birthdayNotificationsEnabled { person.birthdayNotificationsEnabled = birthdayNotificationsEnabled }
 
-        let hasNewerContact = (person.lastTouchAt ?? .distantPast) > (lastTouchAt ?? .distantPast)
+        // The file drops fractions of a second, so the same contact can look up
+        // to a second newer in the app.
+        let hasNewerContact = (person.lastTouchAt ?? .distantPast)
+            .timeIntervalSince(lastTouchAt ?? .distantPast) >= 1
         if !hasNewerContact {
             // A newer connection ends a snooze and a custom due date
             // (`BulkLogTouchUseCase.applyTouch`), so it keeps these out too.

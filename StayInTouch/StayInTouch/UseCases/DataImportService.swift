@@ -393,9 +393,12 @@ struct DataImportService {
 
                 if let newCadenceId = exportPerson.cadenceId
                     .flatMap({ preview.cadenceIdMap[$0] }),
-                   validCadenceIds.contains(newCadenceId),
-                   newCadenceId != person.cadenceId {
-                    person = assignCadence.assign(person: person, to: newCadenceId)
+                   validCadenceIds.contains(newCadenceId) {
+                    if newCadenceId != person.cadenceId {
+                        person = assignCadence.assign(person: person, to: newCadenceId)
+                    }
+                    // Sets the due date of someone with nothing logged. The
+                    // app's own date may be one onboarding made up (#546).
                     if let start = exportPerson.cadenceAddedAt { person.cadenceAddedAt = start }
                 }
                 personsToSave.append(person)
