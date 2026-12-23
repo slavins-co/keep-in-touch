@@ -80,7 +80,29 @@ final class ContactsSyncServiceTests: XCTestCase {
         XCTAssertEqual(flags(), ["Present": false, "Gone": true])
     }
 
+    /// "Erase all data" waits for a sync, so it must report itself (#536).
+    @MainActor
+    func testSyncReportsItselfWhileItRuns() async throws {
+        let seen = Recorder()
+        await ContactsSyncService.syncExistingContacts(
+            isAuthorized: true,
+            fetch: {
+                DispatchQueue.main.sync {
+                    MainActor.assumeIsolated { seen.wasBusy = StoreWriteActivity.shared.isBusy }
+                }
+                return []
+            },
+            context: context
+        )
+
+        XCTAssertTrue(seen.wasBusy)
+        XCTAssertFalse(StoreWriteActivity.shared.isBusy)
+    }
+
     // MARK: - Helpers
+
+    @MainActor
+    private final class Recorder { var wasBusy = false }
 
     private func flags() -> [String: Bool] {
         // Locals, and the value-returning overload, keep the closure free of

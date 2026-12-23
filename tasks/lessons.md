@@ -5,6 +5,8 @@ Compact prevention rules. Full narratives archived in `tasks/lessons-archive.md`
 ## SwiftUI
 
 - **Sheet stacking timing**: Never dismiss one sheet and present another in the same render cycle. Use `.onChange(of:)` to defer second presentation until first fully dismisses
+- **Don't open a dialog from an alert's button**: `isPresented` turns false before the alert has closed, so a `confirmationDialog` opened from `.onChange` is dropped without an error (#536). Set a `.sheet(item:)` in the button's action instead
+- **Attach alerts to the screen, not a `List` row**: a row that scrolls away takes its open alert with it (#536)
 - **clipShape nullifies ignoresSafeArea**: Safe area modifiers go AFTER clip shapes. Order: `.background()` -> `.clipShape()` -> `.ignoresSafeArea()`
 - **No `if` inside `.swipeActions {}`**: Conditional content in the ViewBuilder kills swipe gesture for ALL rows. Move conditionals into Button's action closure
 - **`.background()` stacks bottom-up**: `.background(.ultraThinMaterial).background(Color)` puts material on top (visible); reverse order hides it
@@ -83,6 +85,7 @@ Compact prevention rules. Full narratives archived in `tasks/lessons-archive.md`
 - **Thread safety when extracting from @MainActor**: When moving methods from `@MainActor` classes to plain structs, audit every repo call. `viewContext` writes must stay in `@MainActor` code or use a background context. Actor isolation doesn't carry through `await`
 - **Protocols an Apple class conforms to directly need `@concurrent` async requirements (#516)**: under approachable concurrency they default to `nonisolated(nonsending)`, the `@MainActor` caller skips its hop back, and an Objective-C completion-handler witness resumes it on a background thread (runtime isolation trap). Mocks can't show it; test against the real class
 - **App Group `UserDefaults` settings don't post `.settingsDidChange`** (#521): only `SettingsViewModel.save()` (Core Data) posts it. A defaults-backed setting that changes notification copy or VM-built strings must post it itself, or the scheduler and Home summaries keep the old value until some unrelated save
+- **A new place that stores user data goes into `EraseAllDataUseCase`** (#536): "Erase all data" lists each one by hand. Don't use `resetStore()` for it: the settings row holds the only record of existing-user Pro
 - **`scenePhase` for detecting app return**: Use `@Environment(\.scenePhase)` with `.onChange` to detect `.active`. Store pending state before `openURL`, show undo banner on return
 - **History stack for branching navigation**: For multi-step flows with branches, use a history stack (not step arithmetic). Records actual path taken
 - **NavigationPath for deep links**: Use `NavigationPath` + `navigationDestination(for:)` for deep links and programmatic navigation. Sheets are for modal workflows, not content navigation

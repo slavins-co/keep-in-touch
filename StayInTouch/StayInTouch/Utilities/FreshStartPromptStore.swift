@@ -27,6 +27,11 @@ struct FreshStartPromptStore {
         set { defaults.set(newValue, forKey: Keys.lastAppOpenedAt) }
     }
 
+    func clear() {
+        defaults.removeObject(forKey: Keys.lastDismissedAt)
+        defaults.removeObject(forKey: Keys.lastAppOpenedAt)
+    }
+
     mutating func recordAppOpen() {
         lastAppOpenedAt = Date()
     }
