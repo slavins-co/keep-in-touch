@@ -56,7 +56,7 @@ final class CadenceContactsViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func movePerson(_ person: Person, to destinationCadenceId: UUID) {
-        let updated = AssignCadenceUseCase().assign(person: person, to: destinationCadenceId)
+        let updated = AssignCadenceUseCase().assign(person: personRepository.latest(person), to: destinationCadenceId)
         handleWrite("CadenceContactsViewModel.movePerson", fallback: .saveFailed("CadenceContacts")) {
             try personRepository.save(updated)
         }
@@ -76,7 +76,7 @@ final class CadenceContactsViewModel: ObservableObject, ViewModelErrorHandling {
         // SwiftUI observers that bypass it.
         let updates = allPeople
             .filter { personIds.contains($0.id) }
-            .map { useCase.assign(person: $0, to: cadence.id) }
+            .map { useCase.assign(person: personRepository.latest($0), to: cadence.id) }
         guard !updates.isEmpty else {
             load()
             return
