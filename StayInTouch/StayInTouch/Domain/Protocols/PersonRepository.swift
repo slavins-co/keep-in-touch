@@ -37,3 +37,13 @@ protocol PersonRepository: Sendable {
     /// no row materialization.
     func trackedCount() -> Int
 }
+
+extension PersonRepository {
+    /// The stored version of a person a screen loaded earlier. `save` writes
+    /// the whole person, so every edit starts here: a reminder, Siri or
+    /// Shortcuts may have logged a connection since the screen loaded, and
+    /// saving the screen's copy would write the old last touch back (#538).
+    func latest(_ person: Person) -> Person {
+        fetch(id: person.id) ?? person
+    }
+}

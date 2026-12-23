@@ -47,7 +47,7 @@ final class SnoozedContactsViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func unsnooze(_ person: Person) {
-        var updated = person
+        var updated = personRepository.latest(person)
         updated.snoozedUntil = nil
         updated.modifiedAt = Date()
         handleWrite("SnoozedContactsViewModel.unsnooze", fallback: .saveFailed("SnoozedContacts")) {

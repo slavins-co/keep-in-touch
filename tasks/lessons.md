@@ -46,6 +46,7 @@ Compact prevention rules. Full narratives archived in `tasks/lessons-archive.md`
 
 - **Tag Transformable safety**: `tagIds` can persist as mixed types (UUID/NSUUID/String). Always decode defensively, never assume a single concrete type
 - **Detail view reload**: Detail views must refresh their model from persistence on appear, not rely on navigation-passed snapshots
+- **Edits start from `personRepository.latest(person)`, never a screen's copy** (#538): `save` writes the whole row, so an edit on a stale copy undoes a connection logged from a reminder, Siri or Shortcuts
 - **fetchBatchSize on all list requests**: Every `NSFetchRequest` returning a list should set `fetchBatchSize = 50`. Zero-risk optimization for memory
 - **Push filtering into predicates**: Before filtering Core Data results in Swift, ask: "Can this be a compound predicate?" Pre-fetch the small lookup table (groups) and build per-key predicates
 - **CoreData renamingIdentifier for attribute renames**: Add `renamingIdentifier="oldName"` to renamed attributes in versioned models. Without it, CoreData treats rename as delete+add, losing data

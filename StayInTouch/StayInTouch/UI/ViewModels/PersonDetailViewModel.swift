@@ -62,6 +62,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private(set) var isRemoved = false
     /// Notes were saved without a `.personDidChange` post (#407).
     private var hasQuietChanges = false
+    private var changeObserver: AnyCancellable?
+    /// True while this screen posts `.personDidChange` for its own save, which
+    /// it already shows, so it doesn't reload on every edit.
+    private var isPostingChange = false
 
     var isPreview: Bool {
         if case .preview = mode { return true }
@@ -96,6 +100,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         load()
         if case .normal = mode {
             AnalyticsService.track("person.viewed")
+            changeObserver = NotificationCenter.default.publisher(for: .personDidChange)
+                .sink { [weak self] note in self?.reloadAfterChange(to: note.object as? UUID) }
         }
     }
 
@@ -132,6 +138,16 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         touchEvents = fetchSortedEvents()
     }
 
+    /// A connection logged from a reminder, Siri or Shortcuts while this
+    /// screen is open (#538). `id` is nil when many people changed. The notes
+    /// field keeps its own draft, so a reload never disturbs typing.
+    private func reloadAfterChange(to id: UUID?) {
+        guard !isRemoved, !isPostingChange, id == nil || id == person.id,
+              // Removed: keep what is on screen while it closes.
+              personRepository.fetch(id: person.id) != nil else { return }
+        load()
+    }
+
     func refreshContactInfo() async {
         if isPreview { return }
         guard let cnId = person.cnIdentifier else {
@@ -162,10 +178,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             contactBirthday = info.birthday.flatMap(Birthday.from(dateComponents:))
             contactInfoFetched = true
             if person.contactUnavailable {
-                var updated = person
-                updated.contactUnavailable = false
-                updated.modifiedAt = Date()
-                savePerson(updated)
+                edit { $0.contactUnavailable = false }
             }
         case .failure(let error):
             phone = nil
@@ -175,10 +188,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             contactBirthday = nil
             if case ContactsFetcherError.contactNotFound = error {
                 if !person.contactUnavailable {
-                    var updated = person
-                    updated.contactUnavailable = true
-                    updated.modifiedAt = Date()
-                    savePerson(updated)
+                    edit { $0.contactUnavailable = true }
                 }
             } else {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "PersonDetailViewModel.refreshContactInfo")
@@ -257,64 +267,43 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func setBirthday(_ birthday: Birthday?) {
-        if isPreview { return }
-        var updated = person
-        updated.birthday = birthday
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit { $0.birthday = birthday }
     }
 
     func setBirthdayNotificationsEnabled(_ enabled: Bool) {
         if isPreview { return }
         AnalyticsService.track("person.birthdayNotifications.toggled", parameters: ["enabled": String(enabled)])
-        var updated = person
-        updated.birthdayNotificationsEnabled = enabled
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit { $0.birthdayNotificationsEnabled = enabled }
     }
 
     func changeCadence(to cadenceId: UUID) {
         if isPreview { return }
-        let updated = AssignCadenceUseCase().assign(person: person, to: cadenceId)
+        let updated = AssignCadenceUseCase().assign(person: personRepository.latest(person), to: cadenceId)
         // savePerson refreshes the cadence in-place when cadenceId changes.
         savePerson(updated)
     }
 
     func togglePause() {
         if isPreview { return }
-        var updated = person
-        updated.isPaused.toggle()
-        updated.modifiedAt = Date()
-        AnalyticsService.track(updated.isPaused ? "person.paused" : "person.resumed")
-        savePerson(updated)
+        // The opposite of what the screen shows, which is what was tapped.
+        let paused = !person.isPaused
+        AnalyticsService.track(paused ? "person.paused" : "person.resumed")
+        edit { $0.isPaused = paused }
     }
 
     func setNotificationsMuted(_ muted: Bool) {
-        if isPreview { return }
-        var updated = person
-        updated.notificationsMuted = muted
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit { $0.notificationsMuted = muted }
     }
 
     func setCustomBreachTime(_ time: LocalTime?) {
-        if isPreview { return }
-        var updated = person
-        updated.customBreachTime = time
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit { $0.customBreachTime = time }
     }
 
     func saveNextTouchNotes(_ notes: String?) {
         if isPreview || isRemoved { return }
-        // Start from the stored row: a widget or intent may have logged a
-        // touch since this screen loaded.
-        var updated = personRepository.fetch(id: person.id) ?? person
-        updated.nextTouchNotes = notes?.isEmpty == true ? nil : notes
-        updated.modifiedAt = Date()
         // Quiet: the notes card saves per typing pause, and the one
         // list reload happens when the card disappears (#407).
-        savePerson(updated, notify: false)
+        edit(notify: false) { $0.nextTouchNotes = notes?.isEmpty == true ? nil : notes }
         hasQuietChanges = true
     }
 
@@ -322,33 +311,23 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     func notifyPersonChanged() {
         if isPreview || isRemoved || !hasQuietChanges { return }
         hasQuietChanges = false
-        NotificationCenter.default.post(name: .personDidChange, object: person.id)
+        postPersonDidChange()
     }
 
     func snooze(until date: Date) {
         if isPreview { return }
         AnalyticsService.track("person.snoozed")
-        var updated = person
-        updated.snoozedUntil = date
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit { $0.snoozedUntil = date }
     }
 
     func clearSnooze() {
-        if isPreview { return }
-        var updated = person
-        updated.snoozedUntil = nil
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit { $0.snoozedUntil = nil }
     }
 
     func setCustomDueDate(_ date: Date?) {
         if isPreview { return }
         AnalyticsService.track(date != nil ? "person.customDueDate.set" : "person.customDueDate.cleared")
-        var updated = person
-        updated.customDueDate = date
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit { $0.customDueDate = date }
     }
 
     func clearCustomDueDate() {
@@ -356,17 +335,15 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func restoreNotificationDefaults() {
-        if isPreview { return }
-        var updated = person
-        updated.customBreachTime = nil
-        updated.notificationsMuted = false
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit {
+            $0.customBreachTime = nil
+            $0.notificationsMuted = false
+        }
     }
 
     func resumeAndUpdateLastTouch(date: Date?) {
         if isPreview || isRemoved { return }
-        var updated = person
+        var updated = personRepository.latest(person)
         updated.isPaused = false
         updated.modifiedAt = Date()
 
@@ -397,11 +374,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     func addGroup(_ group: Group) {
         if isPreview { return }
         guard !person.groupIds.contains(group.id) else { return }
-        var updated = person
-        updated.groupIds.append(group.id)
-        updated.modifiedAt = Date()
         // savePerson refreshes availableGroups in-place when groupIds changes.
-        savePerson(updated)
+        edit { if !$0.groupIds.contains(group.id) { $0.groupIds.append(group.id) } }
     }
 
     /// "New group" from the group manager's empty state (P20): saves the
@@ -421,12 +395,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func removeGroup(_ group: Group) {
-        if isPreview { return }
-        var updated = person
-        updated.groupIds.removeAll { $0 == group.id }
-        updated.modifiedAt = Date()
         // savePerson refreshes availableGroups in-place when groupIds changes.
-        savePerson(updated)
+        edit { $0.groupIds.removeAll { $0 == group.id } }
     }
 
     /// Returns true only when the touch event was saved, so the caller can
@@ -461,7 +431,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
         // Newest-wins: a back-dated touch should not overwrite the
         // denormalized headline if a more recent touch already exists.
-        let updated = BulkLogTouchUseCase.applyTouch(to: person, event: touch, now: now)
+        let updated = BulkLogTouchUseCase.applyTouch(to: personRepository.latest(person), event: touch, now: now)
         savePerson(updated)
 
         touchEvents = fetchSortedEvents()
@@ -482,11 +452,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         touchEvents = fetchSortedEvents()
 
         if touchEvents.first?.id == updatedTouch.id {
-            var updated = person
-            updated.lastTouchMethod = method
-            updated.lastTouchNotes = notes
-            updated.modifiedAt = Date()
-            savePerson(updated)
+            edit {
+                $0.lastTouchMethod = method
+                $0.lastTouchNotes = notes
+            }
         }
     }
 
@@ -504,7 +473,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         // Re-read the person: the Undo toast can fire after this screen
         // closed, and the copy here may predate an edit made elsewhere.
         let updated = BulkLogTouchUseCase.recomputeLastTouch(
-            for: personRepository.fetch(id: person.id) ?? person,
+            for: personRepository.latest(person),
             from: touchEvents,
             now: Date()
         )
@@ -514,10 +483,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     func relinkContact(cnIdentifier: String) {
         if isPreview { return }
         AnalyticsService.track("person.contactRelinked")
-        var updated = person
-        updated.cnIdentifier = cnIdentifier
-        updated.modifiedAt = Date()
-        savePerson(updated)
+        edit { $0.cnIdentifier = cnIdentifier }
         Task { await refreshContactInfo() }
     }
 
@@ -565,11 +531,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         if isPreview { return }
         let toStore: PreferredMessenger? = messenger == .iMessage ? nil : messenger
         guard person.preferredMessenger != toStore else { return }
-        var updated = person
-        updated.preferredMessenger = toStore
-        updated.modifiedAt = Date()
         AnalyticsService.track("person.preferredMessenger.set", parameters: ["value": messenger.rawValue])
-        savePerson(updated)
+        edit { $0.preferredMessenger = toStore }
     }
 
     /// Self-heal: a sticky non-iMessage choice failed to open (likely uninstalled).
@@ -577,10 +540,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     func handleFailedMessengerOpen(messenger: PreferredMessenger) {
         if isPreview { return }
         if person.preferredMessenger == messenger && messenger != .iMessage {
-            var updated = person
-            updated.preferredMessenger = nil
-            updated.modifiedAt = Date()
-            savePerson(updated)
+            edit { $0.preferredMessenger = nil }
             quickActionMessage = "Couldn't open \(messenger.displayName). Falling back to iMessage."
         } else {
             quickActionMessage = "Couldn't open that on this device."
@@ -707,6 +667,21 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         return url
     }
 
+    /// Changes one thing about the stored person and saves it (#538).
+    private func edit(notify: Bool = true, _ change: (inout Person) -> Void) {
+        if isPreview || isRemoved { return }
+        var updated = personRepository.latest(person)
+        change(&updated)
+        updated.modifiedAt = Date()
+        savePerson(updated, notify: notify)
+    }
+
+    private func postPersonDidChange() {
+        isPostingChange = true
+        defer { isPostingChange = false }
+        NotificationCenter.default.post(name: .personDidChange, object: person.id)
+    }
+
     /// Persists `updated` and refreshes only the derived state whose inputs
     /// actually changed. Avoids the prior `load()` cascade (refetch of person +
     /// cadences + groups + touch events) on every keystroke-grade mutation
@@ -729,9 +704,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
                 availableGroups = groups.filter { !updated.groupIds.contains($0.id) }
             }
 
-            if notify {
-                NotificationCenter.default.post(name: .personDidChange, object: updated.id)
-            }
+            if notify { postPersonDidChange() }
         }
     }
 
