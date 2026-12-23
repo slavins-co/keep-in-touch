@@ -35,7 +35,7 @@ final class GroupContactsViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func removeGroup(from person: Person) {
-        var updated = person
+        var updated = personRepository.latest(person)
         updated.groupIds = updated.groupIds.filter { $0 != group.id }
         updated.modifiedAt = Date()
         handleWrite("GroupContactsViewModel.removeGroup", fallback: .saveFailed("GroupContacts")) {
@@ -47,7 +47,7 @@ final class GroupContactsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func addGroup(to personIds: [UUID]) {
         for person in allPeople where personIds.contains(person.id) {
-            var updated = person
+            var updated = personRepository.latest(person)
             if !updated.groupIds.contains(group.id) {
                 updated.groupIds.append(group.id)
             }
