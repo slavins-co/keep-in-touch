@@ -358,10 +358,10 @@ struct DataImportService {
                 let newId = UUID()
                 importedIdMap[exportPerson.id] = newId
 
-                let mappedCadenceId = exportPerson.cadenceId
+                let fileCadenceId = exportPerson.cadenceId
                     .flatMap { preview.cadenceIdMap[$0] }
                     .flatMap { validCadenceIds.contains($0) ? $0 : nil }
-                    ?? defaultCadenceId
+                let mappedCadenceId = fileCadenceId ?? defaultCadenceId
 
                 let mappedGroupIds = exportPerson.groupIds.compactMap { preview.groupIdMap[$0] ?? $0 }
 
@@ -369,6 +369,7 @@ struct DataImportService {
                     identity: Person.Identity(
                         id: newId,
                         displayName: exportPerson.displayName,
+                        nickname: exportPerson.nickname,
                         initials: InitialsBuilder.initials(for: exportPerson.displayName),
                         avatarColor: AvatarColors.randomHex()
                     ),
@@ -378,11 +379,20 @@ struct DataImportService {
                     isTracked: true,
                     birthday: exportPerson.birthday.flatMap(Birthday.from(jsonString:)),
                     touchState: Person.TouchState(
-                        lastTouchAt: exportPerson.lastTouchAt
+                        lastTouchAt: exportPerson.lastTouchAt,
+                        lastTouchMethod: exportPerson.lastTouch?.method,
+                        lastTouchNotes: exportPerson.lastTouch?.notes,
+                        nextTouchNotes: exportPerson.nextTouchNotes,
+                        snoozedUntil: exportPerson.snoozedUntil,
+                        customDueDate: exportPerson.customDueDate,
+                        // The start of the file's frequency, so not for the default one.
+                        cadenceAddedAt: fileCadenceId == nil ? nil : exportPerson.cadenceAddedAt
                     ),
                     notifications: Person.NotificationConfig(
-                        notificationsMuted: false,
-                        birthdayNotificationsEnabled: exportPerson.birthdayNotificationsEnabled ?? true
+                        notificationsMuted: exportPerson.notificationsMuted ?? false,
+                        customBreachTime: exportPerson.breachTime,
+                        birthdayNotificationsEnabled: exportPerson.birthdayNotificationsEnabled ?? true,
+                        preferredMessenger: exportPerson.messenger
                     ),
                     metadata: Person.Metadata(
                         contactUnavailable: false,
@@ -412,19 +422,19 @@ struct DataImportService {
                 person.displayName = exportPerson.displayName
                 person.initials = InitialsBuilder.initials(for: exportPerson.displayName)
                 person.groupIds = exportPerson.groupIds.compactMap { preview.groupIdMap[$0] ?? $0 }
-                person.lastTouchAt = exportPerson.lastTouchAt
                 person.isPaused = exportPerson.isPaused
-                person.birthday = exportPerson.birthday.flatMap(Birthday.from(jsonString:))
-                if let birthdayNotifs = exportPerson.birthdayNotificationsEnabled {
-                    person.birthdayNotificationsEnabled = birthdayNotifs
-                }
+                exportPerson.fillIn(&person)
                 person.modifiedAt = now
 
                 if let newCadenceId = exportPerson.cadenceId
                     .flatMap({ preview.cadenceIdMap[$0] }),
-                   validCadenceIds.contains(newCadenceId),
-                   newCadenceId != person.cadenceId {
-                    person = assignCadence.assign(person: person, to: newCadenceId)
+                   validCadenceIds.contains(newCadenceId) {
+                    if newCadenceId != person.cadenceId {
+                        person = assignCadence.assign(person: person, to: newCadenceId)
+                    }
+                    // Sets the due date of someone with nothing logged. The
+                    // app's own date may be one onboarding made up (#546).
+                    if let start = exportPerson.cadenceAddedAt { person.cadenceAddedAt = start }
                 }
                 personsToSave.append(person)
             }
@@ -468,7 +478,7 @@ struct DataImportService {
                         at: event.at,
                         method: method,
                         notes: event.notes,
-                        timeOfDay: nil,
+                        timeOfDay: event.timeOfDay.flatMap(TimeOfDay.init(rawValue:)),
                         createdAt: now,
                         modifiedAt: now
                     ))
