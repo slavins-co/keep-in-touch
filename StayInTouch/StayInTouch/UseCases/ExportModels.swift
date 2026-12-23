@@ -30,13 +30,17 @@ struct ExportCadence: Codable {
         )
     }
 
+    /// 1 to 365 days, with a warning shorter than that (I8).
+    var hasAllowedValues: Bool {
+        (1...365).contains(frequencyDays) && (0..<frequencyDays).contains(warningDays)
+    }
+
     /// The app's frequency of the same name with this file's settings, or nil
     /// when the app's stays as it is: someone edited it here, it is already the
     /// same, or the file has a value the app doesn't allow (I8). Every edit
     /// moves `modifiedAt`, so equal dates mean nobody has edited it (#547).
     func applied(to cadence: Cadence) -> Cadence? {
-        guard cadence.modifiedAt == cadence.createdAt,
-              (1...365).contains(frequencyDays), (0..<frequencyDays).contains(warningDays) else { return nil }
+        guard cadence.modifiedAt == cadence.createdAt, hasAllowedValues else { return nil }
         var updated = cadence
         updated.frequencyDays = frequencyDays
         updated.warningDays = warningDays

@@ -97,7 +97,10 @@ final class MockCadenceRepository: CadenceRepository, @unchecked Sendable {
             cadences.append(cadence)
         }
     }
+    /// When set, `batchSave` throws it (and records nothing).
+    var batchSaveError: Error?
     func batchSave(_ cadences: [Cadence]) throws {
+        if let batchSaveError { throw batchSaveError }
         for cadence in cadences { try save(cadence) }
     }
     func delete(id: UUID) throws {

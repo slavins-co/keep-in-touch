@@ -18,6 +18,7 @@ final class ImportStarterSettingsTests: XCTestCase {
     private var people: CoreDataPersonRepository!
     private var cadences: CoreDataCadenceRepository!
     private var groups: CoreDataGroupRepository!
+    private var touches: CoreDataTouchEventRepository!
     private var exporter: DataExportService!
     private var importer: DataImportService!
 
@@ -28,7 +29,7 @@ final class ImportStarterSettingsTests: XCTestCase {
         people = CoreDataPersonRepository(context: context)
         cadences = CoreDataCadenceRepository(context: context)
         groups = CoreDataGroupRepository(context: context)
-        let touches = CoreDataTouchEventRepository(context: context)
+        touches = CoreDataTouchEventRepository(context: context)
         exporter = DataExportService(
             personRepository: people, cadenceRepository: cadences,
             groupRepository: groups, touchEventRepository: touches
@@ -68,7 +69,10 @@ final class ImportStarterSettingsTests: XCTestCase {
     }
 
     private func exportThenErase() throws -> URL {
-        let url = try XCTUnwrap(exporter.exportJSON().first)
+        // Export names carry the time to the second, so two in one test would collide.
+        let exported = try XCTUnwrap(exporter.exportJSON().first)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString).json")
+        try FileManager.default.moveItem(at: exported, to: url)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
         try eraser.eraseAll()
         return url
@@ -148,6 +152,57 @@ final class ImportStarterSettingsTests: XCTestCase {
         XCTAssertEqual(cadences.fetchAll().filter(\.isDefault).map(\.name), ["Weekly"])
     }
 
+    /// Saving the default clears the flag on the others, which isn't an edit of them.
+    func testEditingTheDefaultHere_leavesTheOthersOpenToTheFile() async throws {
+        try edit("Monthly", days: 45, warning: 9)
+        let url = try exportThenErase()
+        try edit("Weekly", days: 6, warning: 2, makeDefault: true)
+
+        try await importFile(url)
+
+        XCTAssertEqual(try cadence("Monthly").frequencyDays, 45)
+        XCTAssertEqual(try cadence("Weekly").frequencyDays, 6)
+    }
+
+    func testGroupMadeFromAPerson_keepsItsColor() async throws {
+        let now = Date()
+        let climbing = StayInTouch.Group(
+            id: UUID(), name: "Climbing", colorHex: "#112233", sortOrder: 4, createdAt: now, modifiedAt: now
+        )
+        ManageGroupsViewModel(groupRepository: groups, personRepository: people).save(climbing)
+        let url = try exportThenErase()
+        let person = TestFactory.makePerson(name: "Sample Person", cadenceId: try cadence("Monthly").id)
+        try people.save(person)
+        let detail = PersonDetailViewModel(
+            person: person, personRepository: people, cadenceRepository: cadences,
+            groupRepository: groups, touchRepository: touches
+        )
+        XCTAssertTrue(detail.createGroup(StayInTouch.Group(
+            id: UUID(), name: "Climbing", colorHex: "#445566", sortOrder: 4, createdAt: now, modifiedAt: now
+        )))
+
+        try await importFile(url)
+
+        XCTAssertEqual(try group("Climbing").colorHex, "#445566")
+    }
+
+    // MARK: - A second import
+
+    /// A default that came from a file wasn't chosen in this app.
+    func testDefaultFromAFile_givesWayToALaterFile() async throws {
+        try edit("Monthly", days: 30, warning: 5, makeDefault: true)
+        let first = try exportThenErase()
+        try edit("Quarterly", days: 90, warning: 10, makeDefault: true)
+        let second = try exportThenErase()
+
+        try await importFile(first)
+        let again = try await importFile(first)
+        XCTAssertTrue(again.isEmpty, "The same file twice has nothing left to change")
+        try await importFile(second)
+
+        XCTAssertEqual(cadences.fetchAll().filter(\.isDefault).map(\.name), ["Quarterly"])
+    }
+
     func testNothingEdited_changesNothing() async throws {
         let before = cadences.fetchAll().map { "\($0.name) \($0.frequencyDays) \($0.warningDays) \($0.isDefault)" }
 
@@ -168,5 +223,60 @@ final class ImportStarterSettingsTests: XCTestCase {
 
         XCTAssertEqual(try cadence("Weekly").frequencyDays, 7)
         XCTAssertEqual(try cadence("Monthly").frequencyDays, 30)
+    }
+
+    func testNameTheFileRepeats_takesItsFirstEntry() async throws {
+        try await importCadences([
+            ["id": UUID().uuidString, "name": "Weekly", "frequencyDays": 7, "warningDays": 2,
+             "sortOrder": 0, "isDefault": true],
+            ["id": UUID().uuidString, "name": "Monthly", "frequencyDays": 30, "warningDays": 5,
+             "sortOrder": 1, "isDefault": false],
+            ["id": UUID().uuidString, "name": "monthly ", "frequencyDays": 45, "warningDays": 9,
+             "sortOrder": 2, "isDefault": false]
+        ])
+
+        XCTAssertEqual(try cadence("Monthly").frequencyDays, 30)
+    }
+
+    /// The result drives the toast and the success haptic (P39).
+    func testFailedFrequencySave_isNotReported_andGroupsStillSave() async throws {
+        try edit("Monthly", days: 45, warning: 9)
+        try recolor("Work", "#112233")
+        let url = try exportThenErase()
+        let failing = MockCadenceRepository()
+        failing.cadences = cadences.fetchAll()
+        failing.batchSaveError = CocoaError(.fileWriteOutOfSpace)
+        let sut = DataImportService(
+            personRepository: people, cadenceRepository: failing,
+            groupRepository: groups, touchEventRepository: touches,
+            backgroundWorkScheduler: FixedScopeScheduler(scope: BackgroundRepositoryScope(
+                personRepository: people, cadenceRepository: failing,
+                groupRepository: groups, touchEventRepository: touches
+            ))
+        )
+
+        let parsed = await sut.parseImportFile(url: url)
+        let result = await sut.executeImport(try XCTUnwrap(parsed))
+
+        XCTAssertEqual(result.cadencesCreated, 0)
+        XCTAssertEqual(result.groupsCreated, 1)
+        XCTAssertEqual(try group("Work").colorHex, "#112233")
+    }
+
+    func testDefaultWithValuesTheAppDoesNotAllow_isNotChosen() async throws {
+        try await importCadences([
+            ["id": UUID().uuidString, "name": "Broken", "frequencyDays": 0, "warningDays": 0,
+             "sortOrder": 0, "isDefault": true]
+        ])
+
+        XCTAssertEqual(Cadence.effectiveDefault(in: cadences.fetchAll())?.name, "Weekly")
+    }
+}
+
+private struct FixedScopeScheduler: BackgroundWorkScheduler {
+    let scope: BackgroundRepositoryScope
+
+    func perform<T: Sendable>(_ work: @escaping @Sendable (BackgroundRepositoryScope) -> T) async -> T {
+        work(scope)
     }
 }

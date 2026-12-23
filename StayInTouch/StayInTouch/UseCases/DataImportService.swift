@@ -61,12 +61,16 @@ struct DataImportService {
         var cadenceIdMap: [UUID: UUID] = [:]
         var newCadences: [ExportCadence] = []
         var updatedCadences: [ExportCadence] = []
+        // A name the file repeats counts once: its first entry sets the values.
+        var matchedCadenceIds: Set<UUID> = []
 
         for exportCadence in importedCadences {
             let normalized = exportCadence.name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
             if let existing = existingCadencesByName[normalized]?.first {
                 cadenceIdMap[exportCadence.id] = existing.id
-                if exportCadence.applied(to: existing) != nil { updatedCadences.append(exportCadence) }
+                if matchedCadenceIds.insert(existing.id).inserted, exportCadence.applied(to: existing) != nil {
+                    updatedCadences.append(exportCadence)
+                }
             } else {
                 let newId = UUID()
                 cadenceIdMap[exportCadence.id] = newId
@@ -74,14 +78,20 @@ struct DataImportService {
             }
         }
         // Every starter frequency carries the default flag until someone chooses
-        // one (I9), so a single flag is a choice. One made in this app stays.
+        // one (I9), so a single flag is a choice. One made in this app stays:
+        // choosing moves `modifiedAt`, an import or deleting the others doesn't.
         let fileDefaults = importedCadences.filter(\.isDefault)
-        let chosenDefaultId = fileDefaults.count == 1 && existingCadences.filter(\.isDefault).count > 1
+        let appDefaults = existingCadences.filter(\.isDefault)
+        let choseHere = appDefaults.count == 1 && appDefaults[0].modifiedAt != appDefaults[0].createdAt
+        var chosenDefaultId = fileDefaults.count == 1 && fileDefaults[0].hasAllowedValues && !choseHere
             ? cadenceIdMap[fileDefaults[0].id] : nil
+        // Already the only default: nothing to change or announce.
+        if appDefaults.count == 1, appDefaults[0].id == chosenDefaultId { chosenDefaultId = nil }
         // Becoming the default is an update too, so the preview counts it.
-        if chosenDefaultId != nil,
-           !(newCadences + updatedCadences).contains(where: { $0.id == fileDefaults[0].id }) {
-            updatedCadences.append(fileDefaults[0])
+        if let chosenDefaultId,
+           !(newCadences + updatedCadences).contains(where: { cadenceIdMap[$0.id] == chosenDefaultId }),
+           let entry = importedCadences.first(where: { cadenceIdMap[$0.id] == chosenDefaultId }) {
+            updatedCadences.append(entry)
         }
         // Pass through any existing cadence IDs not in the export's cadence list
         for cadence in existingCadences {
@@ -99,12 +109,15 @@ struct DataImportService {
         var groupIdMap: [UUID: UUID] = [:]
         var newGroups: [ExportGroup] = []
         var updatedGroups: [ExportGroup] = []
+        var matchedGroupIds: Set<UUID> = []
 
         for exportGroup in importedGroups {
             let normalized = exportGroup.name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
             if let existing = existingGroupsByName[normalized]?.first {
                 groupIdMap[exportGroup.id] = existing.id
-                if exportGroup.applied(to: existing) != nil { updatedGroups.append(exportGroup) }
+                if matchedGroupIds.insert(existing.id).inserted, exportGroup.applied(to: existing) != nil {
+                    updatedGroups.append(exportGroup)
+                }
             } else {
                 let newId = UUID()
                 groupIdMap[exportGroup.id] = newId
@@ -265,7 +278,7 @@ struct DataImportService {
     }
 
     func executeImport(_ preview: ImportPreview) async -> ImportResult {
-        let importedNewPeople = await backgroundWorkScheduler.perform { scope -> [(id: UUID, displayName: String)] in
+        let (importedNewPeople, updated) = await backgroundWorkScheduler.perform { scope -> ([(id: UUID, displayName: String)], (cadences: Int, groups: Int)) in
             let peopleRepo = scope.personRepository
             let touchRepo = scope.touchEventRepository
             let cadenceRepo = scope.cadenceRepository
@@ -322,7 +335,7 @@ struct DataImportService {
             }
 
             // Give frequencies and groups nobody edited here the file's settings.
-            Self.applyFileSettings(from: preview, cadences: cadenceRepo, groups: groupRepo)
+            let updated = Self.applyFileSettings(from: preview, cadences: cadenceRepo, groups: groupRepo)
 
             // 3. Refresh valid cadence and group IDs after creation
             let allCadences = cadenceRepo.fetchAll()
@@ -497,22 +510,23 @@ struct DataImportService {
                 }
             }
 
-            return importedNewPeople
+            return (importedNewPeople, updated)
         }
 
         return ImportResult(
             importedPeople: importedNewPeople,
             totalPeople: preview.totalPeople,
-            cadencesCreated: preview.newCadences.count + preview.updatedCadences.count,
-            groupsCreated: preview.newGroups.count + preview.updatedGroups.count
+            cadencesCreated: preview.newCadences.count + updated.cadences,
+            groupsCreated: preview.newGroups.count + updated.groups
         )
     }
 
     /// Starts from the stored rows, not the preview's, so nothing saved since
-    /// the preview is lost.
+    /// the preview is lost. Returns how many of the preview's updates were
+    /// saved, so a failed save isn't reported as imported.
     private static func applyFileSettings(
         from preview: ImportPreview, cadences: CadenceRepository, groups: GroupRepository
-    ) {
+    ) -> (cadences: Int, groups: Int) {
         let storedCadences = cadences.fetchAll()
         let defaultId = preview.chosenDefaultId.flatMap { id in storedCadences.first { $0.id == id }?.id }
         let changedCadences = storedCadences.compactMap { stored -> Cadence? in
@@ -524,12 +538,21 @@ struct DataImportService {
         let changedGroups = groups.fetchAll().compactMap { stored in
             preview.updatedGroups.first { preview.groupIdMap[$0.id] == stored.id }?.applied(to: stored)
         }
+        var saved = (cadences: 0, groups: 0)
+        // Apart, so one failing doesn't stop the other.
         do {
             if !changedCadences.isEmpty { try cadences.batchSave(changedCadences) }
-            if !changedGroups.isEmpty { try groups.batchSave(changedGroups) }
+            saved.cadences = preview.updatedCadences.count
         } catch {
-            AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings")
+            AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings.cadences")
         }
+        do {
+            if !changedGroups.isEmpty { try groups.batchSave(changedGroups) }
+            saved.groups = preview.updatedGroups.count
+        } catch {
+            AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings.groups")
+        }
+        return saved
     }
 
     // MARK: - Post-Import Contact Matching
