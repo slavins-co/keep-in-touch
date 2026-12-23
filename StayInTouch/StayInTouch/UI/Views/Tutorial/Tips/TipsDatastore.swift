@@ -19,13 +19,13 @@ enum TipsDatastore {
 
     /// The current TipKit datastore epoch. Bump this via `bumpEpoch()` to
     /// invalidate the cached display history on the next launch.
-    static var currentEpoch: Int {
-        UserDefaults.standard.integer(forKey: epochKey)
+    static func epoch(in defaults: UserDefaults = .standard) -> Int {
+        defaults.integer(forKey: epochKey)
     }
 
     /// Increment the epoch so the next launch uses a fresh datastore path.
-    static func bumpEpoch() {
-        UserDefaults.standard.set(currentEpoch + 1, forKey: epochKey)
+    static func bumpEpoch(in defaults: UserDefaults = .standard) {
+        defaults.set(epoch(in: defaults) + 1, forKey: epochKey)
     }
 
     /// Build the `DatastoreLocation` for the current epoch. Falls back to
@@ -40,7 +40,7 @@ enum TipsDatastore {
         ) else {
             return .datastoreLocation(.applicationDefault)
         }
-        let tipsDir = supportRoot.appendingPathComponent("TipKit-v\(currentEpoch)", isDirectory: true)
+        let tipsDir = supportRoot.appendingPathComponent("TipKit-v\(epoch())", isDirectory: true)
         // `createDirectory(withIntermediateDirectories: true)` is idempotent:
         // it silently succeeds if the directory already exists. The previous
         // `fileExists` precheck was a TOCTOU anti-pattern.

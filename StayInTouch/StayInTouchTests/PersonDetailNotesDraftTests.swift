@@ -200,6 +200,20 @@ final class PersonDetailNotesDraftTests: XCTestCase {
         XCTAssertNil(personRepo.fetch(id: person.id))
     }
 
+    /// "Erase all data" can land while the sheet is open (#536).
+    func test_pendingDraft_isNotSavedAfterErase() {
+        let sut = makeSUT()
+        sut.update("Typed while the erase waited")
+        let savesBefore = personRepo.savedPersons.count
+
+        personRepo.people = []
+        NotificationCenter.default.post(name: .dataDidErase, object: nil)
+        sut.flush() // the card's onDisappear
+
+        XCTAssertEqual(personRepo.savedPersons.count, savesBefore, "erased person must not be re-saved")
+        XCTAssertNil(personRepo.fetch(id: person.id))
+    }
+
     func test_notesSave_postsNoListReloadUntilNotifyCalled() {
         let sut = makeSUT()
         final class Counter: @unchecked Sendable { var n = 0 }
