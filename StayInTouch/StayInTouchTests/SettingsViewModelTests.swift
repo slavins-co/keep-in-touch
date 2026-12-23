@@ -5,6 +5,7 @@
 //  Created by Codex on 2/24/26.
 //
 
+import Combine
 import XCTest
 @testable import StayInTouch
 
@@ -886,6 +887,75 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertTrue(store.showsNicknames)
         XCTAssertTrue(vm.showsNicknames)
     }
+
+    // MARK: - Erase all data (#536)
+
+    private func makeEraseSUT(_ eraseAll: @escaping @MainActor () async throws -> Void) -> SettingsViewModel {
+        SettingsViewModel(
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            notificationCenter: MockUserNotificationCenter(),
+            eraseAll: eraseAll
+        )
+    }
+
+    func testEraseAllData_runsOnceEvenWhenTappedTwice() async {
+        var runs = 0
+        var viewModel: SettingsViewModel!
+        viewModel = makeEraseSUT {
+            runs += 1
+            XCTAssertFalse(viewModel.canEraseAllData, "the row is off while it runs")
+            await viewModel.eraseAllData()
+        }
+        XCTAssertTrue(viewModel.canEraseAllData)
+        ToastCenter.shared.reset() // other tests share it
+
+        await viewModel.eraseAllData()
+
+        XCTAssertEqual(runs, 1)
+        XCTAssertTrue(viewModel.canEraseAllData)
+        XCTAssertNil(ToastCenter.shared.current)
+    }
+
+    /// Home, Contacts and Settings each import through their own view model.
+    func testImport_reportsItselfToTheSharedActivity() async {
+        let activity = StoreWriteActivity()
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let viewModel = SettingsViewModel(
+            coreDataStack: stack,
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            notificationCenter: MockUserNotificationCenter(),
+            writeActivity: activity
+        )
+        var wasBusy = false
+        let watch = viewModel.$isImporting.dropFirst().sink { importing in
+            if !importing { wasBusy = activity.isBusy }
+        }
+
+        await viewModel.importSelectedContacts([ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")])
+
+        XCTAssertTrue(wasBusy, "busy until the import is done")
+        XCTAssertFalse(activity.isBusy)
+        watch.cancel()
+    }
+
+    func testEraseAllData_saysSoWhenNothingWasRemoved() async {
+        struct EraseFailure: Error {}
+        let viewModel = makeEraseSUT { throw EraseFailure() }
+        defer { ToastCenter.shared.reset() }
+
+        await viewModel.eraseAllData()
+
+        XCTAssertEqual(ToastCenter.shared.current?.message, SettingsEraseRow.failure)
+        XCTAssertTrue(viewModel.canEraseAllData, "so it can be tried again")
+    }
 }
 
 // MARK: - Notification authorization (#409)
@@ -961,6 +1031,23 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
         XCTAssertEqual(center.requestAuthorizationCallCount, 1)
         XCTAssertTrue(sut.settings.birthdayNotificationsEnabled)
         XCTAssertTrue(settingsRepo.settings?.birthdayNotificationsEnabled ?? false)
+    }
+
+    /// "Erase all data" can land while the system prompt is up (#536).
+    func testToggleAnsweredAfterEraseDoesNotPutOldSettingsBack() async {
+        center.status = .notDetermined
+        center.grantOnRequest = true
+        let repo = settingsRepo!
+        let erased = AppSettingsDefaults.defaultSettings()
+        center.duringRequest = {
+            repo.settings = erased
+            NotificationCenter.default.post(name: .dataDidErase, object: nil)
+        }
+
+        await sut.setNotificationsEnabled(true)
+
+        XCTAssertEqual(center.requestAuthorizationCallCount, 1)
+        XCTAssertEqual(settingsRepo.settings, erased)
     }
 
     func testBirthdayToggleStaysOffWhenDenied() async {

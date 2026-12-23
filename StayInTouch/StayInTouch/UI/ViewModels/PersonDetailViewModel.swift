@@ -58,8 +58,10 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private let messengerAvailability: MessengerAvailabilityChecking
     /// Removal and Undo both go through this one store.
     private let removalStore: PersonRemovalStore
-    /// Set once the person is deleted; later writes are ignored (#406, #407).
+    /// Set once the person is deleted, alone or by "Erase all data"; later
+    /// writes are ignored (#406, #407, #536).
     private(set) var isRemoved = false
+    private var eraseObserver: AnyCancellable?
     /// Notes were saved without a `.personDidChange` post (#407).
     private var hasQuietChanges = false
     private var changeObserver: AnyCancellable?
@@ -102,6 +104,11 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             AnalyticsService.track("person.viewed")
             changeObserver = NotificationCenter.default.publisher(for: .personDidChange)
                 .sink { [weak self] note in self?.reloadAfterChange(to: note.object as? UUID) }
+        }
+        // An erase can land while this sheet is open. Its closing flush, or a
+        // Contacts read still running, would save the person back (#536).
+        eraseObserver = NotificationCenter.default.publisher(for: .dataDidErase).sink { [weak self] _ in
+            self?.isRemoved = true
         }
     }
 
@@ -383,8 +390,11 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     @discardableResult
     func createGroup(_ group: Group) -> Bool {
         if isPreview || isRemoved { return false }
+        // Someone picked this color, so an import must not replace it (#547).
+        var chosen = group
+        chosen.modifiedAt = Date()
         let saved: Bool = handleRepositoryWrite("PersonDetailViewModel.createGroup", fallback: .saveFailed("PersonDetail")) {
-            try groupRepository.save(group)
+            try groupRepository.save(chosen)
             return true
         } ?? false
         guard saved else { return false }

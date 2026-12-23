@@ -51,9 +51,10 @@ final class ManageCadencesViewModel: ObservableObject, ViewModelErrorHandling {
         if makeDefault {
             let all = cadenceRepository.fetchAll()
             for existing in all where existing.id != updated.id && existing.isDefault {
+                // `modifiedAt` stays: nobody edited this one, and an import
+                // reads a moved date as an edit (#547).
                 var cleared = existing
                 cleared.isDefault = false
-                cleared.modifiedAt = Date()
                 handleRepositoryWrite("ManageCadencesViewModel.save.clearDefault", fallback: .saveFailed("ManageCadences")) {
                     try cadenceRepository.save(cleared)
                 }

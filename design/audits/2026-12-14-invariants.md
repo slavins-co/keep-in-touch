@@ -179,12 +179,13 @@ Source: `UseCases/FreshStartDetector.swift:39-85`, `UI/ViewModels/HomeViewModel.
 Source: `UI/ViewModels/SettingsViewModel.swift:257-261,293-304`, `Data/CoreData/DemoDataSeeder.swift:19-98`, `UI/ViewModels/OnboardingViewModel.swift:309-321,446-450,520-549`.
 
 **I21. Export (free) and import (Pro).**
-- Export writes JSON version 3 (cadences, groups, people with touch events and birthdays), or two CSVs (contacts, history).
+- Export writes JSON version 3 (cadences, groups, and people with everything they have, including touch events), or two CSVs (contacts, history). What stays out of the JSON, and why: `tasks/plans/2026-12-23-546-spec.md` (#546).
 - JSON import:
-  - merges cadences and groups by name;
+  - merges cadences and groups by name; on a match the file's settings win only if the app's one was never edited (`modifiedAt == createdAt`), and a default chosen in the file comes back only if none was chosen here (#547);
   - gives new people fresh UUIDs, and matches existing people only by internal UUID or the user's resolution;
   - never trusts a `cnIdentifier` from the file;
   - de-duplicates events by person + day + method + notes, with fresh event UUIDs;
+  - for someone already in the app, never clears a value, keeps the newer last contact, and fills in notes, snooze, due date and reminder settings only where they are empty (#546);
   - still reads the legacy keys `groupId`, `groupName`, `tagIds` and `tagNames`.
 
 Source: `UseCases/DataExportService.swift:31-139`, `UseCases/ExportModels.swift:127-176`, `UseCases/DataImportService.swift:23-28,107-114,309-460`, `UI/Views/Settings/DataSettingsView.swift:166-174`.

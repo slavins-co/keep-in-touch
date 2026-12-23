@@ -23,6 +23,7 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
     private var _categoriesSet: Set<UNNotificationCategory> = []
     private var _badgeCounts: [Int] = []
     private var _removeAllCallCount = 0
+    private var _removeAllDeliveredCallCount = 0
     private var _operations: [Operation] = []
     private var _authorizationStatus: UNAuthorizationStatus = .authorized
     private var _grantOnRequest = true
@@ -55,6 +56,9 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
     }
     var removeAllCallCount: Int {
         get { lock.lock(); defer { lock.unlock() }; return _removeAllCallCount }
+    }
+    var removeAllDeliveredCallCount: Int {
+        lock.withLock { _removeAllDeliveredCallCount }
     }
     var operations: [Operation] {
         get { lock.lock(); defer { lock.unlock() }; return _operations }
@@ -106,6 +110,10 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
         _removeAllCallCount += 1
         _addedRequests = []
         _operations.append(.removeAll)
+    }
+
+    func removeAllDeliveredNotifications() {
+        lock.withLock { _removeAllDeliveredCallCount += 1 }
     }
 
     func authorizationStatus() async -> UNAuthorizationStatus {

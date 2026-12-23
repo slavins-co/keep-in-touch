@@ -232,6 +232,15 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
         }
     }
 
+    /// The database from before the App Group move, in case its cleanup
+    /// failed. Nil unless the App Group store is the one in use: without it,
+    /// that path is the live store.
+    var leftoverLegacyStoreURL: URL? {
+        guard let groupURL = AppGroup.coreDataStoreURL,
+              container.persistentStoreDescriptions.first?.url == groupURL else { return nil }
+        return CoreDataStoreMigrator.legacyStoreURL()
+    }
+
     static var preview: CoreDataStack {
         CoreDataStack(inMemory: true, shouldSeedDefaults: false)
     }
