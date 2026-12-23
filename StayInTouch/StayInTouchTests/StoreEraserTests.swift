@@ -7,6 +7,7 @@
 //
 
 import CoreData
+import SQLite3
 import XCTest
 @testable import StayInTouch
 
@@ -180,6 +181,35 @@ final class StoreEraserTests: XCTestCase {
         let newPerson = TestFactory.makePerson(name: "Sample Person")
         try onDisk.personRepository.save(newPerson)
         XCTAssertEqual(onDisk.personRepository.fetchAll().map(\.id), [newPerson.id])
+    }
+
+    /// SQLite reports a blocked checkpoint as a result, not an error, so it
+    /// once passed for success with the names still in the log.
+    func testCompact_saysSoWhenAReaderBlocksIt() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("compact-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("test.sqlite")
+        var writer: OpaquePointer?
+        var reader: OpaquePointer?
+        defer { sqlite3_close(reader); sqlite3_close(writer) }
+        XCTAssertEqual(sqlite3_open(url.path, &writer), SQLITE_OK)
+        XCTAssertEqual(sqlite3_open(url.path, &reader), SQLITE_OK)
+        func run(_ sql: String, on database: OpaquePointer?) {
+            XCTAssertEqual(sqlite3_exec(database, sql, nil, nil, nil), SQLITE_OK, sql)
+        }
+        run("PRAGMA journal_mode=WAL; CREATE TABLE t(x); INSERT INTO t VALUES('Tracefinder');", on: writer)
+        run("BEGIN; SELECT * FROM t;", on: reader)
+        run("DELETE FROM t;", on: writer)
+        func log() throws -> Data { try Data(contentsOf: URL(fileURLWithPath: url.path + "-wal")) }
+
+        XCTAssertFalse(StoreEraser.compact(url), "a reader holds the old rows")
+        XCTAssertNotNil(try log().range(of: Data("Tracefinder".utf8)))
+
+        run("COMMIT;", on: reader)
+        XCTAssertTrue(StoreEraser.compact(url))
+        XCTAssertTrue(try log().isEmpty)
+        XCTAssertNil(try Data(contentsOf: url).range(of: Data("Tracefinder".utf8)))
     }
 
     // MARK: - Failure

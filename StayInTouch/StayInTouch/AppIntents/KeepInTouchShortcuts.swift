@@ -64,3 +64,10 @@ struct KeepInTouchShortcuts: AppShortcutsProvider {
         )
     }
 }
+
+extension KeepInTouchShortcuts {
+    /// Tells Siri, Spotlight and Shortcuts to ask again who they can suggest.
+    static func peopleDidChange() {
+        updateAppShortcutParameters()
+    }
+}

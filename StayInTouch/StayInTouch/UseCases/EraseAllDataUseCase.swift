@@ -25,7 +25,8 @@ struct EraseAllDataUseCase {
     /// The database from before the App Group move, if its cleanup failed.
     var legacyStoreURL: URL?
     var clearMemory: () -> Void
-    var reloadWidgets: () -> Void
+    /// Widgets, and the names Siri and Shortcuts suggest.
+    var refreshSystem: () -> Void
     var resetNavigation: () -> Void
 
     /// Throws, having changed nothing, when the store can't be emptied.
@@ -37,7 +38,7 @@ struct EraseAllDataUseCase {
         clearMemory()
         clearDefaults()
         clearFiles()
-        reloadWidgets()
+        refreshSystem()
         // Before the first await, so no screen draws the old people again.
         NotificationCenter.default.post(name: .dataDidErase, object: nil)
 
@@ -95,7 +96,10 @@ extension EraseAllDataUseCase {
                 ContactPhotoCache.clear()
                 DeepLinkRouter.shared.pending = nil
             },
-            reloadWidgets: WidgetRefresher.reloadAllTimelines,
+            refreshSystem: {
+                WidgetRefresher.reloadAllTimelines()
+                KeepInTouchShortcuts.peopleDidChange()
+            },
             resetNavigation: { DeepLinkRouter.shared.selectedTab = 0 }
         )
     }

@@ -38,26 +38,27 @@ final class StoreEraser: @unchecked Sendable {
                 throw RepositoryError.deleteFailed(entity: "Store", id: AppSettings.singletonId, underlying: error)
             }
         }
-        compact()
+        if let url = context.persistentStoreCoordinator?.persistentStores.first?.url,
+           url.path != "/dev/null", !Self.compact(url) {
+            AppLogger.logWarning("Could not fully compact the store after an erase", category: AppLogger.coreData)
+        }
     }
 
     /// Deleted rows stay readable in the database file and its log until
     /// something overwrites them, and device backups copy both. Rewrites the
-    /// file without them and empties the log. Best effort: if the widget is
-    /// reading at that moment, the rows are still gone for the app.
-    private func compact() {
-        guard let url = context.persistentStoreCoordinator?.persistentStores.first?.url,
-              url.path != "/dev/null" else { return }
+    /// file without them and empties the log. Best effort: false when it
+    /// couldn't finish, for example while the widget reads. The rows are gone
+    /// for the app either way.
+    static func compact(_ url: URL) -> Bool {
         var database: OpaquePointer?
         defer { sqlite3_close(database) }
-        guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
-            AppLogger.logWarning("Could not open the store to compact it after an erase", category: AppLogger.coreData)
-            return
-        }
+        guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { return false }
         sqlite3_busy_timeout(database, 500)
-        if sqlite3_exec(database, "VACUUM; PRAGMA wal_checkpoint(TRUNCATE);", nil, nil, nil) != SQLITE_OK {
-            AppLogger.logWarning("Could not compact the store after an erase", category: AppLogger.coreData)
-        }
+        let rewritten = sqlite3_exec(database, "VACUUM", nil, nil, nil) == SQLITE_OK
+        // The function, not the PRAGMA: a PRAGMA reports a blocked checkpoint
+        // in its result row and still returns OK.
+        let logEmptied = sqlite3_wal_checkpoint_v2(database, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil) == SQLITE_OK
+        return rewritten && logEmptied
     }
 
     private func deleteAll<Entity: NSManagedObject>(_ request: NSFetchRequest<Entity>) throws {

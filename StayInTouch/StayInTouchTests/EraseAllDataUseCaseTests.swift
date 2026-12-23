@@ -65,7 +65,7 @@ final class EraseAllDataUseCaseTests: XCTestCase {
             temporaryDirectory: file("tmp"),
             legacyStoreURL: file("old.sqlite"),
             clearMemory: { recorder.steps.append("memory") },
-            reloadWidgets: { recorder.steps.append("widgets") },
+            refreshSystem: { recorder.steps.append("system") },
             resetNavigation: { recorder.steps.append("navigation") }
         )
     }
@@ -135,7 +135,7 @@ final class EraseAllDataUseCaseTests: XCTestCase {
         XCTAssertEqual(center.removeAllDeliveredCallCount, 1)
         // Navigation last: switching tabs while the old screens are still up
         // would open Home on the people just erased.
-        XCTAssertEqual(recorder.steps, ["wait", "store", "memory", "widgets", "reschedule", "navigation"])
+        XCTAssertEqual(recorder.steps, ["wait", "store", "memory", "system", "reschedule", "navigation"])
     }
 
     /// The real scheduler over an erased store: nothing pending, badge 0.
