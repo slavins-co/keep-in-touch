@@ -390,8 +390,11 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     @discardableResult
     func createGroup(_ group: Group) -> Bool {
         if isPreview || isRemoved { return false }
+        // Someone picked this color, so an import must not replace it (#547).
+        var chosen = group
+        chosen.modifiedAt = Date()
         let saved: Bool = handleRepositoryWrite("PersonDetailViewModel.createGroup", fallback: .saveFailed("PersonDetail")) {
-            try groupRepository.save(group)
+            try groupRepository.save(chosen)
             return true
         } ?? false
         guard saved else { return false }
