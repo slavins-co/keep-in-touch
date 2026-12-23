@@ -85,6 +85,16 @@ final class CoreDataMigrationTests: XCTestCase {
         )
     }
 
+    // MARK: - canReset (#550)
+
+    func test_canReset_whenTheAppGroupIsMissing_isFalse() {
+        XCTAssertFalse(CoreDataStack.canReset(after: CoreDataStackError.appGroupUnavailableAfterMigration))
+    }
+
+    func test_canReset_afterAnyOtherFailure_isTrue() {
+        XCTAssertTrue(CoreDataStack.canReset(after: CocoaError(.fileReadCorruptFile)))
+    }
+
     func testInMemoryStoreCanInsertAndFetch() throws {
         let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
         let context = stack.viewContext
