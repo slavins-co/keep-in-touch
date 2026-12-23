@@ -181,7 +181,7 @@ Source: `UI/ViewModels/SettingsViewModel.swift:257-261,293-304`, `Data/CoreData/
 **I21. Export (free) and import (Pro).**
 - Export writes JSON version 3 (cadences, groups, people with touch events and birthdays), or two CSVs (contacts, history).
 - JSON import:
-  - merges cadences and groups by name;
+  - merges cadences and groups by name; on a match the file's settings win only if the app's one was never edited (`modifiedAt == createdAt`), and a default chosen in the file comes back only if none was chosen here (#547);
   - gives new people fresh UUIDs, and matches existing people only by internal UUID or the user's resolution;
   - never trusts a `cnIdentifier` from the file;
   - de-duplicates events by person + day + method + notes, with fresh event UUIDs;

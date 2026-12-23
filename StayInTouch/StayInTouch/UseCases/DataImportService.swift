@@ -60,16 +60,28 @@ struct DataImportService {
         )
         var cadenceIdMap: [UUID: UUID] = [:]
         var newCadences: [ExportCadence] = []
+        var updatedCadences: [ExportCadence] = []
 
         for exportCadence in importedCadences {
             let normalized = exportCadence.name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
             if let existing = existingCadencesByName[normalized]?.first {
                 cadenceIdMap[exportCadence.id] = existing.id
+                if exportCadence.applied(to: existing) != nil { updatedCadences.append(exportCadence) }
             } else {
                 let newId = UUID()
                 cadenceIdMap[exportCadence.id] = newId
                 newCadences.append(exportCadence)
             }
+        }
+        // Every starter frequency carries the default flag until someone chooses
+        // one (I9), so a single flag is a choice. One made in this app stays.
+        let fileDefaults = importedCadences.filter(\.isDefault)
+        let chosenDefaultId = fileDefaults.count == 1 && existingCadences.filter(\.isDefault).count > 1
+            ? cadenceIdMap[fileDefaults[0].id] : nil
+        // Becoming the default is an update too, so the preview counts it.
+        if chosenDefaultId != nil,
+           !(newCadences + updatedCadences).contains(where: { $0.id == fileDefaults[0].id }) {
+            updatedCadences.append(fileDefaults[0])
         }
         // Pass through any existing cadence IDs not in the export's cadence list
         for cadence in existingCadences {
@@ -86,11 +98,13 @@ struct DataImportService {
         )
         var groupIdMap: [UUID: UUID] = [:]
         var newGroups: [ExportGroup] = []
+        var updatedGroups: [ExportGroup] = []
 
         for exportGroup in importedGroups {
             let normalized = exportGroup.name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
             if let existing = existingGroupsByName[normalized]?.first {
                 groupIdMap[exportGroup.id] = existing.id
+                if exportGroup.applied(to: existing) != nil { updatedGroups.append(exportGroup) }
             } else {
                 let newId = UUID()
                 groupIdMap[exportGroup.id] = newId
@@ -243,7 +257,10 @@ struct DataImportService {
             cadenceIdMap: cadenceIdMap,
             groupIdMap: groupIdMap,
             remappedIds: remappedIds,
-            ambiguousPeople: ambiguousPeople
+            ambiguousPeople: ambiguousPeople,
+            updatedCadences: updatedCadences,
+            updatedGroups: updatedGroups,
+            chosenDefaultId: chosenDefaultId
         )
     }
 
@@ -303,6 +320,9 @@ struct DataImportService {
                     AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.groups")
                 }
             }
+
+            // Give frequencies and groups nobody edited here the file's settings.
+            Self.applyFileSettings(from: preview, cadences: cadenceRepo, groups: groupRepo)
 
             // 3. Refresh valid cadence and group IDs after creation
             let allCadences = cadenceRepo.fetchAll()
@@ -483,9 +503,33 @@ struct DataImportService {
         return ImportResult(
             importedPeople: importedNewPeople,
             totalPeople: preview.totalPeople,
-            cadencesCreated: preview.newCadences.count,
-            groupsCreated: preview.newGroups.count
+            cadencesCreated: preview.newCadences.count + preview.updatedCadences.count,
+            groupsCreated: preview.newGroups.count + preview.updatedGroups.count
         )
+    }
+
+    /// Starts from the stored rows, not the preview's, so nothing saved since
+    /// the preview is lost.
+    private static func applyFileSettings(
+        from preview: ImportPreview, cadences: CadenceRepository, groups: GroupRepository
+    ) {
+        let storedCadences = cadences.fetchAll()
+        let defaultId = preview.chosenDefaultId.flatMap { id in storedCadences.first { $0.id == id }?.id }
+        let changedCadences = storedCadences.compactMap { stored -> Cadence? in
+            let file = preview.updatedCadences.first { preview.cadenceIdMap[$0.id] == stored.id }
+            var updated = file?.applied(to: stored) ?? stored
+            if let defaultId { updated.isDefault = stored.id == defaultId }
+            return updated == stored ? nil : updated
+        }
+        let changedGroups = groups.fetchAll().compactMap { stored in
+            preview.updatedGroups.first { preview.groupIdMap[$0.id] == stored.id }?.applied(to: stored)
+        }
+        do {
+            if !changedCadences.isEmpty { try cadences.batchSave(changedCadences) }
+            if !changedGroups.isEmpty { try groups.batchSave(changedGroups) }
+        } catch {
+            AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings")
+        }
     }
 
     // MARK: - Post-Import Contact Matching
