@@ -31,4 +31,15 @@ final class CoreDataStackLaunchTests: XCTestCase {
             "Onboarding's frequency step needs the starter frequencies"
         )
     }
+
+    /// Unit tests run inside the app, so a test that forgets to inject a store
+    /// writes to `.shared`. Both app schemes pass `-uiTesting` to their test
+    /// action, so that is never the data on the simulator.
+    func testUnitTestRun_neverOpensTheRealStore() {
+        let urls = CoreDataStack.shared.container.persistentStoreDescriptions.compactMap(\.url)
+        XCTAssertEqual(
+            urls, [URL(fileURLWithPath: "/dev/null")],
+            "Unit tests are using the simulator's real data: the scheme's test action must pass -uiTesting"
+        )
+    }
 }
