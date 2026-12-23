@@ -29,6 +29,24 @@ struct ExportCadence: Codable {
             isDefault: cadence.isDefault
         )
     }
+
+    /// 1 to 365 days, with a warning shorter than that (I8).
+    var hasAllowedValues: Bool {
+        (1...365).contains(frequencyDays) && (0..<frequencyDays).contains(warningDays)
+    }
+
+    /// The app's frequency of the same name with this file's settings, or nil
+    /// when the app's stays as it is: someone edited it here, it is already the
+    /// same, or the file has a value the app doesn't allow (I8). Every edit
+    /// moves `modifiedAt`, so equal dates mean nobody has edited it (#547).
+    func applied(to cadence: Cadence) -> Cadence? {
+        guard cadence.modifiedAt == cadence.createdAt, hasAllowedValues else { return nil }
+        var updated = cadence
+        updated.frequencyDays = frequencyDays
+        updated.warningDays = warningDays
+        updated.colorHex = colorHex ?? cadence.colorHex
+        return updated == cadence ? nil : updated
+    }
 }
 
 struct ExportGroup: Codable {
@@ -44,6 +62,14 @@ struct ExportGroup: Codable {
             colorHex: group.colorHex,
             sortOrder: group.sortOrder
         )
+    }
+
+    /// The same rule as `ExportCadence.applied(to:)`, for a group's color.
+    func applied(to group: Group) -> Group? {
+        guard group.modifiedAt == group.createdAt, group.colorHex != colorHex else { return nil }
+        var updated = group
+        updated.colorHex = colorHex
+        return updated
     }
 }
 
@@ -325,14 +351,22 @@ struct ImportPreview: Identifiable {
     var remappedIds: [UUID: UUID]
     /// Imported people that matched multiple tracked contacts -- user must disambiguate
     let ambiguousPeople: [(export: ExportPerson, candidates: [Person])]
+    /// Frequencies and groups the app has by name, never edited here, that take
+    /// the file's settings or become the default (#547)
+    var updatedCadences: [ExportCadence] = []
+    var updatedGroups: [ExportGroup] = []
+    /// The frequency the file's owner chose as default, as an ID in this app.
+    /// Nil when they never chose one, or when someone chose one here.
+    var chosenDefaultId: UUID?
 
     var totalPeople: Int { newPeople.count + updatedPeople.count + ambiguousPeople.count }
-    var isEmpty: Bool { newPeople.isEmpty && updatedPeople.isEmpty && ambiguousPeople.isEmpty && newCadences.isEmpty && newGroups.isEmpty }
+    var isEmpty: Bool { newPeople.isEmpty && updatedPeople.isEmpty && ambiguousPeople.isEmpty && newCadences.isEmpty && newGroups.isEmpty && updatedCadences.isEmpty && updatedGroups.isEmpty }
 }
 
 struct ImportResult {
     let importedPeople: [(id: UUID, displayName: String)]
     let totalPeople: Int
+    /// Created, or given the file's settings (#547)
     let cadencesCreated: Int
     let groupsCreated: Int
 

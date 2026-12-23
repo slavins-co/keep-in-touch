@@ -207,6 +207,14 @@ enum ImportPreviewSummary {
         if groups > 0 {
             lines.append(Line(text: String.inflected("^[\(groups) new group](inflect: true) will be created"), systemImage: SettingsSymbol.groups))
         }
+        let changedCadences = preview.updatedCadences.count
+        let changedGroups = preview.updatedGroups.count
+        if changedCadences > 0 {
+            lines.append(Line(text: String.inflected("^[\(changedCadences) frequency](inflect: true) will be updated"), systemImage: SettingsSymbol.frequencies))
+        }
+        if changedGroups > 0 {
+            lines.append(Line(text: String.inflected("^[\(changedGroups) group](inflect: true) will be updated"), systemImage: SettingsSymbol.groups))
+        }
         let total = preview.touchEventCount
         let fresh = preview.newTouchEventCount
         if total > 0 {
