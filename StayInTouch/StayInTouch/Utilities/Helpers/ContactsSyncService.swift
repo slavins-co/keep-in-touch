@@ -33,6 +33,16 @@ enum ContactsSyncService {
             return
         }
 
+        // "Erase all data" waits for this, so a sync can't save people back (#536).
+        await StoreWriteActivity.shared.begin()
+        await sync(fetch: fetch, context: context)
+        await StoreWriteActivity.shared.end()
+    }
+
+    private static func sync(
+        fetch: @escaping @Sendable () throws -> [ContactSummary],
+        context: NSManagedObjectContext?
+    ) async {
         // A failed fetch yields nil, never [] - an empty list would make every
         // tracked person look deleted from Contacts (#397).
         let fetched: [ContactSummary]? = await Task.detached {

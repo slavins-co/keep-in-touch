@@ -40,6 +40,24 @@ final class ImportPreviewSummaryTests: XCTestCase {
         XCTAssertTrue(one.contains { $0.text == "1 connection will be imported" })
     }
 
+    /// A changed frequency moves due dates, so the preview says so (#547).
+    func test_updatedFrequenciesAndGroups_areAnnounced() {
+        var changed = preview()
+        XCTAssertTrue(changed.isEmpty)
+        changed.updatedCadences = [
+            ExportCadence(id: UUID(), name: "Monthly", frequencyDays: 45, warningDays: 3, colorHex: nil, sortOrder: 0, isDefault: true)
+        ]
+        changed.updatedGroups = [
+            ExportGroup(id: UUID(), name: "Work", colorHex: "#112233", sortOrder: 0),
+            ExportGroup(id: UUID(), name: "Family", colorHex: "#445566", sortOrder: 1)
+        ]
+
+        XCTAssertFalse(changed.isEmpty)
+        XCTAssertEqual(ImportPreviewSummary.lines(for: changed).map(\.text), [
+            "1 frequency will be updated", "2 groups will be updated"
+        ])
+    }
+
     func test_onlySkippedLine_needsAttention() {
         let lines = ImportPreviewSummary.lines(for: preview(cadences: 1, skipped: 3, events: 5, newEvents: 5))
         XCTAssertEqual(lines.filter(\.needsAttention).map(\.text), ["3 invalid entries will be skipped"])

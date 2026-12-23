@@ -21,6 +21,8 @@ protocol UserNotificationCenterProtocol: Sendable {
     @concurrent func add(_ request: UNNotificationRequest) async throws
     @concurrent func setBadgeCount(_ newBadgeCount: Int) async throws
     func removeAllPendingNotificationRequests()
+    /// Clears what is already in Notification Center.
+    func removeAllDeliveredNotifications()
     /// Current system authorization status (what iOS Settings says right now).
     @concurrent func authorizationStatus() async -> UNAuthorizationStatus
     /// Shows the system permission prompt when status is `.notDetermined`;

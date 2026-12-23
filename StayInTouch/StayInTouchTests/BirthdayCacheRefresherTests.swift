@@ -68,6 +68,26 @@ final class BirthdayCacheRefresherTests: XCTestCase {
         XCTAssertTrue(reloaded)
     }
 
+    /// "Erase all data" can land while Contacts is being read (#536).
+    func testRefresh_dropsPeopleErasedWhileContactsWasRead() {
+        var people = [makePerson(cnIdentifier: "cn-1")]
+        var written: [UUID: Birthday]?
+        let sut = BirthdayCacheRefresher(
+            fetchPeople: { people },
+            fetchContactBirthdays: { _ in
+                people = []
+                return ["cn-1": Birthday(month: 5, day: 5, year: nil)]
+            },
+            isContactsAuthorized: { true },
+            writeCache: { written = $0 },
+            reloadWidgets: {}
+        )
+
+        sut.refresh()
+
+        XCTAssertEqual(written, [:])
+    }
+
     func testRefresh_skipsWriteWhenContactsUnauthorized() {
         let candidate = makePerson(cnIdentifier: "cn-1", birthday: nil, birthdayNotificationsEnabled: true)
         var wrote = false

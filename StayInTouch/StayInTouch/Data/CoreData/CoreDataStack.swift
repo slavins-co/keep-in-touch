@@ -85,7 +85,13 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
         CoreDataStack(inMemory: inMemory, shouldSeedDefaults: shouldSeedDefaults)
     }
 
-    private init(inMemory: Bool = false, shouldSeedDefaults: Bool = true) {
+    /// A seeded store at a path of the caller's choosing, for tests that need
+    /// a real file to damage.
+    static func make(storeURL: URL) -> CoreDataStack {
+        CoreDataStack(storeURL: storeURL)
+    }
+
+    private init(inMemory: Bool = false, storeURL: URL? = nil, shouldSeedDefaults: Bool = true) {
         self.shouldSeedDefaults = shouldSeedDefaults
         container = NSPersistentContainer(name: "StayInTouch")
 
@@ -93,6 +99,8 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
 
         if inMemory {
             container.persistentStoreDescriptions.first?.url = URL(fileURLWithPath: "/dev/null")
+        } else if let storeURL {
+            container.persistentStoreDescriptions.first?.url = storeURL
         } else {
             let resolution = Self.resolveStoreURL(
                 groupStoreURL: AppGroup.coreDataStoreURL,
@@ -185,14 +193,29 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
 
     /// Deletes the persistent store and recreates it. Only call after explicit user confirmation.
     func resetStore() {
-        guard let storeURL = container.persistentStoreDescriptions.first?.url else { return }
+        guard let description = container.persistentStoreDescriptions.first,
+              let storeURL = description.url else { return }
 
         AppLogger.logWarning("User confirmed store reset — deleting persistent store", category: AppLogger.coreData)
 
         for store in container.persistentStoreCoordinator.persistentStores {
             try? container.persistentStoreCoordinator.remove(store)
         }
-        try? FileManager.default.removeItem(at: storeURL)
+        do {
+            // Empties the database in place. Deleting the file while the
+            // widget has it open makes the new store's first save fail (#542).
+            try container.persistentStoreCoordinator.destroyPersistentStore(
+                at: storeURL,
+                type: .sqlite,
+                options: description.options
+            )
+        } catch {
+            AppLogger.logError(error, category: AppLogger.coreData, context: "CoreDataStack.resetStore.destroy")
+            // SQLite can't open the file at all, so remove it and its log.
+            for suffix in CoreDataStoreMigrator.sqliteSidecarSuffixes {
+                try? FileManager.default.removeItem(atPath: storeURL.path + suffix)
+            }
+        }
 
         container.loadPersistentStores { [weak self] _, retryError in
             guard let self else { return }
@@ -208,6 +231,15 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
                 self.seedDefaultsIfNeeded()
             }
         }
+    }
+
+    /// The database from before the App Group move, in case its cleanup
+    /// failed. Nil unless the App Group store is the one in use: without it,
+    /// that path is the live store.
+    var leftoverLegacyStoreURL: URL? {
+        guard let groupURL = AppGroup.coreDataStoreURL,
+              container.persistentStoreDescriptions.first?.url == groupURL else { return nil }
+        return CoreDataStoreMigrator.legacyStoreURL()
     }
 
     static var preview: CoreDataStack {

@@ -53,9 +53,9 @@ struct ContactStampView: View {
     }
 }
 
-private enum ContactPhotoCache {
+enum ContactPhotoCache {
     // NSCache is documented thread-safe by Apple; not formally Sendable.
-    nonisolated(unsafe) static let shared = NSCache<NSString, UIImage>()
+    nonisolated(unsafe) private static let shared = NSCache<NSString, UIImage>()
 
     static func image(for identifier: String) -> UIImage? {
         shared.object(forKey: identifier as NSString)
@@ -63,6 +63,10 @@ private enum ContactPhotoCache {
 
     static func setImage(_ image: UIImage, for identifier: String) {
         shared.setObject(image, forKey: identifier as NSString)
+    }
+
+    static func clear() {
+        shared.removeAllObjects()
     }
 }
 
