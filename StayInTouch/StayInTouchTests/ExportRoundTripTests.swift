@@ -3,7 +3,7 @@
 //  KeepInTouchTests
 //
 //  #546: the JSON export is the backup offered before "Erase all data", so
-//  what a person has must survive export, an empty app and import. For people
+//  what a person has must survive export, erase and import. For people
 //  already in the app, an import adds what is missing and never clears or
 //  replaces what is there.
 //
@@ -15,8 +15,9 @@ import XCTest
 @MainActor
 final class ExportRoundTripTests: XCTestCase {
 
-    /// One install: its own store, and the export and import on top of it.
-    private struct Install {
+    /// The app's store as a new install has it, with export and import on top.
+    private struct App {
+        let eraser: StoreEraser
         let people: CoreDataPersonRepository
         let cadences: CoreDataCadenceRepository
         let groups: CoreDataGroupRepository
@@ -26,6 +27,7 @@ final class ExportRoundTripTests: XCTestCase {
 
         init() throws {
             let context = CoreDataTestStack().container.newBackgroundContext()
+            eraser = StoreEraser(context: context)
             people = CoreDataPersonRepository(context: context)
             cadences = CoreDataCadenceRepository(context: context)
             groups = CoreDataGroupRepository(context: context)
@@ -43,8 +45,7 @@ final class ExportRoundTripTests: XCTestCase {
         }
     }
 
-    private var old: Install!
-    private var new: Install!
+    private var app: App!
     private var cadence: Cadence!
     private var group: StayInTouch.Group!
 
@@ -54,17 +55,15 @@ final class ExportRoundTripTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        old = try Install()
-        new = try Install()
+        app = try App()
         cadence = TestFactory.makeCadence(name: "Every ten days", frequencyDays: 10, isDefault: false)
         group = TestFactory.makeGroup(name: "Book Club")
-        try old.cadences.save(cadence)
-        try old.groups.save(group)
+        try app.cadences.save(cadence)
+        try app.groups.save(group)
     }
 
     override func tearDown() async throws {
-        old = nil
-        new = nil
+        app = nil
         try await super.tearDown()
     }
 
@@ -98,9 +97,9 @@ final class ExportRoundTripTests: XCTestCase {
         )
     }
 
-    private func saveWithHistory(_ person: Person, in install: Install) throws {
-        try install.people.save(person)
-        try install.touches.batchSave([
+    private func saveWithHistory(_ person: Person) throws {
+        try app.people.save(person)
+        try app.touches.batchSave([
             TestFactory.makeTouchEvent(
                 personId: person.id, at: days(-20), method: .irl, notes: "Coffee", timeOfDay: .morning
             ),
@@ -122,15 +121,20 @@ final class ExportRoundTripTests: XCTestCase {
         }
     }
 
-    private func moveToNewInstall() async throws {
-        let url = try XCTUnwrap(old.exporter.exportJSON().first)
+    /// Export, "Erase all data", then import. `beforeImport` stands in for
+    /// what someone does in between, such as onboarding.
+    private func exportEraseImport(beforeImport: () throws -> Void = {}) async throws {
+        let url = try XCTUnwrap(app.exporter.exportJSON().first)
         defer { try? FileManager.default.removeItem(at: url) }
+        try app.eraser.eraseAll()
+        XCTAssertTrue(app.people.fetchAll().isEmpty)
+        try beforeImport()
         try await importFile(at: url)
     }
 
     private func importFile(at url: URL) async throws {
-        let parsed = await new.importer.parseImportFile(url: url)
-        _ = await new.importer.executeImport(try XCTUnwrap(parsed))
+        let parsed = await app.importer.parseImportFile(url: url)
+        _ = await app.importer.executeImport(try XCTUnwrap(parsed))
     }
 
     /// Imports a file holding one person, written by hand so a test can leave
@@ -153,44 +157,44 @@ final class ExportRoundTripTests: XCTestCase {
 
     private func text(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
 
-    /// Someone already in the new install, with nothing optional filled in.
+    /// Someone already in the app, with nothing optional filled in.
     private func saveBarePerson(lastTouchAt: Date? = nil) throws -> Person {
-        let cadenceId = try XCTUnwrap(new.cadences.fetchAll().first).id
+        let cadenceId = try XCTUnwrap(app.cadences.fetchAll().first).id
         var person = TestFactory.makePerson(name: "Sample Person", cadenceId: cadenceId, lastTouchAt: lastTouchAt)
         person.initials = "SP"
-        try new.people.save(person)
+        try app.people.save(person)
         return person
     }
 
-    // MARK: - Export, empty app, import
+    // MARK: - Export, erase, import
 
     func testRoundTrip_everyFieldOfAPersonComesBack() async throws {
         let original = fullPerson()
         assertEverythingIsSet(original)
-        try saveWithHistory(original, in: old)
+        try saveWithHistory(original)
 
-        try await moveToNewInstall()
+        try await exportEraseImport()
 
-        let restored = try XCTUnwrap(new.people.fetchAll().first)
+        let restored = try XCTUnwrap(app.people.fetchAll().first)
         // What an import decides for itself; everything else must match.
         var expected = fullPerson(id: restored.id)
         expected.cnIdentifier = nil
         expected.avatarColor = restored.avatarColor
         expected.modifiedAt = restored.modifiedAt
-        expected.cadenceId = try XCTUnwrap(new.cadences.fetchAll().first { $0.name == cadence.name }).id
-        expected.groupIds = [try XCTUnwrap(new.groups.fetchAll().first { $0.name == group.name }).id]
+        expected.cadenceId = try XCTUnwrap(app.cadences.fetchAll().first { $0.name == cadence.name }).id
+        expected.groupIds = [try XCTUnwrap(app.groups.fetchAll().first { $0.name == group.name }).id]
         XCTAssertEqual(restored, expected)
     }
 
     func testRoundTrip_everyFieldOfAConnectionComesBack() async throws {
         let original = fullPerson()
-        try saveWithHistory(original, in: old)
+        try saveWithHistory(original)
 
-        try await moveToNewInstall()
+        let before = app.touches.fetchAll(for: original.id)
+        try await exportEraseImport()
 
-        let restored = try XCTUnwrap(new.people.fetchAll().first)
-        let before = old.touches.fetchAll(for: original.id)
-        let after = new.touches.fetchAll(for: restored.id)
+        let restored = try XCTUnwrap(app.people.fetchAll().first)
+        let after = app.touches.fetchAll(for: restored.id)
         before.forEach(assertEverythingIsSet)
         // Fresh ids and timestamps; everything else must match.
         let expected = zip(before, after).map { was, now in
@@ -210,31 +214,29 @@ final class ExportRoundTripTests: XCTestCase {
         original.lastTouchNotes = nil
         original.customDueDate = nil
         original.cadenceAddedAt = days(-8)
-        try old.people.save(original)
-
-        try await moveToNewInstall()
-
-        let restored = try XCTUnwrap(new.people.fetchAll().first)
+        try app.people.save(original)
         let calculator = FrequencyCalculator(referenceDate: now)
-        XCTAssertEqual(
-            calculator.effectiveDueDate(for: restored, in: new.cadences.fetchAll()),
-            calculator.effectiveDueDate(for: original, in: old.cadences.fetchAll())
-        )
+        let dueBefore = try XCTUnwrap(calculator.effectiveDueDate(for: original, in: app.cadences.fetchAll()))
+
+        try await exportEraseImport()
+
+        let restored = try XCTUnwrap(app.people.fetchAll().first)
+        XCTAssertEqual(calculator.effectiveDueDate(for: restored, in: app.cadences.fetchAll()), dueBefore)
     }
 
     // MARK: - People already in the app
 
     func testImport_olderFile_clearsNothing() async throws {
-        let cadenceId = try XCTUnwrap(new.cadences.fetchAll().first).id
+        let cadenceId = try XCTUnwrap(app.cadences.fetchAll().first).id
         var stored = fullPerson()
         stored.cadenceId = cadenceId
         stored.groupIds = []
         stored.isPaused = false
-        try new.people.save(stored)
+        try app.people.save(stored)
 
         try await importPerson(id: stored.id, [:])
 
-        var after = try XCTUnwrap(new.people.fetch(id: stored.id))
+        var after = try XCTUnwrap(app.people.fetch(id: stored.id))
         after.modifiedAt = stored.modifiedAt
         XCTAssertEqual(after, stored)
     }
@@ -248,7 +250,7 @@ final class ExportRoundTripTests: XCTestCase {
             "customBreachTime": #"{"hour":7,"minute":45}"#, "notificationsMuted": true, "preferredMessenger": "signal"
         ])
 
-        let after = try XCTUnwrap(new.people.fetch(id: stored.id))
+        let after = try XCTUnwrap(app.people.fetch(id: stored.id))
         XCTAssertEqual(after.nickname, "Sam")
         XCTAssertEqual(after.nextTouchNotes, "Ask about the new place")
         XCTAssertEqual(after.snoozedUntil, days(9))
@@ -267,7 +269,7 @@ final class ExportRoundTripTests: XCTestCase {
         stored.customBreachTime = LocalTime(hour: 20, minute: 0)
         stored.preferredMessenger = .whatsapp
         stored.notificationsMuted = true
-        try new.people.save(stored)
+        try app.people.save(stored)
 
         try await importPerson(id: stored.id, [
             "nickname": "Sam", "nextTouchNotes": "Older note",
@@ -275,7 +277,7 @@ final class ExportRoundTripTests: XCTestCase {
             "customBreachTime": #"{"hour":7,"minute":45}"#, "notificationsMuted": false, "preferredMessenger": "signal"
         ])
 
-        var after = try XCTUnwrap(new.people.fetch(id: stored.id))
+        var after = try XCTUnwrap(app.people.fetch(id: stored.id))
         after.modifiedAt = stored.modifiedAt
         XCTAssertEqual(after, stored)
     }
@@ -284,14 +286,14 @@ final class ExportRoundTripTests: XCTestCase {
         var stored = try saveBarePerson(lastTouchAt: days(-1))
         stored.lastTouchMethod = .irl
         stored.lastTouchNotes = "Lunch"
-        try new.people.save(stored)
+        try app.people.save(stored)
 
         try await importPerson(id: stored.id, [
             "lastTouchAt": text(days(-30)), "snoozedUntil": text(days(9)), "customDueDate": text(days(-2)),
             "touchEvents": [["id": UUID().uuidString, "at": text(days(-30)), "method": "Call"]]
         ])
 
-        let after = try XCTUnwrap(new.people.fetch(id: stored.id))
+        let after = try XCTUnwrap(app.people.fetch(id: stored.id))
         XCTAssertEqual(after.lastTouchAt, days(-1))
         XCTAssertEqual(after.lastTouchMethod, .irl)
         XCTAssertEqual(after.lastTouchNotes, "Lunch")
@@ -299,14 +301,14 @@ final class ExportRoundTripTests: XCTestCase {
         // ones from before it must not come back.
         XCTAssertNil(after.snoozedUntil)
         XCTAssertNil(after.customDueDate)
-        XCTAssertEqual(new.touches.fetchAll(for: stored.id).count, 1, "The older connection joins the history")
+        XCTAssertEqual(app.touches.fetchAll(for: stored.id).count, 1, "The older connection joins the history")
     }
 
     func testImport_newerConnectionInTheFile_bringsItsMethodAndNote() async throws {
         var stored = try saveBarePerson(lastTouchAt: days(-30))
         stored.lastTouchMethod = .irl
         stored.lastTouchNotes = "Lunch"
-        try new.people.save(stored)
+        try app.people.save(stored)
 
         try await importPerson(id: stored.id, [
             "lastTouchAt": text(days(-1)),
@@ -315,7 +317,7 @@ final class ExportRoundTripTests: XCTestCase {
             ]
         ])
 
-        let after = try XCTUnwrap(new.people.fetch(id: stored.id))
+        let after = try XCTUnwrap(app.people.fetch(id: stored.id))
         XCTAssertEqual(after.lastTouchAt, days(-1))
         XCTAssertEqual(after.lastTouchMethod, .call)
         XCTAssertEqual(after.lastTouchNotes, "Caught up")
@@ -328,14 +330,13 @@ final class ExportRoundTripTests: XCTestCase {
         original.lastTouchAt = nil
         original.customDueDate = nil
         original.cadenceAddedAt = days(-8)
-        try old.people.save(original)
-        let stored = try saveBarePerson()
+        try app.people.save(original)
 
-        try await moveToNewInstall()
+        try await exportEraseImport { _ = try saveBarePerson() }
 
-        let after = try XCTUnwrap(new.people.fetch(id: stored.id))
-        let moved = try XCTUnwrap(new.cadences.fetchAll().first { $0.name == cadence.name })
-        XCTAssertEqual(new.people.fetchAll().count, 1, "Matched by name, not added twice")
+        let after = try XCTUnwrap(app.people.fetchAll().first)
+        let moved = try XCTUnwrap(app.cadences.fetchAll().first { $0.name == cadence.name })
+        XCTAssertEqual(app.people.fetchAll().count, 1, "Matched by name, not added twice")
         XCTAssertEqual(after.cadenceId, moved.id)
         XCTAssertEqual(after.cadenceAddedAt, days(-8))
     }
@@ -350,11 +351,11 @@ final class ExportRoundTripTests: XCTestCase {
             ]
         ])
 
-        let person = try XCTUnwrap(new.people.fetchAll().first)
+        let person = try XCTUnwrap(app.people.fetchAll().first)
         XCTAssertNil(person.customBreachTime)
         XCTAssertNil(person.preferredMessenger)
         XCTAssertNil(person.snoozedUntil)
-        let event = try XCTUnwrap(new.touches.fetchAll(for: person.id).first)
+        let event = try XCTUnwrap(app.touches.fetchAll(for: person.id).first)
         XCTAssertEqual(event.method, .call)
         XCTAssertNil(event.timeOfDay)
     }
@@ -362,8 +363,8 @@ final class ExportRoundTripTests: XCTestCase {
     /// Keys are written into people's backups (I60), and phone numbers, emails
     /// and the Contacts identifier never are (I21, I34).
     func testExport_keysAndVersion() throws {
-        try saveWithHistory(fullPerson(), in: old)
-        let url = try XCTUnwrap(old.exporter.exportJSON().first)
+        try saveWithHistory(fullPerson())
+        let url = try XCTUnwrap(app.exporter.exportJSON().first)
         defer { try? FileManager.default.removeItem(at: url) }
 
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
