@@ -1,0 +1,172 @@
+//
+//  StoreEraserTests.swift
+//  KeepInTouchTests
+//
+//  "Erase all data" on a real store (#536): what goes, what comes back as on
+//  a new install, and what must survive.
+//
+
+import CoreData
+import XCTest
+@testable import StayInTouch
+
+@MainActor
+final class StoreEraserTests: XCTestCase {
+    private var stack: CoreDataStack!
+    private var dependencies: AppDependencies!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        dependencies = AppDependencies(context: stack.viewContext)
+        try DefaultDataSeeder(context: stack.viewContext).seedIfNeeded()
+    }
+
+    private func erase() throws {
+        try StoreEraser(context: stack.viewContext).eraseAll()
+    }
+
+    /// People, history, sample data, a custom frequency and group, and
+    /// settings changed from their defaults.
+    private func fillStore(grandfathered: Bool = false, analytics: Bool = true) throws {
+        let cadence = TestFactory.makeCadence(id: UUID())
+        let group = TestFactory.makeGroup(id: UUID(), name: "Sample Group")
+        try dependencies.cadenceRepository.save(cadence)
+        try dependencies.groupRepository.save(group)
+        for index in 0..<3 {
+            let person = TestFactory.makePerson(name: "Sample \(index)", cadenceId: cadence.id, groupIds: [group.id])
+            try dependencies.personRepository.save(person)
+            try dependencies.touchEventRepository.save(TestFactory.makeTouchEvent(personId: person.id))
+        }
+        DemoDataSeeder(context: stack.viewContext).seedIfNeeded()
+        var settings = try XCTUnwrap(dependencies.settingsRepository.fetch())
+        settings.theme = .dark
+        settings.notificationsEnabled = true
+        settings.birthdayNotificationsEnabled = true
+        settings.hideContactNamesInNotifications = true
+        settings.demoModeEnabled = true
+        settings.lastContactsSyncAt = Date()
+        settings.onboardingCompleted = true
+        settings.tutorialCompleted = true
+        settings.tutorialVersion = "1"
+        settings.lastSeenAppVersion = "0.5.0"
+        settings.isGrandfathered = grandfathered
+        settings.proStatusEvaluated = true
+        settings.analyticsEnabled = analytics
+        try dependencies.settingsRepository.save(settings)
+    }
+
+    private func count(_ entity: String) throws -> Int {
+        try stack.viewContext.count(for: NSFetchRequest<NSManagedObject>(entityName: entity))
+    }
+
+    func testErase_removesPeopleHistoryAndSampleData() throws {
+        try fillStore()
+        XCTAssertGreaterThan(try count("Person"), 3, "sample people were added too")
+
+        try erase()
+
+        XCTAssertEqual(try count("Person"), 0)
+        XCTAssertEqual(try count("TouchEvent"), 0)
+    }
+
+    func testErase_leavesOnlyTheStarterFrequenciesAndGroups() throws {
+        try fillStore()
+
+        try erase()
+
+        XCTAssertEqual(
+            dependencies.cadenceRepository.fetchAll().map(\.name).sorted(),
+            ["Bi-Weekly", "Monthly", "Quarterly", "Weekly"]
+        )
+        XCTAssertEqual(
+            dependencies.groupRepository.fetchAll().map(\.name).sorted(),
+            ["Family", "Friend", "Mentor", "Work"]
+        )
+    }
+
+    func testErase_putsSettingsBackToANewInstall() throws {
+        try fillStore()
+
+        try erase()
+
+        var expected = AppSettingsDefaults.defaultSettings()
+        expected.proStatusEvaluated = true
+        XCTAssertEqual(try count("AppSettings"), 1)
+        XCTAssertEqual(dependencies.settingsRepository.fetch(), expected)
+        XCTAssertFalse(expected.onboardingCompleted, "so onboarding shows again")
+    }
+
+    func testErase_keepsAnalyticsOff() throws {
+        try fillStore(analytics: false)
+
+        try erase()
+
+        XCTAssertEqual(dependencies.settingsRepository.fetch()?.analyticsEnabled, false)
+    }
+
+    // MARK: - Pro
+
+    /// Finishes onboarding again, relaunches, and reports what launch decides.
+    private func isProAfterOnboardingAndRelaunch() throws -> Bool {
+        var settings = try XCTUnwrap(dependencies.settingsRepository.fetch())
+        settings.onboardingCompleted = true
+        try dependencies.settingsRepository.save(settings)
+        return EntitlementBootstrap(settingsRepository: dependencies.settingsRepository, grantsProForTesting: false)
+            .run(writeCache: { _ in })
+    }
+
+    func testErase_keepsProForPeopleFromBeforeItWasPaid() throws {
+        try fillStore(grandfathered: true)
+
+        try erase()
+
+        XCTAssertEqual(dependencies.settingsRepository.fetch()?.isGrandfathered, true)
+        XCTAssertTrue(try isProAfterOnboardingAndRelaunch())
+    }
+
+    func testErase_neverGivesProToAFreeUser() throws {
+        try fillStore(grandfathered: false)
+
+        try erase()
+
+        XCTAssertFalse(try isProAfterOnboardingAndRelaunch())
+    }
+
+    /// The launch decision was never saved: settle it from the settings being
+    /// erased, not from the empty ones that replace them.
+    func testErase_settlesAnUndecidedProStatusFirst() throws {
+        try fillStore()
+        var settings = try XCTUnwrap(dependencies.settingsRepository.fetch())
+        settings.proStatusEvaluated = false
+        try dependencies.settingsRepository.save(settings)
+
+        try erase()
+
+        XCTAssertEqual(dependencies.settingsRepository.fetch()?.isGrandfathered, true)
+        XCTAssertEqual(dependencies.settingsRepository.fetch()?.proStatusEvaluated, true)
+    }
+
+    // MARK: - Failure
+
+    func testFailedErase_changesNothing() throws {
+        try fillStore()
+        let people = try count("Person")
+        let touches = try count("TouchEvent")
+        let settings = dependencies.settingsRepository.fetch()
+        let context = FailingSaveContext(concurrencyType: .mainQueueConcurrencyType)
+        context.persistentStoreCoordinator = stack.container.persistentStoreCoordinator
+
+        XCTAssertThrowsError(try StoreEraser(context: context).eraseAll())
+
+        XCTAssertFalse(context.hasChanges, "nothing left for a later save to commit")
+        XCTAssertEqual(try count("Person"), people)
+        XCTAssertEqual(try count("TouchEvent"), touches)
+        XCTAssertEqual(dependencies.settingsRepository.fetch(), settings)
+    }
+}
+
+private final class FailingSaveContext: NSManagedObjectContext, @unchecked Sendable {
+    struct SaveFailure: Error {}
+    override func save() throws { throw SaveFailure() }
+}
