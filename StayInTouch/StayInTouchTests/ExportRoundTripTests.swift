@@ -157,9 +157,14 @@ final class ExportRoundTripTests: XCTestCase {
 
     private func text(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
 
+    /// By name: the frequency from `setUp` can sort before it.
+    private func starterCadence() throws -> Cadence {
+        try XCTUnwrap(app.cadences.fetchAll().first { $0.name == "Weekly" })
+    }
+
     /// Someone already in the app, with nothing optional filled in.
     private func saveBarePerson(lastTouchAt: Date? = nil) throws -> Person {
-        let cadenceId = try XCTUnwrap(app.cadences.fetchAll().first).id
+        let cadenceId = try starterCadence().id
         var person = TestFactory.makePerson(name: "Sample Person", cadenceId: cadenceId, lastTouchAt: lastTouchAt)
         person.initials = "SP"
         try app.people.save(person)
@@ -241,9 +246,8 @@ final class ExportRoundTripTests: XCTestCase {
     // MARK: - People already in the app
 
     func testImport_olderFile_clearsNothing() async throws {
-        let cadenceId = try XCTUnwrap(app.cadences.fetchAll().first).id
         var stored = fullPerson()
-        stored.cadenceId = cadenceId
+        stored.cadenceId = try starterCadence().id
         stored.groupIds = []
         stored.isPaused = false
         try app.people.save(stored)
@@ -372,9 +376,8 @@ final class ExportRoundTripTests: XCTestCase {
 
     /// The same, for someone onboarding puts back on the frequency they had.
     func testImport_someoneBackOnTheirOldFrequency_keepsTheirStartDate() async throws {
-        let first = try XCTUnwrap(app.cadences.fetchAll().first)
         var original = fullPerson()
-        original.cadenceId = first.id
+        original.cadenceId = try starterCadence().id
         original.lastTouchAt = nil
         original.cadenceAddedAt = days(-5)
         try app.people.save(original)
@@ -382,9 +385,7 @@ final class ExportRoundTripTests: XCTestCase {
         try await exportEraseImport { _ = try saveBarePerson() }
 
         let after = try XCTUnwrap(app.people.fetchAll().first)
-        let sameFrequency = try XCTUnwrap(app.cadences.fetchAll().first)
-        XCTAssertEqual(sameFrequency.name, first.name)
-        XCTAssertEqual(after.cadenceId, sameFrequency.id)
+        XCTAssertEqual(after.cadenceId, try starterCadence().id)
         XCTAssertEqual(after.cadenceAddedAt, days(-5))
     }
 
