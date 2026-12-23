@@ -228,6 +228,8 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
                 self.migrationFailed = false
                 self.loadError = nil
                 self.seedDefaultsIfNeeded()
+                // Screens built before this hold what they couldn't read (#544).
+                NotificationCenter.default.post(name: .dataDidErase, object: nil)
             }
         }
     }
