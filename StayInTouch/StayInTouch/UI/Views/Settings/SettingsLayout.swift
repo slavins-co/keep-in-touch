@@ -87,11 +87,15 @@ enum SettingsEraseRow {
     static let title = "Erase all data…"
     static let footer = "Removes everything in Keep In Touch. Your Contacts app isn't changed."
     static let confirmTitle = "Erase all data?"
-    static let confirmMessage = "This removes everyone, your history, notes, groups and settings. It can't be undone. Your Contacts app and Pro stay as they are."
     static let confirmAction = "Erase all data"
     static let exportAction = "Export first"
     static let failure = "Couldn't erase your data. Nothing was removed."
     static let doneAnnouncement = "All data erased."
+
+    static func confirmMessage(isPro: Bool) -> String {
+        "This removes everyone, your history, notes, groups and settings. It can't be undone. "
+            + (isPro ? "Your Contacts app and Pro stay as they are." : "Your Contacts app isn't changed.")
+    }
 }
 
 /// Copy for the Manage lists (P28).

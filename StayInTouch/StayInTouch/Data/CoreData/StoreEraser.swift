@@ -8,6 +8,7 @@
 //
 
 import CoreData
+import SQLite3
 
 // @unchecked Sendable: context confined to performAndWait (see repository note).
 final class StoreEraser: @unchecked Sendable {
@@ -36,6 +37,26 @@ final class StoreEraser: @unchecked Sendable {
                 context.rollback()
                 throw RepositoryError.deleteFailed(entity: "Store", id: AppSettings.singletonId, underlying: error)
             }
+        }
+        compact()
+    }
+
+    /// Deleted rows stay readable in the database file and its log until
+    /// something overwrites them, and device backups copy both. Rewrites the
+    /// file without them and empties the log. Best effort: if the widget is
+    /// reading at that moment, the rows are still gone for the app.
+    private func compact() {
+        guard let url = context.persistentStoreCoordinator?.persistentStores.first?.url,
+              url.path != "/dev/null" else { return }
+        var database: OpaquePointer?
+        defer { sqlite3_close(database) }
+        guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
+            AppLogger.logWarning("Could not open the store to compact it after an erase", category: AppLogger.coreData)
+            return
+        }
+        sqlite3_busy_timeout(database, 500)
+        if sqlite3_exec(database, "VACUUM; PRAGMA wal_checkpoint(TRUNCATE);", nil, nil, nil) != SQLITE_OK {
+            AppLogger.logWarning("Could not compact the store after an erase", category: AppLogger.coreData)
         }
     }
 

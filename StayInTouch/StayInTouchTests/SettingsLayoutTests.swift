@@ -17,8 +17,12 @@ final class SettingsLayoutTests: XCTestCase {
 
     /// #536: the dialog says what goes, that it is final, and what stays.
     func test_eraseConfirmation_saysWhatGoesAndWhatStays() {
-        for words in ["everyone", "history", "notes", "groups", "settings", "can't be undone", "Contacts", "Pro"] {
-            XCTAssertTrue(SettingsEraseRow.confirmMessage.contains(words), words)
+        for isPro in [true, false] {
+            let message = SettingsEraseRow.confirmMessage(isPro: isPro)
+            for words in ["everyone", "history", "notes", "groups", "settings", "can't be undone", "Contacts"] {
+                XCTAssertTrue(message.contains(words), words)
+            }
+            XCTAssertEqual(message.contains("Pro"), isPro, "Pro is named only to people who have it")
         }
     }
 

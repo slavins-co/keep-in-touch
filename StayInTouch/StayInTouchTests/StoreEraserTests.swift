@@ -147,6 +147,41 @@ final class StoreEraserTests: XCTestCase {
         XCTAssertEqual(dependencies.settingsRepository.fetch()?.proStatusEvaluated, true)
     }
 
+    // MARK: - The file itself
+
+    /// Deleted rows stay in the database file and its log until something
+    /// overwrites them, and device backups copy both.
+    func testErase_leavesNoTraceOfAPersonInTheFiles() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("erase-store-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let container = NSPersistentContainer(name: "StayInTouch", managedObjectModel: stack.container.managedObjectModel)
+        container.persistentStoreDescriptions = [NSPersistentStoreDescription(url: folder.appendingPathComponent("test.sqlite"))]
+        container.loadPersistentStores { _, error in XCTAssertNil(error) }
+        let onDisk = AppDependencies(context: container.viewContext)
+        try DefaultDataSeeder(context: container.viewContext).seedIfNeeded()
+        for index in 0..<20 {
+            var person = TestFactory.makePerson(name: "Tracefinder \(index)")
+            person.nextTouchNotes = "Tracefinder note"
+            try onDisk.personRepository.save(person)
+        }
+        func traces() throws -> Int {
+            try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter {
+                try Data(contentsOf: $0).range(of: Data("Tracefinder".utf8)) != nil
+            }.count
+        }
+        XCTAssertGreaterThan(try traces(), 0)
+
+        try StoreEraser(context: container.viewContext).eraseAll()
+
+        XCTAssertEqual(try traces(), 0)
+        // The same store keeps working for whoever starts over.
+        XCTAssertEqual(onDisk.cadenceRepository.fetchAll().count, 4)
+        let newPerson = TestFactory.makePerson(name: "Sample Person")
+        try onDisk.personRepository.save(newPerson)
+        XCTAssertEqual(onDisk.personRepository.fetchAll().map(\.id), [newPerson.id])
+    }
+
     // MARK: - Failure
 
     func testFailedErase_changesNothing() throws {

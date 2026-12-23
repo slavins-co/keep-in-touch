@@ -25,6 +25,7 @@ struct EraseAllDataUseCase {
     var legacyStoreURL: URL?
     var clearMemory: () -> Void
     var reloadWidgets: () -> Void
+    var resetNavigation: () -> Void
 
     /// Throws, having changed nothing, when the store can't be emptied.
     func execute() async throws {
@@ -41,6 +42,8 @@ struct EraseAllDataUseCase {
         // Waits for a run already in progress, which may have read people
         // before the erase, then clears the queue and the badge.
         await rescheduler.rescheduleAll()
+        // After the old screens are gone, or Home would open on the way out.
+        resetNavigation()
     }
 
     private func clearDefaults() {
@@ -85,9 +88,9 @@ extension EraseAllDataUseCase {
                 ToastCenter.shared.reset()
                 ContactPhotoCache.clear()
                 DeepLinkRouter.shared.pending = nil
-                DeepLinkRouter.shared.selectedTab = 0
             },
-            reloadWidgets: WidgetRefresher.reloadAllTimelines
+            reloadWidgets: WidgetRefresher.reloadAllTimelines,
+            resetNavigation: { DeepLinkRouter.shared.selectedTab = 0 }
         )
     }
 }

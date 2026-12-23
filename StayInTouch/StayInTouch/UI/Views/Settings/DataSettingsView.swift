@@ -196,7 +196,12 @@ struct DataSettingsView: View {
             Button(role: .destructive) {
                 showEraseConfirmation = true
             } label: {
-                Label(SettingsEraseRow.title, systemImage: SettingsSymbol.eraseAllData)
+                // The destructive role colors the title only; a list tints the icon.
+                Label {
+                    Text(SettingsEraseRow.title)
+                } icon: {
+                    Image(systemName: SettingsSymbol.eraseAllData).foregroundStyle(.red)
+                }
             }
             .disabled(!viewModel.canEraseAllData)
             .confirmationDialog(
@@ -211,7 +216,7 @@ struct DataSettingsView: View {
                 Button(SettingsEraseRow.exportAction) { exportRequested = true }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text(SettingsEraseRow.confirmMessage)
+                Text(SettingsEraseRow.confirmMessage(isPro: purchaseManager.isPro))
             }
             .onChange(of: showEraseConfirmation) { _, isShown in
                 guard !isShown, exportRequested else { return }
