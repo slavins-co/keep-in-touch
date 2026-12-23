@@ -90,13 +90,24 @@ struct KeepInTouchApp: App {
                     Task { await NotificationScheduler.shared.scheduleAll() }
                     BirthdayCacheRefresher.refreshInBackground()
                 }
-                .alert("Data update required", isPresented: $showMigrationAlert) {
-                    Button("Reset app data", role: .destructive) {
-                        coreDataStack.resetStore()
+                .alert(
+                    coreDataStack.canReset ? "Data update required" : "App update required",
+                    isPresented: $showMigrationAlert
+                ) {
+                    if coreDataStack.canReset {
+                        Button("Reset app data", role: .destructive) {
+                            coreDataStack.resetStore()
+                        }
+                        Button("Cancel", role: .cancel) { }
+                    } else {
+                        Button("OK", role: .cancel) { }
                     }
-                    Button("Cancel", role: .cancel) { }
                 } message: {
-                    Text("Your data couldn't be loaded. You can reset the app to start fresh, or cancel and email kit@slavins.co for help.")
+                    if coreDataStack.canReset {
+                        Text("Your data couldn't be loaded. You can reset the app to start fresh, or cancel and email kit@slavins.co for help.")
+                    } else {
+                        Text("This version can't open your data. Update the app, or email kit@slavins.co for help.")
+                    }
                 }
         }
     }

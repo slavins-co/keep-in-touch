@@ -277,7 +277,7 @@ Source: `StayInTouch_v11.xcdatamodel/contents:10-11,53` (no relationship element
 - The app migrates the store automatically, with an inferred mapping. The widget opens the same store with migration turned off, so the app has to migrate first.
 - A schema change therefore has to be a new model version that adds optional (or defaulted) attributes.
 - A legacy store is moved into the App Group once.
-- If migration fails, the "Data Update Required" reset alert appears.
+- If migration fails, the "Data Update Required" reset alert appears. If the build is missing the App Group, the alert offers no reset (since #550).
 
 Source: `Data/CoreData/CoreDataStack.swift:86-150`, `KeepInTouchWidget/WidgetCoreData.swift:31-32`, `App/StayInTouchApp.swift:87-94`.
 

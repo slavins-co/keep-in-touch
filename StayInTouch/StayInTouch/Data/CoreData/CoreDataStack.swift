@@ -191,6 +191,15 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
         container.viewContext.automaticallyMergesChangesFromParent = true
     }
 
+    /// False when this build is missing the App Group. The next launch would
+    /// refuse the database a reset creates, so anything entered in it would be
+    /// out of reach (#550).
+    var canReset: Bool { Self.canReset(after: loadError) }
+
+    static func canReset(after loadError: Error?) -> Bool {
+        loadError as? CoreDataStackError != .appGroupUnavailableAfterMigration
+    }
+
     /// Deletes the persistent store and recreates it. Only call after explicit user confirmation.
     func resetStore() {
         guard let description = container.persistentStoreDescriptions.first,

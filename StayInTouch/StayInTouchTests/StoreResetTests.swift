@@ -83,6 +83,7 @@ final class StoreResetTests: XCTestCase {
     private func assertResetRecovers(line: UInt = #line) throws {
         let stack = CoreDataStack.make(storeURL: storeURL)
         XCTAssertTrue(stack.migrationFailed, "The file must fail to open first", line: line)
+        XCTAssertTrue(stack.canReset, "A broken file is what a reset is for", line: line)
 
         stack.resetStore()
 
