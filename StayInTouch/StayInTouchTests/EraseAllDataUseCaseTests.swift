@@ -54,6 +54,7 @@ final class EraseAllDataUseCaseTests: XCTestCase {
     private func makeSUT(eraseStore: @escaping () throws -> Void = {}) -> EraseAllDataUseCase {
         let recorder = recorder!
         return EraseAllDataUseCase(
+            waitForWrites: { recorder.steps.append("wait") },
             eraseStore: { recorder.steps.append("store"); try eraseStore() },
             notificationCenter: center,
             rescheduler: recorder,
@@ -127,7 +128,7 @@ final class EraseAllDataUseCaseTests: XCTestCase {
         XCTAssertEqual(center.removeAllDeliveredCallCount, 1)
         // Navigation last: switching tabs while the old screens are still up
         // would open Home on the people just erased.
-        XCTAssertEqual(recorder.steps, ["store", "memory", "widgets", "reschedule", "navigation"])
+        XCTAssertEqual(recorder.steps, ["wait", "store", "memory", "widgets", "reschedule", "navigation"])
     }
 
     /// The real scheduler over an erased store: nothing pending, badge 0.
@@ -160,6 +161,44 @@ final class EraseAllDataUseCaseTests: XCTestCase {
         XCTAssertEqual(center.badgeCounts.last, 0)
     }
 
+    /// An import started on another screen is still saving when the user
+    /// erases. Its people must be erased too, not saved into the empty store.
+    func testErase_waitsForAnImportStillSaving() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let people = CoreDataPersonRepository(context: stack.viewContext)
+        try DefaultDataSeeder(context: stack.viewContext).seedIfNeeded()
+        let activity = StoreWriteActivity()
+        activity.begin()
+        var sut = makeSUT(eraseStore: { try StoreEraser(context: stack.viewContext).eraseAll() })
+        sut.waitForWrites = { await activity.waitUntilIdle() }
+
+        let erase = Task { try await sut.execute() }
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(recorder.steps.contains("store"), "erased while the import was saving")
+        try people.save(TestFactory.makePerson(name: "Sample Person"))
+        activity.end()
+        try await erase.value
+
+        XCTAssertTrue(people.fetchAll().isEmpty)
+    }
+
+    func testWriteActivity_waitsForEveryWrite() async {
+        let activity = StoreWriteActivity()
+        await activity.waitUntilIdle() // nothing running: returns at once
+        activity.begin()
+        activity.begin()
+        var isIdle = false
+        let wait = Task { await activity.waitUntilIdle(); isIdle = true }
+
+        activity.end()
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(isIdle, "one is still running")
+
+        activity.end()
+        await wait.value
+        XCTAssertTrue(isIdle)
+    }
+
     func testErase_tellsTheAppToStartOver() async throws {
         let posted = expectation(forNotification: .dataDidErase, object: nil)
 
@@ -178,7 +217,7 @@ final class EraseAllDataUseCaseTests: XCTestCase {
             XCTFail("expected the store failure to surface")
         } catch is EraseFailure {}
 
-        XCTAssertEqual(recorder.steps, ["store"])
+        XCTAssertEqual(recorder.steps, ["wait", "store"])
         XCTAssertEqual(center.removeAllDeliveredCallCount, 0)
         XCTAssertTrue(exists("birthdayCache.json"))
         XCTAssertTrue(exists("tmp/keepintouch-export-1.json"))

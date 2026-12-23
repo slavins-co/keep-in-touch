@@ -49,6 +49,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     private let importService: DataImportService
     private let contactImportService: ContactImportService
     private let eraseAll: @MainActor () async throws -> Void
+    private let writeActivity: StoreWriteActivity
 
     init(
         coreDataStack: CoreDataStack = .shared,
@@ -60,8 +61,10 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current(),
         avatarStyleStore: AvatarStyleStore = AvatarStyleStore(),
         nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore(),
-        eraseAll: (@MainActor () async throws -> Void)? = nil
+        eraseAll: (@MainActor () async throws -> Void)? = nil,
+        writeActivity: StoreWriteActivity = .shared
     ) {
+        self.writeActivity = writeActivity
         self.eraseAll = eraseAll ?? { try await EraseAllDataUseCase.live(stack: coreDataStack).execute() }
         self.notificationCenter = notificationCenter
         self.avatarStyleStore = avatarStyleStore
@@ -292,7 +295,11 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     func setDemoModeEnabled(_ enabled: Bool) {
         settings.demoModeEnabled = enabled
         save()
-        Task { await updateDemoData(enabled) }
+        writeActivity.begin()
+        Task {
+            defer { writeActivity.end() }
+            await updateDemoData(enabled)
+        }
     }
 
     // MARK: - Tutorial
@@ -476,7 +483,11 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func performFileImport(_ preview: ImportPreview) async -> (result: ImportResult, matchSummary: ContactMatchSummary?) {
         isImporting = true
-        defer { isImporting = false }
+        writeActivity.begin()
+        defer {
+            isImporting = false
+            writeActivity.end()
+        }
         let result = await executeImport(preview)
         var matchSummary: ContactMatchSummary?
         if !result.importedPeople.isEmpty {
@@ -487,8 +498,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     // MARK: - Erase All Data (delegates to EraseAllDataUseCase)
 
-    /// Off while an import or a contacts check runs: either could write people
-    /// back after the erase.
+    /// Off while this screen imports or checks Contacts. The erase itself waits
+    /// for work started anywhere else (`StoreWriteActivity`).
     var canEraseAllData: Bool { !isImporting && !isSyncing && !isErasing }
 
     /// Removes everything and starts over (#536). The app root rebuilds on
@@ -536,7 +547,11 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID], lastTouchSelections: [String: LastTouchOption] = [:]) async {
         guard !summaries.isEmpty else { return }
         isImporting = true
-        defer { isImporting = false }
+        writeActivity.begin()
+        defer {
+            isImporting = false
+            writeActivity.end()
+        }
 
         await contactImportService.importSelectedContacts(summaries, groupAssignments: groupAssignments, lastTouchSelections: lastTouchSelections)
 

@@ -14,6 +14,7 @@ import UserNotifications
 
 @MainActor
 struct EraseAllDataUseCase {
+    var waitForWrites: () async -> Void
     var eraseStore: () throws -> Void
     var notificationCenter: UserNotificationCenterProtocol
     var rescheduler: NotificationRescheduling
@@ -29,6 +30,8 @@ struct EraseAllDataUseCase {
 
     /// Throws, having changed nothing, when the store can't be emptied.
     func execute() async throws {
+        // Nothing may suspend between these two, or a new write could start.
+        await waitForWrites()
         try eraseStore()
 
         clearMemory()
@@ -76,6 +79,7 @@ struct EraseAllDataUseCase {
 extension EraseAllDataUseCase {
     static func live(stack: CoreDataStack = .shared) -> EraseAllDataUseCase {
         EraseAllDataUseCase(
+            waitForWrites: { await StoreWriteActivity.shared.waitUntilIdle() },
             eraseStore: { try StoreEraser(context: stack.viewContext).eraseAll() },
             notificationCenter: UNUserNotificationCenter.current(),
             rescheduler: NotificationScheduler.shared,

@@ -65,7 +65,13 @@ struct BirthdayCacheRefresher {
 
         let identifiers = candidates.compactMap(\.cnIdentifier)
         let contactBirthdays = fetchContactBirthdays(identifiers)
-        let cache = Self.resolveCache(people: candidates, contactBirthdays: contactBirthdays)
+        // Anyone removed while Contacts was being read, or everyone after an
+        // erase (#536), must not be written back.
+        let stillHere = Set(fetchPeople().map(\.id))
+        let cache = Self.resolveCache(
+            people: candidates.filter { stillHere.contains($0.id) },
+            contactBirthdays: contactBirthdays
+        )
 
         writeCache(cache)
         reloadWidgets()

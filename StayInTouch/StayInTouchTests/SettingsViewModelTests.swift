@@ -5,6 +5,7 @@
 //  Created by Codex on 2/24/26.
 //
 
+import Combine
 import XCTest
 @testable import StayInTouch
 
@@ -917,6 +918,32 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(runs, 1)
         XCTAssertTrue(viewModel.canEraseAllData)
         XCTAssertNil(ToastCenter.shared.current)
+    }
+
+    /// Home, Contacts and Settings each import through their own view model.
+    func testImport_reportsItselfToTheSharedActivity() async {
+        let activity = StoreWriteActivity()
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let viewModel = SettingsViewModel(
+            coreDataStack: stack,
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            notificationCenter: MockUserNotificationCenter(),
+            writeActivity: activity
+        )
+        var wasBusy = false
+        let watch = viewModel.$isImporting.dropFirst().sink { importing in
+            if !importing { wasBusy = activity.isBusy }
+        }
+
+        await viewModel.importSelectedContacts([ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")])
+
+        XCTAssertTrue(wasBusy, "busy until the import is done")
+        XCTAssertFalse(activity.isBusy)
+        watch.cancel()
     }
 
     func testEraseAllData_saysSoWhenNothingWasRemoved() async {
