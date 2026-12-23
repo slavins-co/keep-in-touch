@@ -21,6 +21,9 @@ struct EntitlementBootstrap {
     /// production; injected explicitly in tests so they never read the bundle. When
     /// true, a fresh (non-grandfathered) install still caches Pro at launch.
     var grantsProForTesting: Bool = BuildEnvironment.grantsProForTesting
+    /// The copy that survives a database reset (#542). Nil for throwaway
+    /// stores, which must not overwrite the real install's decision.
+    var record: GrandfatherRecord?
 
     /// Evaluate + persist the grandfather decision and refresh the entitlement
     /// cache. `writeCache` is injectable so tests don't touch the App Group.
@@ -34,7 +37,8 @@ struct EntitlementBootstrap {
             return false
         }
 
-        let evaluated = GrandfatherEvaluator.evaluate(settings)
+        let evaluated = GrandfatherEvaluator.evaluate(settings, recorded: record?.isGrandfathered)
+        record?.save(isGrandfathered: evaluated.isGrandfathered)
         if evaluated != settings {
             do {
                 try settingsRepository.save(evaluated)

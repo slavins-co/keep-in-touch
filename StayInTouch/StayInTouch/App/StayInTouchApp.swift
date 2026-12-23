@@ -86,6 +86,8 @@ struct KeepInTouchApp: App {
                 .alert("Data update required", isPresented: $showMigrationAlert) {
                     Button("Reset app data", role: .destructive) {
                         coreDataStack.resetStore()
+                        // This launch couldn't read who has Pro (#542).
+                        Task { await purchaseManager.refreshEntitlements() }
                     }
                     Button("Cancel", role: .cancel) { }
                 } message: {

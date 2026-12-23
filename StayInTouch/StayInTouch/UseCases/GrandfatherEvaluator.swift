@@ -11,6 +11,9 @@
 //  frozen via `proStatusEvaluated`, so completing onboarding *after* the freemium
 //  build is installed never retroactively grandfathers a new user.
 //
+//  A database reset wipes that row, so a decision recorded outside it wins over
+//  `onboardingCompleted` (#542).
+//
 
 import Foundation
 
@@ -18,10 +21,11 @@ enum GrandfatherEvaluator {
     /// Pure evaluation. Returns settings with the grandfather decision applied.
     /// Idempotent: once `proStatusEvaluated` is true, the input is returned
     /// unchanged.
-    static func evaluate(_ settings: AppSettings) -> AppSettings {
+    /// - Parameter recorded: the decision from before a reset, if there was one.
+    static func evaluate(_ settings: AppSettings, recorded: Bool? = nil) -> AppSettings {
         guard !settings.proStatusEvaluated else { return settings }
         var updated = settings
-        updated.isGrandfathered = settings.onboardingCompleted
+        updated.isGrandfathered = recorded ?? settings.onboardingCompleted
         updated.proStatusEvaluated = true
         return updated
     }
