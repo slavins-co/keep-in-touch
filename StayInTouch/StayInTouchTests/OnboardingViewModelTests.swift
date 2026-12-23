@@ -14,6 +14,8 @@ final class OnboardingViewModelTests: XCTestCase {
     private var personRepo: MockPersonRepository!
     private var cadenceRepo: MockCadenceRepository!
     private var settingsRepo: MockSettingsRepository!
+    /// Imports and sample data go here, never into the app's own store.
+    private var stack: CoreDataStack!
     private var monthlyGroupId: UUID!
     private var sut: OnboardingViewModel!
 
@@ -28,8 +30,10 @@ final class OnboardingViewModelTests: XCTestCase {
         ]
         settingsRepo = MockSettingsRepository()
         settingsRepo.settings = TestFactory.makeSettings()
+        stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
 
         sut = OnboardingViewModel(
+            coreDataStack: stack,
             personRepository: personRepo,
             cadenceRepository: cadenceRepo,
             settingsRepository: settingsRepo
@@ -132,6 +136,7 @@ final class OnboardingViewModelTests: XCTestCase {
         settingsRepo.settings = TestFactory.makeSettings()
 
         let vm = OnboardingViewModel(
+            coreDataStack: stack,
             personRepository: personRepo,
             cadenceRepository: cadenceRepo,
             settingsRepository: settingsRepo
@@ -440,7 +445,6 @@ final class OnboardingViewModelTests: XCTestCase {
     }
 
     func testImportResetsPathSoBackCannotReturnToPreImportSteps() async throws {
-        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
         let vm = OnboardingViewModel(
             coreDataStack: stack,
             personRepository: personRepo,
@@ -467,7 +471,6 @@ final class OnboardingViewModelTests: XCTestCase {
     }
 
     func testStartAfterImportDoesNotRewindToWelcome() async throws {
-        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
         let vm = OnboardingViewModel(
             coreDataStack: stack,
             personRepository: personRepo,
@@ -614,6 +617,7 @@ final class OnboardingViewModelTests: XCTestCase {
     func testEveryBlockedPickIsAnnounced() {
         var announcements: [String] = []
         let vm = OnboardingViewModel(
+            coreDataStack: stack,
             personRepository: personRepo,
             cadenceRepository: cadenceRepo,
             settingsRepository: settingsRepo,
@@ -664,6 +668,7 @@ final class OnboardingViewModelTests: XCTestCase {
 
     func testLimitedAccessWithNoSharedContactsShowsEmptyState() throws {
         let vm = OnboardingViewModel(
+            coreDataStack: stack,
             personRepository: personRepo,
             cadenceRepository: cadenceRepo,
             settingsRepository: settingsRepo,
@@ -679,6 +684,7 @@ final class OnboardingViewModelTests: XCTestCase {
 
     func testFullAccessWithNoContactsIsNotLimitedEmptyState() {
         let vm = OnboardingViewModel(
+            coreDataStack: stack,
             personRepository: personRepo,
             cadenceRepository: cadenceRepo,
             settingsRepository: settingsRepo,
@@ -760,6 +766,7 @@ final class OnboardingViewModelTests: XCTestCase {
         ]
         for (status, expected) in statuses {
             let vm = OnboardingViewModel(
+                coreDataStack: stack,
                 personRepository: personRepo,
                 cadenceRepository: cadenceRepo,
                 settingsRepository: settingsRepo,
@@ -777,6 +784,7 @@ final class OnboardingViewModelTests: XCTestCase {
         requests: RequestCounter = RequestCounter()
     ) -> OnboardingViewModel {
         OnboardingViewModel(
+            coreDataStack: stack,
             personRepository: personRepo,
             cadenceRepository: cadenceRepo,
             settingsRepository: settingsRepo,
@@ -956,7 +964,6 @@ final class OnboardingViewModelTests: XCTestCase {
     }
 
     func testContinueWithoutContactsAfterSampleDataRemovesIt() async throws {
-        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
         let vm = makeSampleDataVM(stack)
         vm.skipContactsPermission()
         vm.useDemoData = true
@@ -973,7 +980,6 @@ final class OnboardingViewModelTests: XCTestCase {
     }
 
     func testAllowingContactsAfterSampleDataRemovesIt() async throws {
-        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
         let vm = makeSampleDataVM(stack)
         vm.skipContactsPermission()
         vm.useDemoData = true

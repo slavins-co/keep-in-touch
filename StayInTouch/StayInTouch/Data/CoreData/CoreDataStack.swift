@@ -28,10 +28,11 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
     /// The process-wide store. Under `-uiTesting` it is a seeded in-memory
     /// store, so every view model's `AppDependencies.shared` default, the
     /// injected environment and background contexts all read and write the
-    /// same store, and UI tests never touch the real one (#440).
+    /// same store, and tests never touch the real one (#440).
     static let shared = CoreDataStack.forLaunch(arguments: ProcessInfo.processInfo.arguments)
 
-    /// Launch argument UI tests pass to get a throwaway store.
+    /// Launch argument that gives tests a throwaway store. UI tests pass it
+    /// themselves; unit tests get it from the scheme's test action.
     static let uiTestingArgument = "-uiTesting"
 
     static func forLaunch(arguments: [String]) -> CoreDataStack {

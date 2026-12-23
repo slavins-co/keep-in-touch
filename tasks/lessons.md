@@ -106,6 +106,7 @@ Compact prevention rules. Full narratives archived in `tasks/lessons-archive.md`
 ## Testing
 
 - **Domain model changes require test fixture updates**: Any change to a domain entity must be reflected in all test factories/fixtures immediately
+- **Default arguments hide real-store writes in app-hosted unit tests**: a view model built without `coreDataStack:` writes to `CoreDataStack.shared`, often in a `Task` that lands during a later test, so the test that seems to write is not the one at fault. Inject `CoreDataStack.make(inMemory: true, ...)`, and never reach for `.shared` inside a type that is given a stack
 - **Test through public API only**: If you can't set up state through public methods, the test scenario may not be reachable in practice. Don't manipulate internal state directly
 
 ## Git / Process

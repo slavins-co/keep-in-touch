@@ -28,6 +28,7 @@ final class SettingsViewModelTests: XCTestCase {
         touchEventRepo = MockTouchEventRepository()
 
         sut = SettingsViewModel(
+            coreDataStack: CoreDataStack.make(inMemory: true, shouldSeedDefaults: false),
             settingsRepository: settingsRepo,
             cadenceRepository: cadenceRepo,
             groupRepository: groupRepo,
@@ -433,6 +434,49 @@ final class SettingsViewModelTests: XCTestCase {
 
         XCTAssertFalse(sut.settings.demoModeEnabled)
         XCTAssertFalse(settingsRepo.settings?.demoModeEnabled == true)
+    }
+
+    // Sample data and Fresh Start write through a background context, not the
+    // repositories, so they have to use the stack the view model was given.
+
+    private func makeViewModel(coreDataStack: CoreDataStack) -> SettingsViewModel {
+        SettingsViewModel(
+            coreDataStack: coreDataStack,
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            notificationCenter: MockUserNotificationCenter()
+        )
+    }
+
+    func testSampleDataGoesIntoTheInjectedStore() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+        let people = CoreDataPersonRepository(context: stack.viewContext)
+        let vm = makeViewModel(coreDataStack: stack)
+
+        vm.setDemoModeEnabled(true)
+
+        let deadline = Date().addingTimeInterval(5)
+        while people.fetchAll().isEmpty, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertFalse(people.fetchAll().isEmpty)
+        XCTAssertTrue(people.fetchAll().allSatisfy(\.isDemoData))
+    }
+
+    func testFreshStartResetsPeopleInTheInjectedStore() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let people = CoreDataPersonRepository(context: stack.viewContext)
+        let lastYear = Date().addingTimeInterval(-365 * 86_400)
+        let person = TestFactory.makePerson(name: "Sample Person", lastTouchAt: lastYear)
+        try people.save(person)
+
+        await makeViewModel(coreDataStack: stack).resetAllFrequencies()
+
+        let saved = try XCTUnwrap(people.fetch(id: person.id)?.lastTouchAt)
+        XCTAssertGreaterThan(saved, lastYear.addingTimeInterval(86_400))
     }
 
     // MARK: - Settings Persistence
