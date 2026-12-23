@@ -35,6 +35,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     /// Nicknames in place of names (#521). App Group defaults, like avatarStyle.
     @Published private(set) var showsNicknames: Bool
 
+    private let coreDataStack: CoreDataStack
     private let settingsRepository: AppSettingsRepository
     private let cadenceRepository: CadenceRepository
     private let groupRepository: GroupRepository
@@ -69,6 +70,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         self.groupRepository = groupRepository
         self.personRepository = personRepository
         self.touchEventRepository = touchEventRepository
+        self.coreDataStack = coreDataStack
 
         self.exportService = DataExportService(
             personRepository: personRepository,
@@ -320,7 +322,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     // MARK: - Demo Data
 
     private func updateDemoData(_ enabled: Bool) async {
-        let backgroundContext = CoreDataStack.shared.newBackgroundContext()
+        let backgroundContext = coreDataStack.newBackgroundContext()
         await backgroundContext.perform {
             if enabled {
                 let seeder = DemoDataSeeder(context: backgroundContext)
@@ -356,7 +358,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     func resetAllFrequencies() async {
         AnalyticsService.track("freshStart.confirmed")
         let now = Date()
-        let backgroundContext = CoreDataStack.shared.newBackgroundContext()
+        let backgroundContext = coreDataStack.newBackgroundContext()
         await backgroundContext.perform {
             let repo = CoreDataPersonRepository(context: backgroundContext)
             let people = repo.fetchTracked(includePaused: true)
