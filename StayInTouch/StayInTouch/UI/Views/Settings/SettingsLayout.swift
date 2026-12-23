@@ -87,14 +87,22 @@ enum SettingsEraseRow {
     static let title = "Erase all data…"
     static let footer = "Removes everything in Keep In Touch. Your Contacts app isn't changed."
     static let confirmTitle = "Erase all data?"
+    /// Typed to turn the erase button on (Brad, 2026-12-23).
+    static let confirmWord = "goodbye"
     static let confirmAction = "Erase all data"
     static let exportAction = "Export first"
     static let failure = "Couldn't erase your data. Nothing was removed."
     static let doneAnnouncement = "All data erased."
 
+    /// The instruction comes first: at the largest text size only the first
+    /// line or two fit above the keyboard.
     static func confirmMessage(isPro: Bool) -> String {
-        "This removes everyone, your history, notes, groups and settings. It can't be undone. "
+        "Type \"\(confirmWord)\" to erase everyone, your history, notes, groups and settings. This can't be undone. "
             + (isPro ? "Your Contacts app and Pro stay as they are." : "Your Contacts app isn't changed.")
+    }
+
+    static func isConfirmed(_ typed: String) -> Bool {
+        typed.trimmingCharacters(in: .whitespaces).lowercased() == confirmWord
     }
 }
 

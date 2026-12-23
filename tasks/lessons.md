@@ -5,6 +5,8 @@ Compact prevention rules. Full narratives archived in `tasks/lessons-archive.md`
 ## SwiftUI
 
 - **Sheet stacking timing**: Never dismiss one sheet and present another in the same render cycle. Use `.onChange(of:)` to defer second presentation until first fully dismisses
+- **Don't open a dialog from an alert's button**: `isPresented` turns false before the alert has closed, so a `confirmationDialog` opened from `.onChange` is dropped without an error (#536). Set a `.sheet(item:)` in the button's action instead
+- **Attach alerts to the screen, not a `List` row**: a row that scrolls away takes its open alert with it (#536)
 - **clipShape nullifies ignoresSafeArea**: Safe area modifiers go AFTER clip shapes. Order: `.background()` -> `.clipShape()` -> `.ignoresSafeArea()`
 - **No `if` inside `.swipeActions {}`**: Conditional content in the ViewBuilder kills swipe gesture for ALL rows. Move conditionals into Button's action closure
 - **`.background()` stacks bottom-up**: `.background(.ultraThinMaterial).background(Color)` puts material on top (visible); reverse order hides it

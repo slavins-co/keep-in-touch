@@ -22,9 +22,7 @@ struct DataSettingsView: View {
     @State private var importSuccessCount = 0
     @State private var showExportFormatPicker = false
     @State private var showEraseConfirmation = false
-    /// "Export first" was tapped; the format choice opens once the erase
-    /// dialog is gone.
-    @State private var exportRequested = false
+    @State private var eraseConfirmationText = ""
     @State private var showPostImportMatch = false
     @State private var postImportResult: ImportResult?
     @State private var postImportMatchSummary: ContactMatchSummary?
@@ -115,6 +113,25 @@ struct DataSettingsView: View {
         } message: {
             Text(importResultMessage)
         }
+        // An alert, not the usual dialog: only an alert takes a text field. On
+        // the screen, not the row, which can scroll away and close it.
+        .alert(SettingsEraseRow.confirmTitle, isPresented: $showEraseConfirmation) {
+            TextField(SettingsEraseRow.confirmWord, text: $eraseConfirmationText)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(SettingsEraseRow.confirmAction, role: .destructive) {
+                guard SettingsEraseRow.isConfirmed(eraseConfirmationText) else { return }
+                Haptics.medium()
+                Task { await viewModel.eraseAllData() }
+            }
+            .disabled(!SettingsEraseRow.isConfirmed(eraseConfirmationText))
+            // The backup, the format that can be imported again. Not the
+            // format choice: a dialog can't open while an alert closes.
+            Button(SettingsEraseRow.exportAction) { export(.json) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(SettingsEraseRow.confirmMessage(isPro: purchaseManager.isPro))
+        }
         .sheet(item: $paywallTrigger) { trigger in
             PaywallView(source: trigger.source)
                 .environmentObject(purchaseManager)
@@ -132,12 +149,7 @@ struct DataSettingsView: View {
             }
             .confirmationDialog("Export format", isPresented: $showExportFormatPicker) {
                 ForEach(ExportFormat.allCases, id: \.self) { format in
-                    Button(format.displayName) {
-                        let urls = viewModel.exportContacts(format: format)
-                        if !urls.isEmpty {
-                            shareItem = ShareItem(urls: urls)
-                        }
-                    }
+                    Button(format.displayName) { export(format) }
                 }
             } message: {
                 Text("Choose a format for your export.")
@@ -171,6 +183,13 @@ struct DataSettingsView: View {
         }
     }
 
+    private func export(_ format: ExportFormat) {
+        let urls = viewModel.exportContacts(format: format)
+        if !urls.isEmpty {
+            shareItem = ShareItem(urls: urls)
+        }
+    }
+
     // MARK: - Privacy
 
     private var privacySection: some View {
@@ -194,6 +213,7 @@ struct DataSettingsView: View {
     private var eraseSection: some View {
         Section {
             Button(role: .destructive) {
+                eraseConfirmationText = ""
                 showEraseConfirmation = true
             } label: {
                 // The destructive role colors the title only; a list tints the icon.
@@ -204,25 +224,6 @@ struct DataSettingsView: View {
                 }
             }
             .disabled(!viewModel.canEraseAllData)
-            .confirmationDialog(
-                SettingsEraseRow.confirmTitle,
-                isPresented: $showEraseConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button(SettingsEraseRow.confirmAction, role: .destructive) {
-                    Haptics.medium()
-                    Task { await viewModel.eraseAllData() }
-                }
-                Button(SettingsEraseRow.exportAction) { exportRequested = true }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(SettingsEraseRow.confirmMessage(isPro: purchaseManager.isPro))
-            }
-            .onChange(of: showEraseConfirmation) { _, isShown in
-                guard !isShown, exportRequested else { return }
-                exportRequested = false
-                showExportFormatPicker = true
-            }
         } footer: {
             Text(SettingsEraseRow.footer)
                 .foregroundStyle(DS.Colors.secondaryText)

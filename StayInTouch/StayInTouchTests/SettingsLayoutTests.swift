@@ -19,10 +19,23 @@ final class SettingsLayoutTests: XCTestCase {
     func test_eraseConfirmation_saysWhatGoesAndWhatStays() {
         for isPro in [true, false] {
             let message = SettingsEraseRow.confirmMessage(isPro: isPro)
+            // First, so it shows above the keyboard at the largest text size.
+            XCTAssertTrue(message.hasPrefix("Type \"goodbye\""))
             for words in ["everyone", "history", "notes", "groups", "settings", "can't be undone", "Contacts"] {
                 XCTAssertTrue(message.contains(words), words)
             }
             XCTAssertEqual(message.contains("Pro"), isPro, "Pro is named only to people who have it")
+        }
+    }
+
+    /// #536: the word has to be typed. Case and stray spaces are forgiven,
+    /// since the keyboard adds both.
+    func test_eraseConfirmation_needsTheWord() {
+        for typed in ["goodbye", "Goodbye", "GOODBYE", " goodbye "] {
+            XCTAssertTrue(SettingsEraseRow.isConfirmed(typed), typed)
+        }
+        for typed in ["", " ", "good", "goodby", "goodbyes", "good bye", "erase"] {
+            XCTAssertFalse(SettingsEraseRow.isConfirmed(typed), typed)
         }
     }
 
