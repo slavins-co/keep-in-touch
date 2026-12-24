@@ -63,7 +63,8 @@ V0.5.0 is the biggest release yet. Connection logging now works hands-free throu
 - Local notifications with quick-log actions
 - Half-height picker sheets for dates, times, frequency, and groups
 - Full connection history with edit and delete
-- JSON import and export with deduplication and conflict resolution
+- JSON export and import that work as a full backup: people, notes, history, reminder settings, frequencies and groups
+- Erase all data from Settings, with an offer to export first
 - CSV export for spreadsheet use
 - Centralized design system with adaptive dark/light mode tokens
 - Portrait-only orientation on iPhone
@@ -81,7 +82,7 @@ V0.5.0 is the biggest release yet. Connection logging now works hands-free throu
 
 ## Tech Stack
 
-**iOS 17+ · Swift · SwiftUI · Core Data · Clean Architecture**
+**iOS 26+ · Swift · SwiftUI · Core Data · Clean Architecture**
 
 No external dependencies beyond [TelemetryDeck](https://telemetrydeck.com) for anonymous analytics. Built with SwiftUI, Core Data, Contacts, UserNotifications, and BackgroundTasks.
 
@@ -91,7 +92,7 @@ No external dependencies beyond [TelemetryDeck](https://telemetrydeck.com) for a
 
 **TestFlight:** v0.5.0 (Build 14) available. Join via [TestFlight](https://testflight.apple.com/join/UY7Pgusg).
 
-**Developers:** Clone the repo, open `StayInTouch/StayInTouch.xcodeproj` in Xcode 15+, and run. Grant Contacts and Notifications permissions when prompted.
+**Developers:** Clone the repo, open `StayInTouch/StayInTouch.xcodeproj` in Xcode 27+, and run. Grant Contacts and Notifications permissions when prompted.
 
 ---
 

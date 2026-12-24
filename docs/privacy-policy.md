@@ -1,6 +1,6 @@
 # Privacy Policy for Keep In Touch
 
-**Last updated:** December 14, 2026
+**Last updated:** December 23, 2026
 
 Keep In Touch is a personal relationship reminder app. Your data stays on your device. There are no accounts, no ads, and no tracking.
 
@@ -56,7 +56,11 @@ Keep In Touch Pro is an optional purchase handled entirely by Apple. We never se
 
 ## Exports
 
-If you export your data, the app creates a file (JSON or CSV) that includes names, birthdays, groups, touch history, and notes. You decide where it goes through the iOS share sheet. We never receive it.
+If you export your data, the app creates a file (JSON or CSV) that includes names, birthdays, groups, touch history, and notes. The JSON file also includes nicknames, snoozes, due dates, and reminder and messenger settings, so it can be imported again. It never includes phone numbers or email addresses. You decide where it goes through the iOS share sheet. We never receive it.
+
+## Deleting your data
+
+Settings > Data & privacy > Erase all data removes the people, history, notes, groups, and settings the app stores on your device. Your Contacts are not changed. Your analytics choice, the anonymous usage counts, and a Pro purchase are kept. Files you exported and device backups are not affected.
 
 ## No tracking or ads
 
