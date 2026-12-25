@@ -423,7 +423,7 @@ enum WidgetDataProvider {
     /// Tracked, non-demo people who opted into birthday surfacing. Paused and
     /// snoozed people are still included — a birthday is a birthday; the
     /// snooze/pause distinction governs SLA reminders, not birthdays. When a
-    /// `groupFilter` is set (group-scoped widget), birthdays are scoped to the
+    /// `groupFilter` (an app Group id) is set (group-scoped widget), birthdays are scoped to the
     /// same group as the overdue list so the two surfaces stay consistent.
     private static func fetchBirthdayCandidates(
         context: NSManagedObjectContext,
@@ -435,12 +435,10 @@ enum WidgetDataProvider {
             NSPredicate(format: "isDemoData != YES"),
             NSPredicate(format: "birthdayNotificationsEnabled == YES"),
         ]
-        if let groupFilter {
-            predicates.append(NSPredicate(format: "groupId == %@", groupFilter as CVarArg))
-        }
         request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
         request.fetchBatchSize = 50
-        return (try? context.fetch(request)) ?? []
+        let people = (try? context.fetch(request)) ?? []
+        return filterToGroup(people, groupFilter: groupFilter)
     }
 
     /// Count-only fetch against every tracked non-demo person. Used
@@ -463,12 +461,30 @@ enum WidgetDataProvider {
             NSPredicate(format: "isDemoData != YES"),
             NSPredicate(format: "isPaused != YES"),
         ]
-        if let groupFilter {
-            predicates.append(NSPredicate(format: "groupId == %@", groupFilter as CVarArg))
-        }
         request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
         request.fetchBatchSize = 50
-        return (try? context.fetch(request)) ?? []
+        let people = (try? context.fetch(request)) ?? []
+        return filterToGroup(people, groupFilter: groupFilter)
+    }
+
+    /// Narrows `people` to members of the app's Group (`TagEntity`, stored on
+    /// `PersonEntity.tagIds`). `tagIds` is a Transformable array, so it cannot
+    /// be matched in a predicate; filter in memory. Not the cadence
+    /// (`groupId`), which the widget's "Group" option used to match (#439).
+    private static func filterToGroup(_ people: [PersonEntity], groupFilter: UUID?) -> [PersonEntity] {
+        guard let groupFilter else { return people }
+        return people.filter { decodeTagIds($0.tagIds).contains(groupFilter) }
+    }
+
+    /// `tagIds` can persist as mixed types (UUID / NSUUID / String); decode defensively.
+    private static func decodeTagIds(_ value: Any?) -> [UUID] {
+        guard let elements = value as? [Any] else { return [] }
+        return elements.compactMap { element in
+            if let uuid = element as? UUID { return uuid }
+            if let nsuuid = element as? NSUUID { return UUID(uuidString: nsuuid.uuidString) }
+            if let string = element as? String { return UUID(uuidString: string) }
+            return nil
+        }
     }
 
     private static func fetchGroupsByID(context: NSManagedObjectContext) -> [UUID: GroupEntity] {
