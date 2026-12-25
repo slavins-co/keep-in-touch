@@ -29,6 +29,11 @@ struct KeepInTouchApp: App {
         // `walkthroughCompleted` gate parameter is synced from AppSettings
         // in `ContentView.loadSettings()` once Core Data is up, so we don't
         // duplicate the fetch on the cold-launch critical path here.
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains(StoreScreenshotSeeder.launchArgument) {
+            Tips.hideAllTipsForTesting()
+        }
+        #endif
         try? Tips.configure([
             .displayFrequency(.immediate),
             TipsDatastore.location(),
@@ -39,6 +44,11 @@ struct KeepInTouchApp: App {
         let stack = CoreDataStack.shared
         self.isUITesting = isUITesting
         self.coreDataStack = stack
+
+        #if DEBUG && targetEnvironment(simulator)
+        // App Store screenshots (#65): before anything reads the store.
+        StoreScreenshotSeeder.runIfRequested(stack: stack)
+        #endif
 
         // Pro entitlement source of truth, bound to the same store the app uses
         // (so it reads the correct grandfather flag, including under UI testing).

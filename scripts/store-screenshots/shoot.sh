@@ -1,0 +1,113 @@
+#!/bin/zsh
+#
+# Retakes the App Store screenshots (#65) from nothing: builds the app, makes
+# its own simulator, loads the sample people, captures every storyboard frame
+# and composes the captioned set.
+#
+#   scripts/store-screenshots/shoot.sh [output-dir]
+#
+# Output (default ~/Pictures/KIT App Store Screenshots):
+#   framed/      the set to upload, slots 1 to 7, 1320 x 2868
+#   plain/       every capture with no caption
+#   alternates/  other candidates for slots 3 and 7
+#   stamp/       the other look, slots 1 to 3
+#
+# Options, as environment variables:
+#   RUNTIME      simulator runtime          (com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+#   KEEP_SIM=1   leave the simulator running afterwards
+#   DERIVED      derived data folder        (a fresh temporary one; an old one
+#                can miss the Siri metadata, and then slot 7 fails)
+#
+# Captions are in frames.json. If a system screen moves (the widget
+# gallery, Shortcuts), the failing step's screenshot and element tree are in
+# <output-dir>/results.xcresult.
+
+set -euo pipefail
+
+here=${0:A:h}
+repo=${here:h:h}
+out=${1:-$HOME/Pictures/KIT App Store Screenshots}
+runtime=${RUNTIME:-com.apple.CoreSimulator.SimRuntime.iOS-27-2}
+sim_name="KIT Store Shots"
+bundle=slavins.co.KeepInTouch
+project=(-project "$repo/StayInTouch/StayInTouch.xcodeproj" -scheme "KeepInTouch Screenshots")
+size=1320x2868
+
+mkdir -p "$out/plain"
+out=${out:A}
+if [[ -n ${DERIVED:-} ]]; then
+  derived=$DERIVED
+else
+  derived=$(mktemp -d "${TMPDIR:-/tmp}/kit-shots.XXXXXX")
+fi
+udid=""
+
+finish() {
+  [[ -n $udid && -z ${KEEP_SIM:-} ]] && xcrun simctl shutdown "$udid" 2>/dev/null || true
+  [[ -z ${DERIVED:-} ]] && rm -rf "$derived" || true
+}
+trap finish EXIT
+
+step() { print -P "%B==> $1%b" }
+
+step "Simulator"
+# Only ever the simulator this script makes, by its own name.
+xcrun simctl list devices | sed -n "s/^ *$sim_name (\([0-9A-F-]\{36\}\)).*/\1/p" | while read -r old; do
+  xcrun simctl shutdown "$old" 2>/dev/null || true
+  xcrun simctl delete "$old"
+done
+udid=$(xcrun simctl create "$sim_name" "iPhone 18 Pro Max" "$runtime")
+xcrun simctl boot "$udid"
+
+step "Build"
+xcodebuild $project -destination "id=$udid" -derivedDataPath "$derived" -jobs 4 \
+  build-for-testing > "$out/build.log" 2>&1 || { tail -20 "$out/build.log"; exit 1 }
+
+app="$derived/Build/Products/Debug-iphonesimulator/StayInTouch.app"
+# Incremental Debug builds can drop this, and with it the app's Siri actions.
+[[ -d "$app/Metadata.appintents" ]] || { echo "No App Intents metadata: build into a fresh folder"; exit 1 }
+
+step "Prepare"
+xcrun simctl bootstatus "$udid" -b > /dev/null
+# A 12-hour clock, so the status bar reads 9:41. Read at boot, so restart.
+xcrun simctl spawn "$udid" defaults write -g AppleICUForce24HourTime -bool false
+xcrun simctl shutdown "$udid"
+xcrun simctl boot "$udid"
+xcrun simctl bootstatus "$udid" -b > /dev/null
+xcrun simctl ui "$udid" appearance light
+xcrun simctl status_bar "$udid" override --time 9:41 \
+  --dataNetwork wifi --wifiMode active --wifiBars 3 \
+  --cellularMode active --cellularBars 4 --operatorName "" \
+  --batteryState discharging --batteryLevel 100
+xcrun simctl install "$udid" "$app"
+xcrun simctl addmedia "$udid" "$here/sarah-collins.vcf"
+
+# shoot <test>: one UI test, writing into plain/.
+shoot() {
+  local result="$out/results.xcresult"
+  rm -rf "$result"
+  TEST_RUNNER_KIT_SHOTS_DIR="$out/plain" xcodebuild $project \
+    -destination "id=$udid" -derivedDataPath "$derived" -parallel-testing-enabled NO \
+    -resultBundlePath "$result" \
+    -only-testing:"StayInTouchUITests/StoreScreenshotTests/$1" \
+    test-without-building > "$out/test.log" 2>&1 \
+    || { grep -E "error:" "$out/test.log" | head -5; exit 1 }
+}
+
+rm -f "$out"/{plain,framed,alternates,stamp}/*.png(N)
+xcrun simctl privacy "$udid" grant contacts $bundle
+step "Home, person, log, Stats, Data & privacy"; shoot testAppScreens
+step "Widget"; shoot testWidget
+# Taken here, once the test runner's icon is off the Home Screen.
+xcrun simctl uninstall "$udid" slavins.co.KeepInTouchUITests.xctrunner
+sleep 2
+xcrun simctl io "$udid" screenshot "$out/plain/05-widget.png" > /dev/null 2>&1
+step "Shortcuts"; shoot testShortcuts
+xcrun simctl privacy "$udid" revoke contacts $bundle
+step "Onboarding Contacts step"; shoot testOnboardingContacts
+
+step "Compose"
+xcrun swift "$here/compose.swift" "$out/plain" "$out" $size
+rm -rf "$out/results.xcresult" "$out/build.log" "$out/test.log"
+
+step "Done: $out"

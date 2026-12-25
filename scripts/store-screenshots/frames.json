@@ -1,0 +1,15 @@
+[
+  {"file": "01-home", "capture": "01-home", "caption": "See who you’re\nlosing touch with", "folder": "framed"},
+  {"file": "02-person", "capture": "02-person", "caption": "Remember every\nconversation", "folder": "framed"},
+  {"file": "03-privacy", "capture": "03b-data-privacy", "caption": "No account.\nNo sign-in.\nNothing to sync.", "folder": "framed"},
+  {"file": "04-log", "capture": "04-log", "caption": "Log a hello\nin two taps", "folder": "framed"},
+  {"file": "05-widget", "capture": "05-widget", "caption": "Your circle, right on\nyour home screen", "folder": "framed"},
+  {"file": "06-stats", "capture": "06-stats", "caption": "Are you keeping\nyour promises?", "folder": "framed"},
+  {"file": "07-shortcuts", "capture": "07-shortcuts", "caption": "Log a hello from\nShortcuts, too", "folder": "framed"},
+  {"file": "03-contacts-step", "capture": "03a-contacts", "caption": "No account.\nNo sign-in.\nNothing to sync.", "folder": "alternates"},
+  {"file": "03-choose-people", "capture": "03c-choose-people", "caption": "No account.\nNo sign-in.\nNothing to sync.", "folder": "alternates"},
+  {"file": "07-siri-caption-DO-NOT-UPLOAD", "capture": "07-shortcuts", "caption": "“Hey Siri, log a call\nwith Sarah”", "folder": "alternates"},
+  {"file": "01-home", "capture": "01-home", "caption": "See who you’re\nlosing touch with", "folder": "stamp", "look": "stamp"},
+  {"file": "02-person", "capture": "02-person", "caption": "Remember every\nconversation", "folder": "stamp", "look": "stamp"},
+  {"file": "03-privacy", "capture": "03b-data-privacy", "caption": "No account.\nNo sign-in.\nNothing to sync.", "folder": "stamp", "look": "stamp"}
+]
