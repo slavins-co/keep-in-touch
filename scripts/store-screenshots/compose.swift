@@ -158,6 +158,13 @@ for frame in frames {
     rep.size = CGSize(width: rep.pixelsWide, height: rep.pixelsHigh)
     let image = NSImage(size: rep.size)
     image.addRepresentation(rep)
+    // simctl's own screenshots carry an alpha channel; the plain set is
+    // uploadable too, so write those back flat.
+    if rep.hasAlpha {
+        try MainActor.assumeIsolated {
+            try render(Image(nsImage: image).resizable().frame(width: rep.size.width, height: rep.size.height), size: rep.size, to: source)
+        }
+    }
     let folder = output.appendingPathComponent(frame.folder)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try MainActor.assumeIsolated {

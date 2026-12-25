@@ -47,6 +47,9 @@ finish() {
   [[ -z ${DERIVED:-} ]] && rm -rf "$derived" || true
 }
 trap finish EXIT
+# zsh runs the EXIT trap on a signal only if the signal exits.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 step() { print -P "%B==> $1%b" }
 
@@ -95,6 +98,8 @@ shoot() {
 }
 
 rm -f "$out"/{plain,framed,alternates,stamp}/*.png(N)
+xcrun simctl privacy "$udid" revoke contacts $bundle
+step "Onboarding"; shoot testOnboardingContacts
 xcrun simctl privacy "$udid" grant contacts $bundle
 step "Home, person, log, Stats, Data & privacy"; shoot testAppScreens
 step "Widget"; shoot testWidget
@@ -103,8 +108,6 @@ xcrun simctl uninstall "$udid" slavins.co.KeepInTouchUITests.xctrunner
 sleep 2
 xcrun simctl io "$udid" screenshot "$out/plain/05-widget.png" > /dev/null 2>&1
 step "Shortcuts"; shoot testShortcuts
-xcrun simctl privacy "$udid" revoke contacts $bundle
-step "Onboarding Contacts step"; shoot testOnboardingContacts
 
 step "Compose"
 xcrun swift "$here/compose.swift" "$out/plain" "$out" $size

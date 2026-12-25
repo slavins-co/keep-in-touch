@@ -143,6 +143,8 @@ final class StoreScreenshotTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 6)
         record(home, "placed")
+        // Medium spans the page and has three rows; small shows only two.
+        XCTAssertTrue(home.staticTexts["Liam Carter"].waitForExistence(timeout: 10), "The medium widget's third row")
     }
 
     /// 7. The Log Connection action that Siri and Shortcuts share, run from
@@ -178,6 +180,8 @@ final class StoreScreenshotTests: XCTestCase {
         let logged = springboard.staticTexts["Logged a text with Ava Brooks."].firstMatch
         XCTAssertTrue(logged.waitForExistence(timeout: 10), "Confirmation")
         try capture("07-shortcuts")
+        // Left up, the confirmation covers whatever opens next.
+        springboard.buttons["Done"].firstMatch.tap()
     }
 
     // MARK: - Helpers
