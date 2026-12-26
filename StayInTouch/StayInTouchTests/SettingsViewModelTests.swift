@@ -990,6 +990,32 @@ final class SettingsViewModelTests: XCTestCase {
         watch.cancel()
     }
 
+    /// Settings changed on the Settings tab while Home still held the old copy (#588).
+    func testImport_keepsSettingsChangedOnAnotherScreen() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+        func makeViewModel() -> SettingsViewModel {
+            SettingsViewModel(
+                coreDataStack: stack, settingsRepository: settingsRepo, cadenceRepository: cadenceRepo,
+                groupRepository: groupRepo, personRepository: personRepo, touchEventRepository: touchEventRepo,
+                notificationCenter: MockUserNotificationCenter(), writeActivity: StoreWriteActivity()
+            )
+        }
+        let home = makeViewModel()
+        let settingsTab = makeViewModel()
+        defer { AnalyticsService.resetForTesting() }
+        settingsTab.setTheme(.dark)
+        settingsTab.setHideContactNamesInNotifications(true)
+        settingsTab.setAnalyticsEnabled(false)
+
+        await home.importSelectedContacts([ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")])
+
+        let stored = try XCTUnwrap(settingsRepo.fetch())
+        XCTAssertEqual(stored.theme, .dark)
+        XCTAssertTrue(stored.hideContactNamesInNotifications)
+        XCTAssertFalse(stored.analyticsEnabled)
+        XCTAssertNotNil(stored.lastContactsSyncAt)
+    }
+
     func testEraseAllData_saysSoWhenNothingWasRemoved() async {
         struct EraseFailure: Error {}
         let viewModel = makeEraseSUT { throw EraseFailure() }

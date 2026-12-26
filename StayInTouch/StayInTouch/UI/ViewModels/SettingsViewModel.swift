@@ -569,6 +569,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             !summaries.contains(where: { $0.identifier == existing.identifier })
         }
 
+        // Home, Contacts and Settings each hold their own copy, and this one
+        // may predate a change made on another screen (#588).
+        if let fresh = settingsRepository.fetch() { settings = fresh }
         settings.lastContactsSyncAt = Date()
         save()
         load()
