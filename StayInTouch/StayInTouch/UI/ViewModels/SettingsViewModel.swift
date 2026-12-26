@@ -378,22 +378,23 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         defer { writeActivity.end() }
         let now = Date()
         let backgroundContext = coreDataStack.newBackgroundContext()
-        await backgroundContext.perform {
+        let saved = await backgroundContext.perform {
             let repo = CoreDataPersonRepository(context: backgroundContext)
-            let people = repo.fetchTracked(includePaused: true)
-            var updated: [Person] = []
-            for var person in people {
-                person.lastTouchAt = now
-                person.modifiedAt = now
-                updated.append(person)
-            }
+            let updated = repo.fetchTracked(includePaused: true).map { $0.resettingClock(at: now) }
             do {
                 try repo.batchSave(updated)
+                return true
             } catch let error as RepositoryError {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.resetAllFrequencies")
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.resetAllFrequencies (unexpected)")
             }
+            return false
+        }
+        // The same words as a failed "Start fresh" on Home (#441, #575).
+        guard saved else {
+            ToastCenter.shared.showError(.saveFailed("FreshStart"))
+            return
         }
         await MainActor.run {
             load()
