@@ -662,7 +662,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             label = messenger.rawValue
         }
         if url == nil {
-            AppLogger.logWarning("Failed to create \(label) URL for contact \(person.id)", category: AppLogger.viewModel)
+            AppLogger.logWarning("Failed to create \(label) URL for a contact", category: AppLogger.viewModel, privateDetail: person.id.uuidString)
             quickActionMessage = "Couldn't read that phone number."
         }
         return url
@@ -671,7 +671,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private func buildEmailURL(email: String) -> URL? {
         guard let encoded = email.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let url = URL(string: "mailto:\(encoded)") else {
-            AppLogger.logWarning("Failed to create mailto URL for contact \(person.id)", category: AppLogger.viewModel)
+            AppLogger.logWarning("Failed to create mailto URL for a contact", category: AppLogger.viewModel, privateDetail: person.id.uuidString)
             return nil
         }
         return url
