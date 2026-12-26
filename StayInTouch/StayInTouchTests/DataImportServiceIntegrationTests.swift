@@ -600,19 +600,101 @@ final class DataImportServiceIntegrationTests: XCTestCase {
     }
 
     func testContactCard_isNotSharedByTwoPeople() {
-        let ids = (0..<4).map { _ in UUID() }
+        let ids = (0..<5).map { _ in UUID() }
         let results = DataImportService.withoutSharedCards([
             .matched(personId: ids[0], displayName: "John Smith", cnIdentifier: "namesake"),
             .matched(personId: ids[1], displayName: "Ann Lee", cnIdentifier: "twice"),
             .matched(personId: ids[2], displayName: "Ann Lee", cnIdentifier: "twice"),
-            .matched(personId: ids[3], displayName: "Bob", cnIdentifier: "free")
-        ], linked: ["namesake"])
+            .matched(personId: ids[3], displayName: "Bob", cnIdentifier: "free"),
+            .matched(personId: ids[4], displayName: "Eve", cnIdentifier: "perhaps the other Eve's")
+        ], linked: ["namesake"], unlinkedNames: ["eve"])
 
         let matched = results.compactMap { result -> UUID? in
             if case .matched(let personId, _, _) = result { return personId }
             return nil
         }
-        XCTAssertEqual(results.count, 4, "Nobody is dropped")
+        XCTAssertEqual(results.count, 5, "Nobody is dropped")
         XCTAssertEqual(matched, [ids[3]])
+    }
+
+    /// Restores two Johns who were added together, changes something, removes
+    /// one and imports again. The other must keep his groups and frequency.
+    private func assertTheOtherJohnIsUntouched(
+        removing removed: Int, frequencies: [Int], groups: [UUID] = [], method: String = "Text",
+        change: (Person) throws -> Void = { _ in }, line: UInt = #line
+    ) async throws {
+        let cadences = [7, 30].map { TestFactory.makeCadence(name: "Every \($0)", frequencyDays: $0) }
+        try cadenceRepo.batchSave(cadences)
+        let file = try writeExportJSON(ExportData(
+            version: 3, exportedAt: Date(), cadences: cadences.map(ExportCadence.from), groups: [],
+            people: (0...1).map { index in
+                let made = Date(timeIntervalSince1970: 1_700_000_000)
+                let event = ExportTouchEvent(id: UUID(), at: Date().addingTimeInterval(-86_400), method: method, notes: nil)
+                return ExportPerson(
+                    id: UUID(), displayName: "John Smith", cadenceId: cadences[frequencies[index]].id, cadenceName: nil,
+                    groupIds: groups.isEmpty ? [] : [groups[index]], groupNames: [], lastTouchAt: nil, isPaused: false,
+                    createdAt: made, modifiedAt: made, touchEvents: groups.isEmpty && index == 0 ? [event] : nil,
+                    birthday: nil, birthdayNotificationsEnabled: nil
+                )
+            }
+        ))
+        try await importBackup(file)
+        let johns = personRepo.fetchAll()
+        XCTAssertEqual(johns.count, 2, line: line)
+        let kept = johns[1 - removed]
+        try change(kept)
+        try personRepo.delete(id: johns[removed].id)
+
+        try await importBackup(file)
+
+        XCTAssertEqual(personRepo.fetchAll().count, 2, line: line)
+        XCTAssertEqual(personRepo.fetch(id: kept.id)?.cadenceId, kept.cadenceId, line: line)
+        XCTAssertEqual(personRepo.fetch(id: kept.id)?.groupIds, kept.groupIds, line: line)
+    }
+
+    func testSameName_connectionEditedSince_isKnownByHisFrequency() async throws {
+        try await assertTheOtherJohnIsUntouched(removing: 1, frequencies: [0, 1], change: { john in
+            var event = try XCTUnwrap(self.touchRepo.fetchAll(for: john.id).first)
+            event.notes = "Added later"
+            try self.touchRepo.save(event)
+        })
+    }
+
+    func testSameName_connectionOfAKindThisVersionDoesNotKnow_counts() async throws {
+        try await assertTheOtherJohnIsUntouched(removing: 1, frequencies: [0, 0], method: "WhatsApp")
+    }
+
+    func testSameName_nothingLogged_sameFrequency_isKnownByHisGroup() async throws {
+        let groups = ["Work", "Family"].map { TestFactory.makeGroup(name: $0) }
+        try groupRepo.batchSave(groups)
+        try await assertTheOtherJohnIsUntouched(removing: 0, frequencies: [0, 0], groups: groups.map(\.id))
+    }
+
+    /// One John added by hand, two in the file: the first is taken for him and
+    /// the second is new. The same file again adds nobody.
+    func testSameName_oneAddedByHand_importedTwice_staysTwo() async throws {
+        let backup = try backUpTwoJohns()
+        try personRepo.delete(id: backup.daily.id)
+        try personRepo.delete(id: backup.monthly.id)
+        try personRepo.save(TestFactory.makePerson(name: "John Smith", cadenceId: backup.daily.cadenceId))
+
+        try await importBackup(backup.file)
+        assertTwoJohns("After the import")
+        try await importBackup(backup.file)
+        assertTwoJohns("After importing the same file again")
+    }
+
+    /// A John added since the backup is someone else: the removed one's history
+    /// must not land on him.
+    func testSameName_newJohnAddedSince_isUntouched() async throws {
+        let backup = try backUpTwoJohns()
+        try personRepo.delete(id: backup.monthly.id)
+        let newer = TestFactory.makePerson(name: "John Smith", cadenceId: backup.daily.cadenceId)
+        try personRepo.save(newer)
+
+        try await importBackup(backup.file)
+
+        XCTAssertEqual(personRepo.fetchAll().count, 3)
+        XCTAssertTrue(touchRepo.fetchAll(for: newer.id).isEmpty)
     }
 }
