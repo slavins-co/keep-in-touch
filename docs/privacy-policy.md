@@ -14,7 +14,7 @@ The app stores this in a database on your device:
 
 Phone numbers and email addresses are not stored. When you tap to call, message, or email someone, the app looks the number or address up in your Contacts at that moment.
 
-The data is kept with iOS file protection (available once you have unlocked your device after a restart). The app does not send it to us or to any server. The app has no cloud sync. If you use iCloud Backup, iOS may include the app's data in your device backup, which Apple manages.
+The data is kept with iOS file protection (available once you have unlocked your device after a restart). Apart from the anonymous usage data described below, which can include a setting you changed or how you got in touch (such as "call"), the app does not send it to us or to any server. The app has no cloud sync. If you use iCloud Backup, iOS may include the app's data in your device backup, which Apple manages.
 
 The database sits in a container shared between the app and its widgets, so widgets can show your reminders. Nothing leaves your device through widgets.
 
@@ -38,17 +38,19 @@ Reminders are local notifications made on your device. No push server is involve
 The app uses TelemetryDeck, a privacy-focused analytics service, to count how features are used. Analytics are on by default, subject to the age check under "Age and children". The app sends:
 
 - the name of an action, such as "app launched" or "data exported"
-- simple counts or categories, such as a number of items or an export format
+- simple counts or categories, such as a number of items, an export format, a setting you chose, or how you got in touch (such as "call"), never who with
 - an ID for the installation, made from the identifier Apple gives an app maker's apps on your device and scrambled (hashed) before it is sent. It is not your Apple Account or advertising identifier
-- device and app details: app version and build, iOS version, device model, screen size, language, region and time zone, and accessibility display settings (such as text size or reduced motion)
-- usage patterns: when a session starts, how many sessions and days you have used the app, and how long sessions last
+- device and app details: app version and build, iOS version, device model, screen size, screen orientation, light or dark appearance, language, text direction, region and time zone, and accessibility display settings (such as text size or reduced motion)
+- usage patterns: the date you first used the app, a random ID for each session, when a session starts, how many sessions and days you have used the app, and how long sessions last
 - a timestamp
 
 It never sends names, contacts, notes, birthdays, or anything you type. TelemetryDeck does not store IP addresses and does not use cookies. More information: https://telemetrydeck.com/privacy
 
+TelemetryDeck also combines data from all the apps that use it into statistics about devices and iOS versions. It publishes some of these and says it may make them available to selected partners. They are totals and do not identify you.
+
 You can turn this off at any time in Settings > Data & Privacy > Anonymous Usage Analytics. When it is off, no analytics are sent.
 
-TelemetryDeck's documentation states no fixed retention period for this data. We can delete it by whole month, or all at once. We cannot delete the data of one person or one installation, because, TelemetryDeck says, a stored event cannot be linked back to a device. Parts of deleted data can remain in TelemetryDeck's backups for up to 3 months. Details: https://telemetrydeck.com/docs/guides/privacy-faq/
+TelemetryDeck's documentation states no fixed retention period for this data. We can delete it by whole month, or all at once. We cannot delete the data of one person or one installation, because, TelemetryDeck says, a stored event cannot be linked back to a device. TelemetryDeck also says that parts of deleted data can remain in its backups for up to 3 months, and that totals already included in its combined statistics across apps cannot be removed. Details: https://telemetrydeck.com/docs/guides/privacy-faq/
 
 Provider: TelemetryDeck GmbH, Von-der-Tann-Str. 54, 86159 Augsburg, Germany. For users in the European Union, this processing is based on Art. 6 para. 1 lit. b GDPR: reliable usage data is needed to provide and improve the app you use.
 
@@ -70,10 +72,10 @@ The app has no advertising, does not sell your data or share it for advertising,
 
 ## Age and children
 
-Some places have laws that require apps to check a user's age range. Where such a law applies (Texas today, and California from January 1, 2027), the app asks Apple for your age range each time it launches, through Apple's Declared Age Range API. Elsewhere it does not ask.
+Some places have laws that require apps to check a user's age range. Each time it launches, the app asks iOS whether such a law applies to you. Where iOS says one does (for example, Texas today, and California from January 1, 2027), the app asks Apple for your age range, through Apple's Declared Age Range API. Otherwise it does not ask. iOS 26.0 and 26.1 cannot say whether a law applies, so on those versions the app does not ask and analytics stay off.
 
 - The age range is held in memory for that launch only. It is not stored, not added to analytics, and not sent to us or anyone else.
-- Anonymous usage analytics start only once the app knows that no such law applies to you or that you are 18 or older. If Apple reports that you are under 18, or a law applies and the app cannot get an answer, analytics stay off for that launch.
+- Anonymous usage analytics start only once the app knows that no such law applies to you or that you are 18 or older. If Apple reports that you are under 18, or the app cannot get an answer to either question, analytics stay off for that launch.
 - Nothing else in the app changes.
 
 The app is not directed at children. The app never sends your contacts or notes to us. The anonymous usage data described above is the only information about your use of the app that it sends to us, through TelemetryDeck.
