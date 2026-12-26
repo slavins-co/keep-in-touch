@@ -194,6 +194,7 @@ Source: `UseCases/DataExportService.swift:31-139`, `UseCases/ExportModels.swift:
 - Onboarding always ends with `onboardingCompleted = true` and the tour marked as seen, whether notification permission was granted or not. That flag switches the root from onboarding to the main tabs.
 - Denying Contacts access leads to a "Contacts required" path that can still finish with zero people, or with sample data. Limited Contacts access counts as access.
 - Granted notifications turn on `notificationsEnabled`.
+- Quitting after the picked people are saved but before finishing reopens onboarding at the notifications step (#587). Sample people don't count.
 
 [UI-ADJACENT]
 Source: `UI/ViewModels/OnboardingViewModel.swift:255-321,420-440,511-518,551-573`, `UI/Views/ContentView.swift:20-28`.

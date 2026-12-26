@@ -470,6 +470,12 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         cadences = cadenceRepository.fetchAll()
         selectedCadenceId = cadences.first(where: { $0.name == "Monthly" })?.id ?? cadences.first?.id
         isOnboardingCompleted = settings?.onboardingCompleted ?? false
+        // Quit after the import but before finishing: the picked people are
+        // saved, so carry on at the last step (#587). Sample people don't count.
+        if !isOnboardingCompleted, personRepository.trackedCount() > 0 {
+            hasImported = true
+            rootStep = .notificationsPermission
+        }
         isLoading = false
     }
 

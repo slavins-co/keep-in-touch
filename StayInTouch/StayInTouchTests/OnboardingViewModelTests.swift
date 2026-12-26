@@ -121,6 +121,29 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(sut.filteredContacts.first?.displayName, "Alice")
     }
 
+    // MARK: - Relaunch before finishing (#587)
+
+    func testRelaunchAfterImportStaysAtNotifications() throws {
+        let repo = CoreDataPersonRepository(context: stack.viewContext)
+        try repo.batchSave((1...12).map { TestFactory.makePerson(name: "Person \($0)", cadenceId: monthlyGroupId) })
+
+        let relaunched = OnboardingViewModel(coreDataStack: stack)
+        relaunched.start()
+
+        XCTAssertEqual(relaunched.step, .notificationsPermission)
+        XCTAssertFalse(relaunched.canGoBack)
+    }
+
+    func testRelaunchWithOnlySamplePeopleStartsAtWelcome() throws {
+        let repo = CoreDataPersonRepository(context: stack.viewContext)
+        try repo.save(TestFactory.makePerson(name: "Sample", cadenceId: monthlyGroupId, isDemoData: true))
+
+        let relaunched = OnboardingViewModel(coreDataStack: stack)
+        relaunched.start()
+
+        XCTAssertEqual(relaunched.step, .welcome)
+    }
+
     // MARK: - Cadence Selection
 
     func testSelectedGroupIdDefaultsToMonthly() {
