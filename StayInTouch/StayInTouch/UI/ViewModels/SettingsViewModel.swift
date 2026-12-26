@@ -295,6 +295,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func setAnalyticsEnabled(_ enabled: Bool) {
         settings.analyticsEnabled = enabled
+        settings.analyticsAnswered = true
         save()
         AnalyticsService.updateEnabled(enabled)
         AnalyticsService.track("settings.analytics.toggled", parameters: ["enabled": String(enabled)])
@@ -602,7 +603,7 @@ struct AppSettingsDefaults {
             badgeCountShowDueSoon: false,
             dueSoonWindowDays: 3,
             demoModeEnabled: false,
-            analyticsEnabled: true,
+            analyticsEnabled: false,
             hideContactNamesInNotifications: false,
             birthdayNotificationsEnabled: false,
             birthdayNotificationTime: LocalTime(hour: 9, minute: 0),

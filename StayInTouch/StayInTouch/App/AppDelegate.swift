@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         AppDelegate.launchScheduledAt = Date()
-        // Only reads the opt-out, here on the main thread. The SDK starts once
+        // Only reads the stored choice, here on the main thread. The SDK starts once
         // `AgeSignalManager` allows it (#554).
         AnalyticsService.initialize()
         ContactsChangeObserver.shared.start()

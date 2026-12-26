@@ -32,7 +32,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     @Published var isImporting = false
 
     /// First screen of the navigation stack. Welcome until contacts are
-    /// imported; then notifications, so back can never return to the
+    /// imported; then the step after the import, so back can never return to the
     /// pre-import steps and re-run the import.
     @Published private(set) var rootStep: Step = .welcome
     /// Steps pushed on top of `rootStep`, bound to the `NavigationStack`.
@@ -320,7 +320,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         } else {
             discardDemoData()
         }
-        pushAndNavigate(to: .notificationsPermission)
+        pushAndNavigate(to: stepBeforeFinishing)
     }
 
     func toggleSelection(for contactId: String) {
@@ -385,7 +385,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         }
         AnalyticsService.track("onboarding.contacts.selected", parameters: ["count": String(selectedContactIds.count)])
         if selectedContactIds.isEmpty {
-            pushAndNavigate(to: .notificationsPermission)
+            pushAndNavigate(to: stepBeforeFinishing)
             return
         }
 
@@ -407,8 +407,8 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
             hasImported = true
             if await importSelectedContacts() {
                 // Imported people are persisted, so the earlier steps must not be
-                // re-run: notifications becomes the new root and the path empties.
-                rootStep = .notificationsPermission
+                // re-run: the next step becomes the new root and the path empties.
+                rootStep = stepBeforeFinishing
                 path = []
             } else {
                 // Nothing was saved: stay on this step with the back path intact so
@@ -420,7 +420,24 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         }
     }
 
+    /// The answer to "Share anonymous usage stats?" (#570). Nothing is sent
+    /// about it, and analytics start only on a yes that was saved.
     func answerAnalytics(share: Bool) {
+        if var settings {
+            settings.analyticsEnabled = share
+            settings.analyticsAnswered = true
+            let saved: Void? = handleWrite("OnboardingViewModel.answerAnalytics", fallback: .saveFailed("Onboarding")) {
+                try settingsRepository.save(settings)
+            }
+            self.settings = settings
+            AnalyticsService.updateEnabled(share && saved != nil)
+        }
+        pushAndNavigate(to: .notificationsPermission)
+    }
+
+    /// Notifications, by way of the analytics question until it is answered.
+    private var stepBeforeFinishing: Step {
+        settings?.analyticsAnswered == true ? .notificationsPermission : .analyticsConsent
     }
 
     func requestNotificationsPermission() async {

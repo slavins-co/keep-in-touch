@@ -94,6 +94,9 @@ final class StoreEraserTests: XCTestCase {
 
         var expected = AppSettingsDefaults.defaultSettings()
         expected.proStatusEvaluated = true
+        // The answer about analytics is kept.
+        expected.analyticsEnabled = true
+        expected.analyticsAnswered = true
         XCTAssertEqual(try count("AppSettings"), 1)
         XCTAssertEqual(dependencies.settingsRepository.fetch(), expected)
         XCTAssertFalse(expected.onboardingCompleted, "so onboarding shows again")

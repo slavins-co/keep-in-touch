@@ -85,6 +85,7 @@ final class AnalyticsConsentTests: XCTestCase {
         row.setValuesForKeys([
             "id": AppSettings.singletonId, "theme": Theme.dark.rawValue, "breachTimeOfDay": "", "digestDay": "",
             "digestTime": "", "appVersion": "0.5.0", "onboardingCompleted": true, "analyticsEnabled": true,
+            "notificationsEnabled": false, "digestEnabled": false, "demoModeEnabled": false, "dueSoonWindowDays": 3,
         ])
         try context.save()
         try coordinator.remove(store)

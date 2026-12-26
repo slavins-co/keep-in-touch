@@ -48,7 +48,7 @@ enum AnalyticsService {
     // rather than actor-provided.
     nonisolated(unsafe) private static var client: AnalyticsClient = TelemetryDeckClient()
     nonisolated(unsafe) private static var storedEnabled: () -> Bool = {
-        AppDependencies.shared.settingsRepository.fetch()?.analyticsEnabled ?? true
+        hasConsent(AppDependencies.shared.settingsRepository.fetch())
     }
     /// UI-test launches (`-uiTesting`) never start the SDK or send (#478).
     nonisolated(unsafe) private static var isSuppressed =
@@ -68,8 +68,11 @@ enum AnalyticsService {
     /// API, unlike `ProcessInfo.systemUptime`.
     nonisolated(unsafe) private static var _sdkStartedAt: ContinuousClock.Instant?
 
+    /// Off until the person said yes (#570). A setting left on from before the
+    /// app asked is not a yes.
     static func hasConsent(_ settings: AppSettings?) -> Bool {
-        settings?.analyticsEnabled ?? true
+        guard let settings else { return false }
+        return settings.analyticsEnabled && settings.analyticsAnswered
     }
 
     /// Reads the stored setting first; starts the SDK only when analytics is on
@@ -148,7 +151,7 @@ enum AnalyticsService {
             _isAllowed = nil
             _waiting = []
             storedEnabled = {
-                AppDependencies.shared.settingsRepository.fetch()?.analyticsEnabled ?? true
+                hasConsent(AppDependencies.shared.settingsRepository.fetch())
             }
             _isInitialized = false
             _isEnabled = true
