@@ -41,13 +41,13 @@ final class CoreDataCadenceRepository: CadenceRepository, @unchecked Sendable {
     }
 
     func save(_ cadence: Cadence) throws {
-        // Cadence mutations do not affect widget content; skip the refresh.
+        // The widget works out who is due from the frequencies, so every write
+        // here refreshes it (#579).
         try upsertEntity(
             id: cadence.id,
             fetchRequest: { GroupEntity.fetchRequest() },
             entityLabel: "Cadence",
-            in: context,
-            refreshWidgets: false
+            in: context
         ) { entity in
             entity.apply(cadence)
         }
@@ -59,8 +59,7 @@ final class CoreDataCadenceRepository: CadenceRepository, @unchecked Sendable {
             id: { $0.id },
             fetchRequest: { GroupEntity.fetchRequest() },
             entityLabel: "Cadence",
-            in: context,
-            refreshWidgets: false
+            in: context
         ) { cadence, entity in
             entity.apply(cadence)
         }
@@ -71,8 +70,7 @@ final class CoreDataCadenceRepository: CadenceRepository, @unchecked Sendable {
             fetchRequest: { GroupEntity.fetchRequest() },
             id: id,
             entityLabel: "Cadence",
-            in: context,
-            refreshWidgets: false
+            in: context
         )
     }
 }

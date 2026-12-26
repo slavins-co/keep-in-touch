@@ -82,6 +82,7 @@ Source: `Data/CoreData/DefaultDataSeeder.swift:46-67`, `UI/Views/Settings/Cadenc
 - A cadence marked `isDefault` cannot be deleted.
 - Deleting a cadence first moves its people to the default cadence (or to the first remaining one) and resets their `cadenceAddedAt`.
 - "Make default" clears `isDefault` on every other cadence.
+- Saving or deleting one updates Home, the reminders and the widgets right away. If its people can't be moved, it isn't deleted (#579).
 
 Source: `UI/ViewModels/ManageCadencesViewModel.swift:51-100`, `UI/Views/Settings/ManageCadencesView.swift:49-57,73-80`.
 
@@ -157,7 +158,7 @@ Source: `UseCases/PersonRemovalUseCase.swift:15-28`, `Data/CoreData/Repositories
 
 **I18. Search and filter.**
 - Home search is debounced 300 ms and capped at 100 characters. It matches display name, nickname or any group name (case-insensitive contains).
-- Home filters by one frequency and/or one group. "Clear filters" resets both.
+- Home filters by one frequency and/or one group. "Clear filters" resets both, and a filter goes when its group or frequency is deleted (#579).
 - Contacts tab search matches name and nickname only. That list is alphabetical with A-Z sections ("#" for non-letters) and includes paused people.
 
 Source: `UI/ViewModels/HomeViewModel.swift:120-133,174-207`, `UI/Views/Home/HomeView.swift:36,113-118,337-367`, `UI/ViewModels/ContactsListViewModel.swift:69-95`.

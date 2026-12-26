@@ -66,6 +66,7 @@ final class ManageCadencesViewModel: ObservableObject, ViewModelErrorHandling {
             try cadenceRepository.save(updated)
         }
         load()
+        postChange()
     }
 
     func delete(cadence: Cadence) {
@@ -73,16 +74,25 @@ final class ManageCadencesViewModel: ObservableObject, ViewModelErrorHandling {
         // still carry `isDefault`, but they are deletable like any other.
         guard canDelete(cadence), let fallback = defaultCadence() else { return }
         // Reassign any remaining people to the default before deleting.
-        movePeople(from: cadence, to: fallback)
+        // If that didn't save, keep the frequency: without it they'd never come due.
+        guard movePeople(from: cadence, to: fallback) else { return }
         handleRepositoryWrite("ManageCadencesViewModel.delete", fallback: .deleteFailed("ManageCadences")) {
             try cadenceRepository.delete(id: cadence.id)
         }
         load()
+        postChange()
     }
 
-    func movePeople(from cadence: Cadence, to defaultCadence: Cadence) {
+    /// Home and the reminders work out who is due from the frequencies (#579).
+    private func postChange() {
+        NotificationCenter.default.post(name: .personDidChange, object: nil)
+    }
+
+    /// False when the move didn't save (the error toast is already up).
+    @discardableResult
+    func movePeople(from cadence: Cadence, to defaultCadence: Cadence) -> Bool {
         let people = personRepository.fetchByCadence(id: cadence.id, includePaused: true)
-        guard !people.isEmpty else { return }
+        guard !people.isEmpty else { return true }
         let now = Date()
         let updatedPeople = people.map { person -> Person in
             var updated = person
@@ -91,9 +101,9 @@ final class ManageCadencesViewModel: ObservableObject, ViewModelErrorHandling {
             updated.modifiedAt = now
             return updated
         }
-        handleRepositoryWrite("ManageCadencesViewModel.movePeople", fallback: .saveFailed("ManageCadences")) {
+        return handleRepositoryWrite("ManageCadencesViewModel.movePeople", fallback: .saveFailed("ManageCadences")) {
             try personRepository.batchSave(updatedPeople)
-        }
+        } != nil
     }
 
     /// The frequency the app falls back to (`Cadence.effectiveDefault`).
