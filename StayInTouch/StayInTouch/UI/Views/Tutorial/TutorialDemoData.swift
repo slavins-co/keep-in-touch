@@ -120,8 +120,10 @@ enum TutorialDemoData {
             cadences: [cadence],
             groups: tags,
             touchEvents: touchEvents,
-            phone: nil,
-            email: nil,
+            // Made up, so the tour's quick actions are on (#592). A preview never
+            // opens them.
+            phone: "(555) 555-0142",
+            email: "sample@example.com",
             contactBirthday: nil
         )
     }
