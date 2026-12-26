@@ -23,7 +23,7 @@ struct PersonQuickActionsBar: View {
     }
 
     /// Why some or all quick actions are off, or nil when none are. A
-    /// contact that is unavailable says so in its own block above (I4).
+    /// contact that is unavailable (I4) or not linked says so in its own block above.
     /// Nothing is known to be missing until the Contacts fetch succeeds.
     nonisolated static func unavailableReason(
         hasPhone: Bool,
@@ -53,7 +53,8 @@ struct PersonQuickActionsBar: View {
             .menuIndicator(.hidden)
 
             if let reason = Self.unavailableReason(
-                hasPhone: hasPhone, hasEmail: hasEmail, contactUnavailable: isContactUnavailable,
+                hasPhone: hasPhone, hasEmail: hasEmail,
+                contactUnavailable: isContactUnavailable || viewModel.needsContactLink,
                 contactInfoLoaded: viewModel.contactInfoLoaded
             ) {
                 Text(reason)
@@ -185,7 +186,8 @@ struct PersonQuickActionsBar: View {
 
     /// Why an action is off, for VoiceOver.
     private func disabledHint(missing: String) -> String {
-        isContactUnavailable ? "Contact unavailable" : missing
+        if isContactUnavailable { return "Contact unavailable" }
+        return viewModel.needsContactLink ? "Not linked to Contacts" : missing
     }
 
     /// The outline glyph and word in ink (secondaryText when off), plus a
