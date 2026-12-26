@@ -185,7 +185,7 @@ Source: `UI/ViewModels/SettingsViewModel.swift:257-261,293-304`, `Data/CoreData/
   - merges cadences and groups by name; on a match the file's settings win only if the app's one was never edited (`modifiedAt == createdAt`), and a default chosen in the file comes back only if none was chosen here (#547);
   - gives new people fresh UUIDs, and matches existing people only by internal UUID or the user's resolution;
   - never trusts a `cnIdentifier` from the file;
-  - brings back someone without a name as "No name" when they have a history, and skips them when they don't (#574);
+  - brings back someone without a name as "No name" when they have a history, and skips them when they don't (#574); that name never replaces one in the app or matches a contact, and a second import finds them by their history;
   - de-duplicates events by person + day + method + notes, with fresh event UUIDs;
   - for someone already in the app, never clears a value, keeps the newer last contact, and fills in notes, snooze, due date and reminder settings only where they are empty (#546);
   - still reads the legacy keys `groupId`, `groupName`, `tagIds` and `tagNames`.

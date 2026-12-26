@@ -281,13 +281,18 @@ struct ExportPerson: Codable {
 // MARK: - Reading a person from a file
 
 extension ExportPerson {
+    static let standInName = "No name"
+
+    /// Many people can share the stand-in name, so it never identifies anyone.
+    var hasStandInName: Bool { displayName == Self.standInName }
+
     /// Someone added from a card without a name has a history to keep, so they
     /// come back under a stand-in name instead of being skipped (#574).
     var namedForImport: ExportPerson {
         guard displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               touchEvents?.isEmpty == false else { return self }
         var named = self
-        named.displayName = "No name"
+        named.displayName = Self.standInName
         return named
     }
 

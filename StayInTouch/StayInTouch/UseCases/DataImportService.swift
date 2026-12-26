@@ -176,9 +176,10 @@ struct DataImportService {
             return result
         }.value
 
-        // Name-only fallback for contacts not in address book
+        // Name-only fallback for contacts not in address book. Never a sample
+        // person: they go when the sample data does, and backups skip them (#573).
         let existingTrackedByName = Dictionary(
-            grouping: allExistingPeople.filter { $0.isTracked },
+            grouping: allExistingPeople.filter { $0.isTracked && !$0.isDemoData },
             by: { $0.displayName.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) }
         )
 
@@ -200,6 +201,16 @@ struct DataImportService {
             if existingById[person.id] != nil {
                 // 1. UUID match — same app/DB
                 updatedPeople.append(person)
+            } else if person.hasStandInName {
+                // Only their history tells people without a name apart (#574).
+                let candidates = (existingTrackedByName[normalizedName] ?? [])
+                    .filter { !remappedIds.values.contains($0.id) }
+                if let match = personWithSameHistory(as: person, among: candidates) {
+                    updatedPeople.append(person)
+                    remappedIds[person.id] = match.id
+                } else {
+                    newPeople.append(person)
+                }
             } else {
                 // 2. CN match: find device contacts with this name, filter to tracked
                 let cnIds = deviceContactsByName[normalizedName] ?? []
@@ -277,6 +288,24 @@ struct DataImportService {
             updatedGroups: updatedGroups,
             chosenDefaultId: chosenDefaultId
         )
+    }
+
+    /// The candidate who shares a connection with this person, down to the
+    /// second. When several do, the one whose history differs least.
+    private func personWithSameHistory(as person: ExportPerson, among candidates: [Person]) -> Person? {
+        func key(_ date: Date, _ method: TouchMethod, _ notes: String?) -> String {
+            "\(Int(date.timeIntervalSince1970))-\(method.rawValue)-\(notes ?? "")"
+        }
+        let inFile = Set((person.touchEvents ?? []).map {
+            key($0.at, TouchMethod(rawValue: $0.method) ?? .other, $0.notes)
+        })
+        return candidates
+            .compactMap { candidate -> (person: Person, differences: Int)? in
+                let inApp = Set(touchEventRepository.fetchAll(for: candidate.id).map { key($0.at, $0.method, $0.notes) })
+                guard !inApp.isDisjoint(with: inFile) else { return nil }
+                return (candidate, inApp.symmetricDifference(inFile).count)
+            }
+            .min { $0.differences < $1.differences }?.person
     }
 
     func executeImport(_ preview: ImportPreview) async -> ImportResult {
@@ -419,8 +448,10 @@ struct DataImportService {
                 guard var person = existingById[lookupId] else { continue }
                 importedIdMap[exportPerson.id] = person.id
 
-                person.displayName = exportPerson.displayName
-                person.initials = InitialsBuilder.initials(for: exportPerson.displayName)
+                if !exportPerson.hasStandInName {
+                    person.displayName = exportPerson.displayName
+                    person.initials = InitialsBuilder.initials(for: exportPerson.displayName)
+                }
                 person.groupIds = exportPerson.groupIds.compactMap { preview.groupIdMap[$0] ?? $0 }
                 person.isPaused = exportPerson.isPaused
                 exportPerson.fillIn(&person)
@@ -580,9 +611,14 @@ struct DataImportService {
             return []
         }
 
+        // A card called "No name" isn't theirs: they are left to link by hand.
+        let named = people.filter { $0.displayName != ExportPerson.standInName }
+        let unnamed = people.filter { $0.displayName == ExportPerson.standInName }
+            .map { ContactsFetcher.ContactMatchResult.noMatch(personId: $0.id, displayName: $0.displayName) }
+
         return await Task.detached { () -> [ContactsFetcher.ContactMatchResult] in
             do {
-                return try ContactsFetcher.matchByDisplayName(people: people)
+                return try ContactsFetcher.matchByDisplayName(people: named) + unnamed
             } catch {
                 AppLogger.logError(error, category: AppLogger.contacts, context: "fetchContactMatches")
                 return []
