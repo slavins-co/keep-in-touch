@@ -124,6 +124,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:181-201`, `Utilities/Helpers/
 **I15. Adding people from Contacts.**
 - Entry points: onboarding, Settings "Add from Contacts", the Home empty state, and the Contacts tab empty state (#458).
 - A contact that is already imported (same `cnIdentifier`) never becomes a second person.
+- A contact with no name isn't offered (#574).
 - Each new person gets a cadence (onboarding preselects Monthly; otherwise the default cadence) and a "last talked" seed:
 
   | Seed | Recorded as |
@@ -184,6 +185,7 @@ Source: `UI/ViewModels/SettingsViewModel.swift:257-261,293-304`, `Data/CoreData/
   - merges cadences and groups by name; on a match the file's settings win only if the app's one was never edited (`modifiedAt == createdAt`), and a default chosen in the file comes back only if none was chosen here (#547);
   - gives new people fresh UUIDs, and matches existing people only by internal UUID or the user's resolution;
   - never trusts a `cnIdentifier` from the file;
+  - brings back someone without a name as "No name" when they have a history, and skips them when they don't (#574);
   - de-duplicates events by person + day + method + notes, with fresh event UUIDs;
   - for someone already in the app, never clears a value, keeps the newer last contact, and fills in notes, snooze, due date and reminder settings only where they are empty (#546);
   - still reads the legacy keys `groupId`, `groupName`, `tagIds` and `tagNames`.

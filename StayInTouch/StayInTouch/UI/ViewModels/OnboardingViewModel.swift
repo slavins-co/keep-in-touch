@@ -476,7 +476,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     private func loadContacts() async {
         let fetchContacts = fetchContacts
         let result = await Task.detached(priority: .userInitiated) { () -> [ContactSummary] in
-            fetchContacts()
+            fetchContacts().filter(\.hasName)
         }.value
 
         contacts = result

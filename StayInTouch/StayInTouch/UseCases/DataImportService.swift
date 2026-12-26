@@ -41,11 +41,11 @@ struct DataImportService {
         let importedGroups: [ExportGroup]
 
         if let exportData = try? decoder.decode(ExportData.self, from: data) {
-            importedPeople = exportData.people
+            importedPeople = exportData.people.map(\.namedForImport)
             importedCadences = exportData.cadences
             importedGroups = exportData.groups
         } else if let legacyPeople = try? decoder.decode([ExportPerson].self, from: data) {
-            importedPeople = legacyPeople
+            importedPeople = legacyPeople.map(\.namedForImport)
             importedCadences = []
             importedGroups = []
         } else {

@@ -260,6 +260,24 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(app.people.fetchAll().map(\.displayName), ["Real Person"])
     }
 
+    /// A Contacts card can hold only a phone number. Someone added from one
+    /// has no name, and their history must still come back, once.
+    func testRoundTrip_personWithoutAName_comesBackWithTheirHistory() async throws {
+        let nameless = TestFactory.makePerson(name: "", cadenceId: cadence.id)
+        try app.people.save(nameless)
+        try app.touches.save(TestFactory.makeTouchEvent(personId: nameless.id, at: days(-3), notes: "Coffee"))
+        let url = try XCTUnwrap(app.exporter.exportJSON().first)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try app.eraser.eraseAll()
+
+        for _ in 1...2 {
+            try await importFile(at: url)
+            XCTAssertEqual(app.people.fetchAll().count, 1)
+            let restored = try XCTUnwrap(app.people.fetchAll().first)
+            XCTAssertEqual(app.touches.fetchAll(for: restored.id).map(\.notes), ["Coffee"])
+        }
+    }
+
     // MARK: - People already in the app
 
     func testImport_olderFile_clearsNothing() async throws {
