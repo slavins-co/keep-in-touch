@@ -440,4 +440,27 @@ final class ExportRoundTripTests: XCTestCase {
         ])
         XCTAssertEqual(Set(event.keys), ["id", "at", "method", "notes", "timeOfDay"])
     }
+
+    // MARK: - A file that cannot be written
+
+    /// A folder where the history file goes makes that write fail (#575).
+    func testCSVExport_leavesNoFileWhenOneCannotBeWritten() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        // File names carry the time to the second.
+        let timestamps = ISO8601DateFormatter()
+        for second in 0..<30 {
+            let name = "keepintouch-history-\(timestamps.string(from: Date(timeIntervalSinceNow: Double(second)))).csv"
+            try FileManager.default.createDirectory(
+                at: folder.appendingPathComponent(name), withIntermediateDirectories: true
+            )
+        }
+        var exporter = app.exporter
+        exporter.folder = folder
+
+        XCTAssertTrue(exporter.exportCSV().isEmpty)
+
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        XCTAssertEqual(left.filter { $0.contains("contacts") }, [])
+    }
 }

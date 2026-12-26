@@ -16,6 +16,7 @@ struct DataSettingsView: View {
     @State private var shareItem: ShareItem?
     @State private var showFilePicker = false
     @State private var importPreview: ImportPreview?
+    @State private var pendingImport: ImportPreview?
     @State private var showImportErrorAlert = false
     @State private var importResultMessage = ""
     /// Bumped when a file import finishes, for the success haptic (P39).
@@ -59,37 +60,18 @@ struct DataSettingsView: View {
                 showImportErrorAlert = true
             }
         }
-        .sheet(item: $importPreview) { preview in
+        // The import starts once the preview has closed: the failure alert is
+        // dropped if it opens before that (tasks/lessons.md).
+        .sheet(item: $importPreview, onDismiss: {
+            guard let preview = pendingImport else { return }
+            pendingImport = nil
+            runImport(preview)
+        }) { preview in
             ImportPreviewView(
                 preview: preview,
                 onImport: { resolvedPreview in
+                    pendingImport = resolvedPreview
                     importPreview = nil
-                    Task {
-                        let (result, matchSummary) = await viewModel.performFileImport(resolvedPreview)
-                        if result.importedAnything { importSuccessCount += 1 }
-
-                        if let matchSummary {
-                            postImportResult = result
-                            postImportMatchSummary = matchSummary
-                            showPostImportMatch = true
-                        } else {
-                            var parts: [String] = []
-                            if result.totalPeople > 0 {
-                                parts.append("\(result.totalPeople) contact\(result.totalPeople == 1 ? "" : "s")")
-                            }
-                            if result.cadencesCreated > 0 {
-                                parts.append("\(result.cadencesCreated) frequenc\(result.cadencesCreated == 1 ? "y" : "ies")")
-                            }
-                            if result.groupsCreated > 0 {
-                                parts.append("\(result.groupsCreated) group\(result.groupsCreated == 1 ? "" : "s")")
-                            }
-                            importResultMessage = parts.isEmpty
-                                ? "Nothing was imported."
-                                : "Imported \(parts.joined(separator: ", ")) successfully."
-                            // A success with nothing to choose: a toast, not an alert (P8).
-                            ToastCenter.shared.show(importResultMessage)
-                        }
-                    }
                 },
                 onCancel: {
                     importPreview = nil
@@ -180,6 +162,40 @@ struct DataSettingsView: View {
             // Was a "backed up" tile and a seven-line footnote (P25).
             Text("Backed up with your device. Exports save to Files.")
                 .foregroundStyle(DS.Colors.secondaryText)
+        }
+    }
+
+    private func runImport(_ preview: ImportPreview) {
+        Task {
+            let (result, matchSummary) = await viewModel.performFileImport(preview)
+            guard !result.saveFailed else {
+                importResultMessage = "Couldn't save everything in the file. Keep it, free up some storage and import it again."
+                showImportErrorAlert = true
+                return
+            }
+            if result.importedAnything { importSuccessCount += 1 }
+
+            if let matchSummary {
+                postImportResult = result
+                postImportMatchSummary = matchSummary
+                showPostImportMatch = true
+            } else {
+                var parts: [String] = []
+                if result.totalPeople > 0 {
+                    parts.append("\(result.totalPeople) contact\(result.totalPeople == 1 ? "" : "s")")
+                }
+                if result.cadencesCreated > 0 {
+                    parts.append("\(result.cadencesCreated) frequenc\(result.cadencesCreated == 1 ? "y" : "ies")")
+                }
+                if result.groupsCreated > 0 {
+                    parts.append("\(result.groupsCreated) group\(result.groupsCreated == 1 ? "" : "s")")
+                }
+                importResultMessage = parts.isEmpty
+                    ? "Nothing was imported."
+                    : "Imported \(parts.joined(separator: ", ")) successfully."
+                // A success with nothing to choose: a toast, not an alert (P8).
+                ToastCenter.shared.show(importResultMessage)
+            }
         }
     }
 

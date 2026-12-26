@@ -16,7 +16,9 @@ struct SettingsView: View {
     @State private var showContactsSettingsAlert = false
     @State private var contactImportStep: ContactImportStep?
     @State private var pendingImportStep: ContactImportStep?
-    @State private var importSuccessCount = 0
+    /// The import started on the last step. Its toast waits for the sheet to
+    /// close and for the save (#575).
+    @State private var importRun: (count: Int, saved: Task<Bool, Never>)?
     @State private var showResetFrequenciesConfirmation = false
     @State private var showResetTipsConfirm = false
 
@@ -42,9 +44,12 @@ struct SettingsView: View {
             if let next = pendingImportStep {
                 pendingImportStep = nil
                 contactImportStep = next
-            } else if importSuccessCount > 0 {
-                ToastCenter.shared.show(Self.importSuccessMessage(count: importSuccessCount))
-                importSuccessCount = 0
+            } else if let run = importRun {
+                importRun = nil
+                Task {
+                    guard await run.saved.value else { return }
+                    ToastCenter.shared.show(Self.importSuccessMessage(count: run.count))
+                }
             }
         }) { step in
             switch step {
@@ -81,14 +86,13 @@ struct SettingsView: View {
                 SettingsLastTouchSeedingView(
                     contacts: selected,
                     onContinue: { lastTouchSelections in
-                        importSuccessCount = selected.count
-                        Task {
+                        importRun = (selected.count, Task {
                             await viewModel.importSelectedContacts(
                                 selected,
                                 groupAssignments: assignments,
                                 lastTouchSelections: lastTouchSelections
                             )
-                        }
+                        })
                         contactImportStep = nil
                     },
                     onCancel: {

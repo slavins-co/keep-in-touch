@@ -12,6 +12,7 @@ struct DataExportService {
     let cadenceRepository: CadenceRepository
     let groupRepository: GroupRepository
     let touchEventRepository: TouchEventRepository
+    var folder = FileManager.default.temporaryDirectory
 
     /// Cached formatters. Both `DateFormatter` and `ISO8601DateFormatter` are
     /// expensive to construct (~10ms first init); reusing one instance across
@@ -135,6 +136,11 @@ struct DataExportService {
             urls.append(url)
         }
 
+        // One file without the other isn't an export (#575).
+        guard urls.count == 2 else {
+            for url in urls { try? FileManager.default.removeItem(at: url) }
+            return []
+        }
         return urls
     }
 
@@ -161,7 +167,7 @@ struct DataExportService {
     }
 
     private func writeToTempFile(data: Data, filename: String) -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        let url = folder.appendingPathComponent(filename)
         do {
             try data.write(to: url, options: .atomic)
             return url
