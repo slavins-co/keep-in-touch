@@ -87,7 +87,7 @@ Source: `Data/CoreData/DefaultDataSeeder.swift:46-67`, `UI/Views/Settings/Cadenc
 Source: `UI/ViewModels/ManageCadencesViewModel.swift:51-100`, `UI/Views/Settings/ManageCadencesView.swift:49-57,73-80`.
 
 **I10. Groups (labels) are many-to-many.**
-- Groups are seeded as Work, Family, Friend and Mentor.
+- Groups are seeded as Work, Family, Friend and Mentor, on a new install and after "Erase all data" only. Deleted ones stay deleted (#589).
 - Deleting a group first removes its id from every person, then deletes it.
 - Groups drive the Home group filter and the Home search.
 

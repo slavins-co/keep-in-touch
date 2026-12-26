@@ -15,13 +15,18 @@ final class DefaultDataSeeder: @unchecked Sendable {
         self.context = context
     }
 
-    func seedIfNeeded() throws {
+    /// Runs at every launch. Starter groups are only for a new store, which has
+    /// no settings row: anyone may delete all their groups, and those must not
+    /// come back (#589). An erase keeps the row, so it asks for them. A store
+    /// can't be left half seeded: everything goes in with one save.
+    func seedIfNeeded(startingOver: Bool = false) throws {
         try context.performAndWait {
             let (cadenceCount, groupCount, settingsCount) = try seedCounts()
             if cadenceCount == 0 { seedDefaultCadences() }
-            if groupCount == 0 { seedDefaultGroups() }
+            let needsGroups = groupCount == 0 && (settingsCount == 0 || startingOver)
+            if needsGroups { seedDefaultGroups() }
             if settingsCount == 0 { seedAppSettings() }
-            if cadenceCount == 0 || groupCount == 0 || settingsCount == 0 {
+            if cadenceCount == 0 || needsGroups || settingsCount == 0 {
                 try context.save()
             }
         }

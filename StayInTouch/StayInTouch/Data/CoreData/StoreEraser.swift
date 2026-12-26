@@ -32,7 +32,7 @@ final class StoreEraser: @unchecked Sendable {
                 try deleteAll(TagEntity.fetchRequest())
                 try resetSettings()
                 // Saves the deletes, the reset and the starter rows together.
-                try DefaultDataSeeder(context: context).seedIfNeeded()
+                try DefaultDataSeeder(context: context).seedIfNeeded(startingOver: true)
             } catch {
                 context.rollback()
                 throw RepositoryError.deleteFailed(entity: "Store", id: AppSettings.singletonId, underlying: error)
