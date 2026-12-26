@@ -18,10 +18,12 @@ enum NameOrder {
         return first.rangeOfCharacter(from: .letters) != nil ? first : "#"
     }
 
-    /// A-Z, with "#" last.
+    /// A-Z, with "#" last. Different letters can compare as the same (あ and
+    /// ア); those go by character code, so sections never swap places.
     static func sectionPrecedes(_ lhs: String, _ rhs: String) -> Bool {
         if (lhs == "#") != (rhs == "#") { return rhs == "#" }
-        return lhs.localizedCaseInsensitiveCompare(rhs) == .orderedAscending
+        let order = lhs.localizedCaseInsensitiveCompare(rhs)
+        return order == .orderedSame ? lhs < rhs : order == .orderedAscending
     }
 
     static func namePrecedes(_ lhs: String, _ rhs: String) -> Bool {

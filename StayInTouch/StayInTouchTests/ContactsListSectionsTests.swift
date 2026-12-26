@@ -33,6 +33,12 @@ final class ContactsListSectionsTests: XCTestCase {
         XCTAssertEqual(result.sections.map(\.letter), ["A", "E", "L", "Ł", "M", "Z", "#"])
     }
 
+    /// あ and ア compare as the same letter; their order must still be fixed.
+    func testLettersThatCompareTheSameKeepAFixedOrder() {
+        XCTAssertTrue(NameOrder.sectionPrecedes("あ", "ア"))
+        XCTAssertFalse(NameOrder.sectionPrecedes("ア", "あ"))
+    }
+
     func testPausedPeopleStayListed() {
         let people = [makePerson("Pat Paused", isPaused: true), makePerson("Ann Active")]
         let result = ContactsListViewModel.derive(from: people, query: "")

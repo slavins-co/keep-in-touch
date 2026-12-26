@@ -9,12 +9,12 @@ import Foundation
 /// for messenger universal links (e.g. https://wa.me/14155551212).
 ///
 /// This is deliberately lightweight - no libphonenumber. If the input starts
-/// with `+`, or with the `00` (`011` in the US and Canada) dialed in its place,
-/// we trust the digits that follow. If it doesn't, we prepend the dialing code
-/// derived from `defaultRegion` (typically `Locale.current.region`), without
-/// the leading 0 that many regions dial only at home (#585). A written "(0)"
-/// is that same 0 and is dropped, except in Italy, where the 0 is part of the
-/// number.
+/// with `+`, or with the `00` (`011` in the US and Canada, `0011` in Australia,
+/// `010` in Japan) dialed in its place, we trust the digits that follow. If it
+/// doesn't, we prepend the dialing code derived from `defaultRegion` (typically
+/// `Locale.current.region`), without the leading 0 that many regions dial only
+/// at home (#585). A written "(0)" is that same 0 and is dropped, except in
+/// Italy, where the 0 is part of the number.
 ///
 /// Edge case: a US user messaging a UK contact whose stored number lacks
 /// `+44` will get a `+1`-prefixed number — wrong, but a documented limitation.
@@ -33,11 +33,11 @@ enum PhoneNormalizer {
         let region = defaultRegion?.uppercased()
         let isNorthAmerica = region == "US" || region == "CA"
 
-        var (digits, hasExplicitCountryCode) = splitExitCode(trimmed, isNorthAmerica: isNorthAmerica)
+        var (digits, hasExplicitCountryCode) = splitExitCode(trimmed, region: region)
         let isItalian = hasExplicitCountryCode ? digits.hasPrefix("39") : region == "IT"
         if !isItalian {
             let withoutWrittenZero = trimmed.replacingOccurrences(of: "(0)", with: "")
-            digits = splitExitCode(withoutWrittenZero, isNorthAmerica: isNorthAmerica).digits
+            digits = splitExitCode(withoutWrittenZero, region: region).digits
         }
         guard !digits.isEmpty else { return nil }
 
@@ -59,15 +59,27 @@ enum PhoneNormalizer {
         return dialingCode + digits
     }
 
-    /// The digits of `text` without a leading "00" (or "011" in the US and
-    /// Canada), and whether it starts with a country code: after one of those,
+    /// The digits of `text` without a leading "00" (or the region's own exit
+    /// code), and whether it starts with a country code: after one of those,
     /// or after "+".
-    private static func splitExitCode(_ text: String, isNorthAmerica: Bool) -> (digits: String, hasCountryCode: Bool) {
+    private static func splitExitCode(_ text: String, region: String?) -> (digits: String, hasCountryCode: Bool) {
         let digits = text.filter { $0.isNumber }
         if text.hasPrefix("+") { return (digits, true) }
-        if digits.hasPrefix("00") { return (String(digits.dropFirst(2)), true) }
-        if isNorthAmerica, digits.hasPrefix("011") { return (String(digits.dropFirst(3)), true) }
+        // The region's own code first: Australia's "0011" also starts with "00".
+        for code in [regionalExitCode(region: region), "00"].compactMap({ $0 }) where digits.hasPrefix(code) {
+            return (String(digits.dropFirst(code.count)), true)
+        }
         return (digits, false)
+    }
+
+    /// What a region dials before a country code, where it isn't "00".
+    private static func regionalExitCode(region: String?) -> String? {
+        switch region {
+        case "US", "CA": return "011"
+        case "AU": return "0011"
+        case "JP": return "010"
+        default: return nil
+        }
     }
 
     /// Regions that dial a 0 in front of a number only at home. Italy keeps

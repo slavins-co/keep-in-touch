@@ -82,6 +82,9 @@ final class PhoneNormalizerTests: XCTestCase {
             ("0151 23456789", "DE", "4915123456789"),
             ("06 12 34 56 78", "FR", "33612345678"),
             ("0412 345 678", "AU", "61412345678"),
+            ("0011 44 7911 123456", "AU", "447911123456"),
+            ("010 44 7911 123456", "JP", "447911123456"),
+            ("090 1234 5678", "JP", "819012345678"),
         ]
         for (raw, region, expected) in table {
             XCTAssertEqual(PhoneNormalizer.normalize(raw, defaultRegion: region), expected, "\(raw) in \(region)")
