@@ -15,6 +15,7 @@ private final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
     private var _initializeCount = 0
     private var _terminateCount = 0
     private var _signals: [String] = []
+    private var _parameters: [[String: String]] = []
 
     init(minimumRunTimeBeforeTerminate: TimeInterval = 0) {
         self.minimumRunTimeBeforeTerminate = minimumRunTimeBeforeTerminate
@@ -23,10 +24,16 @@ private final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
     var initializeCount: Int { lock.withLock { _initializeCount } }
     var terminateCount: Int { lock.withLock { _terminateCount } }
     var signals: [String] { lock.withLock { _signals } }
+    var parameters: [[String: String]] { lock.withLock { _parameters } }
 
     func initialize(appID: String) { lock.withLock { _initializeCount += 1 } }
     func terminate() { lock.withLock { _terminateCount += 1 } }
-    func signal(_ name: String, parameters: [String: String]) { lock.withLock { _signals.append(name) } }
+    func signal(_ name: String, parameters: [String: String]) {
+        lock.withLock {
+            _signals.append(name)
+            _parameters.append(parameters)
+        }
+    }
 }
 
 final class AnalyticsServiceTests: XCTestCase {
@@ -42,14 +49,77 @@ final class AnalyticsServiceTests: XCTestCase {
         super.tearDown()
     }
 
-    private func configure(storedEnabled: Bool) {
-        AnalyticsService.configureForTesting(client: spy, storedEnabled: { storedEnabled })
+    private func configure(storedEnabled: Bool, allowed: Bool? = true) {
+        AnalyticsService.configureForTesting(client: spy, storedEnabled: { storedEnabled }, allowed: allowed)
     }
+
+    // MARK: - Age signal (#554)
+
+    func test_whilePending_noEntryPointStartsTheSDKOrSends() {
+        configure(storedEnabled: true, allowed: nil)
+        AnalyticsService.initialize()
+        AnalyticsService.track("app.launched")
+        AnalyticsService.updateEnabled(true)
+        XCTAssertEqual(spy.initializeCount, 0)
+        XCTAssertEqual(spy.signals, [])
+    }
+
+    func test_allowed_sendsWaitingSignalsInOrder_unchanged() {
+        configure(storedEnabled: true, allowed: nil)
+        AnalyticsService.track("app.launched")
+        AnalyticsService.track("search.used", parameters: ["a": "b"])
+        AnalyticsService.setAllowed(true)
+        AnalyticsService.track("person.viewed")
+        XCTAssertEqual(spy.initializeCount, 1)
+        XCTAssertEqual(spy.signals, ["app.launched", "search.used", "person.viewed"])
+        XCTAssertEqual(spy.parameters, [[:], ["a": "b"], [:]], "No signal gains age data")
+    }
+
+    func test_waitingSignals_areBounded_oldestDroppedFirst() {
+        configure(storedEnabled: true, allowed: nil)
+        for index in 0..<60 { AnalyticsService.track("signal.\(index)") }
+        AnalyticsService.setAllowed(true)
+        XCTAssertEqual(spy.signals, (10..<60).map { "signal.\($0)" })
+    }
+
+    func test_notAllowed_dropsWaitingSignals_andNothingStartsTheSDK() {
+        configure(storedEnabled: true, allowed: nil)
+        AnalyticsService.track("app.launched")
+        AnalyticsService.setAllowed(false)
+        AnalyticsService.initialize()
+        AnalyticsService.track("person.viewed")
+        AnalyticsService.updateEnabled(false)
+        AnalyticsService.updateEnabled(true)
+        AnalyticsService.track("person.viewed")
+        XCTAssertEqual(spy.initializeCount, 0)
+        XCTAssertEqual(spy.signals, [])
+    }
+
+    func test_optOut_stillAppliesWhenAllowed() {
+        configure(storedEnabled: false, allowed: nil)
+        AnalyticsService.track("app.launched")
+        AnalyticsService.setAllowed(true)
+        XCTAssertEqual(spy.initializeCount, 0)
+        AnalyticsService.updateEnabled(true)
+        XCTAssertEqual(spy.signals, [], "Signals from while it was off are never sent")
+    }
+
+    func test_optOutWhilePending_dropsWaitingSignals() {
+        configure(storedEnabled: true, allowed: nil)
+        AnalyticsService.track("app.launched")
+        AnalyticsService.updateEnabled(false)
+        AnalyticsService.updateEnabled(true)
+        AnalyticsService.setAllowed(true)
+        XCTAssertEqual(spy.signals, [])
+    }
+
+    // MARK: - Opt-out (#398)
 
     func test_uiTestingLaunch_neverStartsSDKOrSends() {
         AnalyticsService.configureForTesting(
             client: spy,
             storedEnabled: { true },
+            allowed: true,
             launchArguments: ["App", CoreDataStack.uiTestingArgument]
         )
         AnalyticsService.initialize()
@@ -119,7 +189,7 @@ final class AnalyticsServiceTests: XCTestCase {
 
     func test_updateEnabledFalse_insideStartupWindow_defersTerminateAndBlocksSignals() {
         let slowSpy = SpyAnalyticsClient(minimumRunTimeBeforeTerminate: 0.2)
-        AnalyticsService.configureForTesting(client: slowSpy, storedEnabled: { true })
+        AnalyticsService.configureForTesting(client: slowSpy, storedEnabled: { true }, allowed: true)
         AnalyticsService.initialize()
         AnalyticsService.updateEnabled(false)
         XCTAssertEqual(slowSpy.terminateCount, 0, "terminate must wait out the SDK startup window")
@@ -136,7 +206,7 @@ final class AnalyticsServiceTests: XCTestCase {
 
     func test_toggleOffThenOn_insideStartupWindow_keepsSDKRunning() {
         let slowSpy = SpyAnalyticsClient(minimumRunTimeBeforeTerminate: 0.2)
-        AnalyticsService.configureForTesting(client: slowSpy, storedEnabled: { true })
+        AnalyticsService.configureForTesting(client: slowSpy, storedEnabled: { true }, allowed: true)
         AnalyticsService.initialize()
         AnalyticsService.updateEnabled(false)
         AnalyticsService.updateEnabled(true)

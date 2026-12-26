@@ -1,0 +1,154 @@
+//
+//  AgeSignalManagerTests.swift
+//  StayInTouchTests
+//
+//  The platform age signal (#554): asked for only where required, unknown is
+//  never adult, and nothing about age is stored.
+//
+
+import CoreData
+import XCTest
+@testable import StayInTouch
+
+private struct Failure: Error {}
+
+/// Not required unless a test says otherwise, like an unregulated region.
+private final class FakeAgeSignalGateway: AgeSignalGateway, @unchecked Sendable {
+    typealias Range = (lower: Int?, upper: Int?)
+
+    private let required: @Sendable () async throws -> Bool
+    private let range: @Sendable () async throws -> Range?
+    private let lock = NSLock()
+    private var _requestCount = 0
+
+    init(
+        required: @escaping @Sendable () async throws -> Bool = { false },
+        range: @escaping @Sendable () async throws -> Range? = { throw Failure() }
+    ) {
+        self.required = required
+        self.range = range
+    }
+
+    var requestCount: Int { lock.withLock { _requestCount } }
+
+    func isAgeSignalRequired() async throws -> Bool { try await required() }
+
+    func requestAgeRange() async throws -> Range? {
+        lock.withLock { _requestCount += 1 }
+        return try await range()
+    }
+}
+
+@MainActor
+final class AgeSignalManagerTests: XCTestCase {
+    private typealias Bracket = AgeSignalManager.Bracket
+    private typealias State = AgeSignalManager.State
+
+    /// Runs one launch and returns the only state it reported.
+    private func resolve(_ gateway: FakeAgeSignalGateway, timeout: Duration = .seconds(5)) async -> State {
+        let manager = AgeSignalManager(gateway: gateway, timeout: timeout)
+        XCTAssertEqual(manager.state, .pending)
+        await manager.resolve()
+        return manager.state
+    }
+
+    // MARK: - Rules
+
+    func test_bracket_mapsTheFourRanges() {
+        XCTAssertEqual(Bracket(lower: nil, upper: 12), .under13)
+        XCTAssertEqual(Bracket(lower: 13, upper: 15), .from13To15)
+        XCTAssertEqual(Bracket(lower: 16, upper: 17), .from16To17)
+        XCTAssertEqual(Bracket(lower: 18, upper: nil), .adult)
+    }
+
+    /// A region can use its own gates. A range that starts below 18 is never adult.
+    func test_bracket_oddValues() {
+        XCTAssertEqual(Bracket(lower: -1, upper: nil), .under13)
+        XCTAssertEqual(Bracket(lower: nil, upper: 17), .under13)
+        XCTAssertEqual(Bracket(lower: 15, upper: 30), .from13To15)
+        XCTAssertEqual(Bracket(lower: 17, upper: nil), .from16To17)
+        XCTAssertEqual(Bracket(lower: 21, upper: nil), .adult)
+        XCTAssertNil(Bracket(lower: nil, upper: nil), "An empty range says nothing")
+        XCTAssertNil(Bracket(lower: 18, upper: 12), "A contradictory range says nothing")
+    }
+
+    func test_allowsAnalytics_onlyWhenNotRequiredOrAdult() {
+        XCTAssertTrue(State.notRequired.allowsAnalytics)
+        XCTAssertTrue(State.resolved(.adult).allowsAnalytics)
+        for state: State in [
+            .pending, .undetermined, .resolved(.under13), .resolved(.from13To15), .resolved(.from16To17),
+        ] {
+            XCTAssertFalse(state.allowsAnalytics, "\(state)")
+        }
+    }
+
+    // MARK: - Flow
+
+    func test_notRequired_neverRequestsTheRange() async {
+        let gateway = FakeAgeSignalGateway()
+        let state = await resolve(gateway)
+        XCTAssertEqual(state, .notRequired)
+        XCTAssertEqual(gateway.requestCount, 0, "No request where no law requires one")
+    }
+
+    func test_required_resolvesTheBracket() async {
+        let minor = await resolve(FakeAgeSignalGateway(required: { true }, range: { (16, 17) }))
+        XCTAssertEqual(minor, .resolved(.from16To17))
+        let adult = await resolve(FakeAgeSignalGateway(required: { true }, range: { (18, nil) }))
+        XCTAssertEqual(adult, .resolved(.adult))
+    }
+
+    func test_eligibilityError_isUndetermined_andNeverRequests() async {
+        let gateway = FakeAgeSignalGateway(required: { throw Failure() })
+        let state = await resolve(gateway)
+        XCTAssertEqual(state, .undetermined)
+        XCTAssertEqual(gateway.requestCount, 0)
+    }
+
+    func test_declineErrorAndEmptyRange_areUndetermined() async {
+        for gateway in [
+            FakeAgeSignalGateway(required: { true }, range: { nil }),
+            FakeAgeSignalGateway(required: { true }, range: { throw Failure() }),
+            FakeAgeSignalGateway(required: { true }, range: { (nil, nil) }),
+        ] {
+            let state = await resolve(gateway)
+            XCTAssertEqual(state, .undetermined)
+        }
+    }
+
+    /// The calls ignore cancellation, so a stuck system call can't hold the
+    /// answer back, and a late "adult" changes nothing.
+    func test_timeoutOnEitherCall_isUndetermined_andALateAnswerIsIgnored() async throws {
+        @Sendable func stall() async {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1) { continuation.resume() }
+            }
+        }
+        for gateway in [
+            FakeAgeSignalGateway(required: { await stall(); return false }),
+            FakeAgeSignalGateway(required: { true }, range: { await stall(); return (18, nil) }),
+        ] {
+            let manager = AgeSignalManager(gateway: gateway, timeout: .milliseconds(50))
+            let started = ContinuousClock.now
+            await manager.resolve()
+            XCTAssertEqual(manager.state, .undetermined)
+            XCTAssertLessThan(started.duration(to: .now), .seconds(0.9))
+            try await Task.sleep(for: .seconds(1.2))
+            XCTAssertEqual(manager.state, .undetermined)
+        }
+    }
+
+    // MARK: - Nothing stored
+
+    func test_resolvingAMinor_writesToNoStore() async throws {
+        let shared = try XCTUnwrap(UserDefaults(suiteName: AppGroup.identifier))
+        let before = (UserDefaults.standard.dictionaryRepresentation(), shared.dictionaryRepresentation())
+
+        let state = await resolve(FakeAgeSignalGateway(required: { true }, range: { (13, 15) }))
+        XCTAssertEqual(state, .resolved(.from13To15))
+
+        XCTAssertEqual(UserDefaults.standard.dictionaryRepresentation() as NSDictionary, before.0 as NSDictionary)
+        XCTAssertEqual(shared.dictionaryRepresentation() as NSDictionary, before.1 as NSDictionary)
+        XCTAssertFalse(CoreDataStack.shared.viewContext.hasChanges)
+    }
+}
