@@ -44,4 +44,16 @@ final class DefaultDataSeederTests: XCTestCase {
 
         XCTAssertEqual(groups.fetchAll().map(\.name), [])
     }
+
+    /// The first launch couldn't save the starters, but a later settings
+    /// change did save.
+    func testAStoreWithOnlySettings_getsAllTheStarters() throws {
+        let context = CoreDataTestStack().container.viewContext
+        try CoreDataAppSettingsRepository(context: context).save(AppSettingsDefaults.defaultSettings())
+
+        try DefaultDataSeeder(context: context).seedIfNeeded()
+
+        XCTAssertEqual(CoreDataCadenceRepository(context: context).fetchAll().count, 4)
+        XCTAssertEqual(CoreDataGroupRepository(context: context).fetchAll().count, 4)
+    }
 }
