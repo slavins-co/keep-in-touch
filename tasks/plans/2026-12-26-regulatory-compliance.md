@@ -20,17 +20,20 @@ Each fact is marked **verified** (read at the linked source on 2026-12-26) or **
 | Alabama HB 161 | Effective 2027-01-01. Rule-making open | Verify age category and consent through the store at download and purchase, notify stores of significant changes, do not share age data | law text verified: [HB 161](https://alison.legislature.state.al.us/files/pdf/SearchableInstruments/2026RS/HB161-enr.pdf), [rule-making](https://www.alabamaag.gov/alabama-app-store-accountability-act/). That enforcement waits for the rules and that a lawsuit is stayed: unconfirmed |
 | Utah SB 142, amended by HB 498 | Developer duties start 2027-05-06 | Verify age category and consent through the store, notify of significant changes, do not share age data, do not enforce terms against a minor without consent | verified: [HB 498](https://le.utah.gov/Session/2026/bills/enrolled/HB0498.pdf) |
 | Louisiana HB 977 (replaced HB 570) | Effective 2027-07-01 | Verify age category and consent through the store, notify of significant changes, do not sell age data | verified: [Act 185](https://www.legis.la.gov/legis/ViewDocument.aspx?d=1475238) |
-| Colorado SB26-051 | Effective 2028-07-01 | Request an age signal at first launch and use it only to comply with law | verified: [session law](https://leg.colorado.gov/laws/session-laws/SB26-051/343/download) |
+| Colorado SB26-051 | Effective 2028-07-01. Apps downloaded before then and last updated on or after 2027-07-01 must request before 2029-01-01 | Request an age signal at first launch and use it only to comply with law | verified: [session law](https://leg.colorado.gov/laws/session-laws/SB26-051/343/download) |
 | Illinois HB 5511 | Request duty by 2028-07-01 | Applies to social platforms. **Not KIT**, which has no profiles, friend lists or posts | verified: [bill status](https://ilga.gov/ftp/legislation/104/BillStatus/HTML/10400HB5511.html) |
 
 ## 2. How the app meets them
 
 Delivered by the change for #554; true once that is merged.
 
-- Where a law requires it (Texas today; California from 2027-01-01), the app asks Apple for the user's age range each time it launches, through the [Declared Age Range API](https://developer.apple.com/documentation/declaredagerange). Elsewhere it does not ask. Exception: iOS 26.0 and 26.1 cannot say whether a law applies, so on those versions the app never asks, even in Texas or California.
+- Where a law requires it (Texas today; California from 2027-01-01), the app asks Apple for the user's age range each time it launches, through the [Declared Age Range API](https://developer.apple.com/documentation/declaredagerange). Elsewhere it does not ask. How it decides depends on the iOS version:
+  - iOS 26.4 and later: it asks only when Apple says the person is eligible for age features and lists the age range itself as required (`declaredAgeRangeRequired`).
+  - iOS 26.2 and 26.3: Apple says only that some age law may apply, so the app asks whenever it does, even if that law covers only app changes.
+  - iOS 26.0 and 26.1: Apple cannot say whether a law applies, so the app never asks, even in Texas or California.
 - Alabama is a known gap. Apple's [age assurance page](https://developer.apple.com/support/age-assurance/), read 2026-12-26, says: "Alabama HB161 takes effect on January 1, 2027, but rule-making is pending and may impact compliance obligations. As a result, Apple is pausing rollout of its compliance solution at this time." The app asks only where Apple reports a requirement, so while Apple reports none for Alabama it does not ask there and analytics run as they do elsewhere. What Apple's check returns in Alabama: unconfirmed. See question 10.
 - The range is held in memory for that launch only. It is never stored, never added to analytics, and never sent to the developer or anyone else.
-- Usage analytics (TelemetryDeck, anonymous, on by default with an opt-out in Settings) start only once the app knows the law does not apply or the user is 18 or older. If Apple reports under 18, or the app cannot find out whether a law applies or what the age range is, analytics stay off for that launch. On iOS 26.0 and 26.1 they are therefore always off, everywhere.
+- Usage analytics (TelemetryDeck, anonymous, on by default with an opt-out in Settings) start only once Apple reports that no age range is required or that the user is 18 or older. From iOS 26.4 that includes a person covered by another age duty, such as the one on app changes: the app does not ask them, and analytics run without an age check. If Apple reports under 18, or the app cannot find out whether a law applies or what the age range is, analytics stay off for that launch. On iOS 26.0 and 26.1 they are therefore always off, everywhere.
 - Nothing else changes for anyone.
 
 Parental consent and revocation: the app relies on Apple's store, which gates downloads and purchases for minors and stops the app from launching when consent is revoked (verified: [Apple age assurance](https://developer.apple.com/support/age-assurance/)). The app enforces no terms of its own against anyone.
@@ -43,7 +46,7 @@ Apple's coverage, verified at the same [Apple page](https://developer.apple.com/
 
 ## 3. App Store Connect and release steps (Brad)
 
-- [ ] Before archiving any build: #554 merged together with its privacy policy (#555) and privacy manifest (#556) changes, and the Declared Age Range capability enabled on the App ID (the app's new entitlement needs it to sign)
+- [ ] Before archiving any build: #554 merged together with its privacy policy (#555) and privacy manifest (#556) changes, and the Declared Age Range capability enabled on the App ID (the app's new entitlement needs it to sign). Before merging, check that the policy's "Age and children" section matches section 2 here: analytics also run, with no age check, for someone an age law covers when Apple does not list the age range as required
 - [ ] Age rating questionnaire, including "Age Assurance: yes, Declared Age Range API" ([definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/), verified). This replaces the "No" for Age Assurance in the #376 draft. Apple's definition names the API but describes confirming age for access to "specific content or services", and this app only holds analytics, so "yes" is a judgment to confirm. If it stays "yes", say in the Review Notes where the check happens and that no feature is locked by age
 - [ ] In the same questionnaire, declare Shared Location: No, and Dating: No. Due for all apps by 2027-01-12 ([Apple](https://developer.apple.com/news/?id=yxkh08us), verified)
 - [ ] Save a written age-rating rationale for the app and for the Pro purchase (Texas 121.052). Draft to confirm:
@@ -77,6 +80,7 @@ A change to the terms or privacy policy of this kind counts too. If any answer i
 | 2027-07-01 | California request for earlier installs; Louisiana starts |
 | While Alabama rule-making is open, and after rules are adopted | Alabama rules |
 | 2028-07-01 | Colorado starts |
+| Before 2029-01-01 | Colorado request for earlier installs |
 
 ## 6. Open questions for a lawyer
 
