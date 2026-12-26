@@ -72,7 +72,10 @@ struct TouchTimeAndNotesFields<Leading: View>: View {
                 .lineLimit(3...)
                 .accessibilityLabel("Notes")
                 .onChange(of: notes) { previous, newValue in
-                    let edit = TouchNotes.normalizedEdit(newValue, previous: previous, loaded: loadedNotes)
+                    // Only a note that opened over the limit has text to protect.
+                    let edit = loadedNotes.count > TouchNotes.characterLimit
+                        ? TouchNotes.normalizedEdit(newValue, previous: previous, loaded: loadedNotes)
+                        : String(newValue.prefix(TouchNotes.characterLimit))
                     if edit != newValue { notes = edit }
                 }
         } header: {

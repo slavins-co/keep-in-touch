@@ -56,4 +56,9 @@ final class LongNoteEditTests: XCTestCase {
         let result = try await edited("") { _ in String(repeating: "a", count: 600) }
         XCTAssertEqual(result.count, TouchNotes.characterLimit)
     }
+
+    func testReplacingAnOrdinaryNote_keepsTheStartOfALongPaste() async throws {
+        let result = try await edited("Coffee") { _ in String(repeating: "b", count: 600) }
+        XCTAssertEqual(result, String(repeating: "b", count: TouchNotes.characterLimit))
+    }
 }
