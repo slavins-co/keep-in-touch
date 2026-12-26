@@ -26,7 +26,7 @@ Source: `Domain/ValueObjects/TouchMethod.swift:10-24`, `Domain/ValueObjects/Time
 
 **I3. Editing and deleting touches.**
 - Editing can change method, notes and time of day, never the date. If the edited event is the newest in history, the headline method and notes follow.
-- Deleting needs a confirmation ("This can't be undone"). Afterwards the headline is recomputed from the remaining events: the newest wins, or all three fields go to nil. When the deleted event isn't the one that set `lastTouchAt`, the headline stays, so a fresh start survives (#576).
+- Deleting needs a confirmation ("This can't be undone"). Afterwards the headline is recomputed from the remaining events: the newest wins, or all three fields go to nil. When the deleted event isn't the one that set `lastTouchAt`, `lastTouchAt` stays, so a fresh start survives (#576); the method and notes still go if they were the deleted event's.
 - A delete never restores a snooze or a custom due date. Undo (I4) and "Forgot someone?" (I7) do.
 - History is ordered by calendar day (newest first), then time of day (Evening, Afternoon, Morning, none).
 
@@ -62,8 +62,8 @@ Source: `UI/Views/MainTabView.swift:215-237`, `UseCases/BulkLogTouchUseCase.swif
 
 **I7. "Forgot someone?" edits the batch rather than adding to it.**
 - After a bulk commit, the toast offers "Forgot someone?". It re-enters select mode with the final people pre-selected and the form pre-filled.
-- The next commit deletes every event from the prior pass and writes fresh events for the final selection. Everyone in the prior pass first goes back to how they were before it, snooze and due date included. The final selection is then logged as in I1, so someone added loses their snooze and due date like anyone else (#576).
-- A failed write restores the deleted events from a snapshot.
+- The next commit deletes every event from the prior pass and writes fresh events for the final selection. Everyone in the prior pass first goes back to how they were before it, snooze and due date included. The final selection is then logged as in I1, so someone added loses their snooze and due date like anyone else (#576). A snooze or date chosen since the prior pass stays.
+- A failed write, of the events or of the people, restores the deleted events from a snapshot.
 - Leaving select mode by any route drops the batch context.
 - Recent groups store the final set, not the union.
 

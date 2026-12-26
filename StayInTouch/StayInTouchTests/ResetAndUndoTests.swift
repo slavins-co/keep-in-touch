@@ -96,6 +96,54 @@ final class ResetAndUndoTests: XCTestCase {
         XCTAssertEqual(stored(person)?.lastTouchAt, now)
     }
 
+    /// A reset keeps the newest entry's method, which goes with that entry.
+    func testDeletingTheNewestEntryAfterAReset_dropsItsMethodAndNotes() throws {
+        let old = TestFactory.makeTouchEvent(personId: UUID(), at: days(-60), method: .text, notes: "Lunch")
+        let person = TestFactory.makePerson(
+            id: old.personId, cadenceId: monthly.id, lastTouchAt: now, lastTouchMethod: .text, lastTouchNotes: "Lunch"
+        )
+        people.people = [person]
+        touches.events = [old]
+        detail(person).deleteTouch(old)
+        XCTAssertEqual(stored(person)?.lastTouchAt, now)
+        XCTAssertNil(stored(person)?.lastTouchMethod)
+        XCTAssertNil(stored(person)?.lastTouchNotes)
+    }
+
+    func testUndo_keepsABackDatedConnectionLoggedSince() throws {
+        let person = TestFactory.makePerson(cadenceId: monthly.id, lastTouchAt: days(-60), snoozedUntil: days(20))
+        people.people = [person]
+        let sut = detail(person)
+        let logged = try XCTUnwrap(sut.saveNewTouch(method: .call, notes: nil, date: Date()))
+        XCTAssertTrue(sut.logTouch(method: .text, notes: nil, date: days(-1)))
+        sut.undoTouch(logged)
+        XCTAssertEqual(stored(person)?.lastTouchAt, days(-1))
+        XCTAssertEqual(stored(person)?.lastTouchMethod, .text)
+    }
+
+    func testUndo_keepsAReset_afterABackDatedLog() throws {
+        let person = resetPerson()
+        let sut = detail(person)
+        let logged = try XCTUnwrap(sut.saveNewTouch(method: .call, notes: nil, date: Date()))
+        XCTAssertTrue(sut.logTouch(method: .text, notes: nil, date: days(-1)))
+        sut.undoTouch(logged)
+        XCTAssertEqual(stored(person)?.lastTouchAt, now)
+    }
+
+    func testUndo_doesNotGoBackToADeletedEntry() throws {
+        let person = TestFactory.makePerson(cadenceId: monthly.id, lastTouchAt: days(-3), snoozedUntil: days(20))
+        let older = TestFactory.makeTouchEvent(personId: person.id, at: days(-60))
+        let recent = TestFactory.makeTouchEvent(personId: person.id, at: days(-3))
+        people.people = [person]
+        touches.events = [older, recent]
+        let sut = detail(person)
+        let logged = try XCTUnwrap(sut.saveNewTouch(method: .call, notes: nil, date: Date()))
+        sut.deleteTouch(recent)
+        sut.undoTouch(logged)
+        XCTAssertEqual(stored(person)?.lastTouchAt, days(-60))
+        XCTAssertEqual(stored(person)?.snoozedUntil, days(20))
+    }
+
     func testAFailedDelete_changesNothing() throws {
         final class Failing: MockTouchEventRepository, @unchecked Sendable {
             override func delete(id: UUID) throws { throw CocoaError(.fileWriteOutOfSpace) }
@@ -137,6 +185,40 @@ final class ResetAndUndoTests: XCTestCase {
         try edit([first], to: [first, added], date: Date())
         XCTAssertNil(stored(added)?.snoozedUntil)
         XCTAssertNil(stored(added)?.customDueDate)
+    }
+
+    func testKeptInAGroupLog_keepsASnoozeChosenSince() throws {
+        let person = resetPerson(snoozedUntil: days(20))
+        let sut = BulkLogTouchUseCase(personRepository: people, touchEventRepository: touches)
+        let date = Date()
+        let batch = try sut.execute(personIds: [person.id], method: .irl, notes: nil, date: date)
+        detail(try XCTUnwrap(stored(person))).snooze(until: days(3))
+        try sut.reconcile(
+            priorEventIds: batch.writtenEvents.map(\.id), priorPersonIds: [person.id], priorClocks: batch.clocksBefore,
+            finalPersonIds: [person.id], method: .irl, notes: nil, date: date
+        )
+        XCTAssertEqual(stored(person)?.snoozedUntil, days(3))
+        XCTAssertEqual(stored(person)?.lastTouchAt, date)
+    }
+
+    func testAFailedEdit_canBeRetried() throws {
+        let removed = resetPerson(), kept = resetPerson("Kept")
+        let sut = BulkLogTouchUseCase(personRepository: people, touchEventRepository: touches)
+        let date = Date()
+        let batch = try sut.execute(personIds: [removed.id, kept.id], method: .irl, notes: nil, date: date)
+        let edit = {
+            try sut.reconcile(
+                priorEventIds: batch.writtenEvents.map(\.id), priorPersonIds: [removed.id, kept.id],
+                priorClocks: batch.clocksBefore, finalPersonIds: [kept.id], method: .irl, notes: nil, date: date
+            )
+        }
+        people.batchSaveError = CocoaError(.fileWriteOutOfSpace)
+        XCTAssertThrowsError(try edit())
+        people.batchSaveError = nil
+        _ = try edit()
+        XCTAssertEqual(stored(removed)?.lastTouchAt, now)
+        XCTAssertEqual(touches.fetchAll(for: removed.id).count, 1)
+        XCTAssertEqual(touches.fetchAll(for: kept.id).count, 2)
     }
 
     func testBackDatedGroupLog_keepsAReset() throws {

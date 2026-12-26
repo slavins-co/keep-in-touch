@@ -62,8 +62,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// writes are ignored (#406, #407, #536).
     private(set) var isRemoved = false
     private var eraseObserver: AnyCancellable?
-    /// The newest log made here and the person before it, for `undoTouch`.
-    private var lastLog: (touchID: UUID, before: BulkLogTouchUseCase.Clock)?
+    /// The person before each log made here, by touch id, for `undoTouch`.
+    private var clocksBefore: [UUID: BulkLogTouchUseCase.Clock] = [:]
     /// Notes were saved without a `.personDidChange` post (#407).
     private var hasQuietChanges = false
     private var changeObserver: AnyCancellable?
@@ -435,6 +435,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             createdAt: now,
             modifiedAt: now
         )
+        let newest = touchRepository.fetchMostRecent(for: person.id)
         let saved: Void? = handleRepositoryWrite("PersonDetailViewModel.logTouch", fallback: .saveFailed("PersonDetail")) {
             try touchRepository.save(touch)
         }
@@ -444,7 +445,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         // Newest-wins: a back-dated touch should not overwrite the
         // denormalized headline if a more recent touch already exists.
         let current = personRepository.latest(person)
-        lastLog = (touch.id, BulkLogTouchUseCase.Clock(current))
+        clocksBefore[touch.id] = BulkLogTouchUseCase.Clock(current, newest: newest)
         let updated = BulkLogTouchUseCase.applyTouch(to: current, event: touch, now: now)
         savePerson(updated)
 
@@ -482,7 +483,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// The quick action's Undo (I4): deletes that touch and gives back what
     /// logging it replaced, a reset, snooze or reminder date included (#576).
     func undoTouch(_ touch: TouchEvent) {
-        deleteTouch(touch, before: lastLog?.touchID == touch.id ? lastLog?.before : nil)
+        deleteTouch(touch, before: clocksBefore[touch.id])
     }
 
     private func deleteTouch(_ touch: TouchEvent, before: BulkLogTouchUseCase.Clock?) {

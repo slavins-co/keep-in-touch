@@ -21,13 +21,16 @@ struct BulkLogTouchUseCase {
         let lastTouchNotes: String?
         let snoozedUntil: Date?
         let customDueDate: Date?
+        /// The entry `lastTouchAt` came from; nil after a reset.
+        let touchID: UUID?
 
-        init(_ person: Person) {
+        init(_ person: Person, newest: TouchEvent?) {
             lastTouchAt = person.lastTouchAt
             lastTouchMethod = person.lastTouchMethod
             lastTouchNotes = person.lastTouchNotes
             snoozedUntil = person.snoozedUntil
             customDueDate = person.customDueDate
+            touchID = newest?.at == person.lastTouchAt ? newest?.id : nil
         }
     }
 
@@ -110,7 +113,7 @@ struct BulkLogTouchUseCase {
                 modifiedAt: now
             )
             touchEvents.append(event)
-            clocksBefore[personId] = Clock(person)
+            clocksBefore[personId] = Clock(person, newest: touchEventRepository.fetchMostRecent(for: personId))
             personUpdates.append(Self.applyTouch(to: person, event: event, now: now))
         }
 
@@ -157,7 +160,8 @@ struct BulkLogTouchUseCase {
     /// 3. For everyone in the prior batch, take the prior log back
     ///    (`takeBack`, with `priorClocks`). Then log everyone in the final
     ///    batch like any other log (`applyTouch`), so someone added here
-    ///    loses their snooze and reminder date too (#576).
+    ///    loses their snooze and reminder date too (#576). One chosen
+    ///    since the prior log stays.
     ///
     /// People whose record no longer exists are dropped from the rewrite
     /// (returned in `skippedPersonIds`); their prior events are still
@@ -231,17 +235,26 @@ struct BulkLogTouchUseCase {
         var clocksBefore: [UUID: Clock] = [:]
         var personUpdates: [Person] = []
         for personId in affected {
-            guard var person = personRepository.fetch(id: personId) else { continue }
+            guard let current = personRepository.fetch(id: personId) else { continue }
+            var person = current
             let newEvent = newEvents[personId]
+            let remaining = touchEventRepository.fetchAll(for: personId).filter { $0.id != newEvent?.id }
+            var showsPriorLog = false
             if let priorEvent = priorEvents[personId] {
-                let remaining = touchEventRepository.fetchAll(for: personId).filter { $0.id != newEvent?.id }
+                showsPriorLog = current.lastTouchAt == priorEvent.at
                 person = Self.takeBack(
                     priorEvent, from: person, before: priorClocks[personId], remaining: remaining, now: now
                 )
             }
             if let newEvent {
-                clocksBefore[personId] = Clock(person)
+                clocksBefore[personId] = Clock(person, newest: remaining.max { $0.at < $1.at })
                 person = Self.applyTouch(to: person, event: newEvent, now: now)
+                if showsPriorLog {
+                    // The prior log cleared both, so either one here was
+                    // chosen after it, and logging it again keeps that.
+                    person.snoozedUntil = current.snoozedUntil ?? person.snoozedUntil
+                    person.customDueDate = current.customDueDate ?? person.customDueDate
+                }
             }
             personUpdates.append(person)
         }
@@ -250,10 +263,16 @@ struct BulkLogTouchUseCase {
                 try personRepository.batchSave(personUpdates)
             } catch {
                 AppLogger.logError(error, category: AppLogger.repository, context: "BulkLogTouchUseCase.reconcile.batchSavePersons")
-                // Events are already written; we can't cleanly roll back
-                // step 2 without re-introducing the snapshot conflict.
-                // Surface the failure so the caller knows the headline
-                // recompute didn't complete.
+                // Put the prior events back, so a retry has them to take
+                // back and doesn't log everyone twice.
+                for event in writtenEvents {
+                    try? touchEventRepository.delete(id: event.id)
+                }
+                do {
+                    try touchEventRepository.batchSave(snapshot)
+                } catch let rollbackError {
+                    AppLogger.logError(rollbackError, category: AppLogger.repository, context: "BulkLogTouchUseCase.reconcile.rollback.batchSavePersons — DATA LOSS: \(snapshot.count) prior events not restored")
+                }
                 throw Error.personUpdateFailed
             }
         }
@@ -295,8 +314,10 @@ struct BulkLogTouchUseCase {
 
     /// Undoes a log whose event has just been deleted. While the clock still
     /// shows that log, `before` goes back, except where a snooze or reminder
-    /// date was chosen since. Without a copy, or once something else moved the
-    /// clock, this is a plain delete.
+    /// date was chosen since. Changes to the history since count too: the entry
+    /// behind `before` may be edited or gone, and a back-dated one may be newer
+    /// than it. Without a copy, or once something else moved the clock, this is
+    /// a plain delete.
     static func takeBack(
         _ event: TouchEvent, from person: Person, before: Clock?, remaining: [TouchEvent], now: Date
     ) -> Person {
@@ -307,20 +328,40 @@ struct BulkLogTouchUseCase {
         updated.lastTouchAt = before.lastTouchAt
         updated.lastTouchMethod = before.lastTouchMethod
         updated.lastTouchNotes = before.lastTouchNotes
-        updated.snoozedUntil = person.snoozedUntil ?? before.snoozedUntil
-        updated.customDueDate = person.customDueDate ?? before.customDueDate
+        updated.snoozedUntil = before.snoozedUntil
+        updated.customDueDate = before.customDueDate
+        if let touchID = before.touchID {
+            if let touch = remaining.first(where: { $0.id == touchID }) {
+                updated.lastTouchMethod = touch.method
+                updated.lastTouchNotes = touch.notes
+            } else {
+                updated = recomputeLastTouch(for: updated, from: remaining, now: now)
+            }
+        }
+        for later in remaining.filter({ $0.createdAt > event.createdAt }).sorted(by: { $0.createdAt < $1.createdAt }) {
+            updated = applyTouch(to: updated, event: later, now: now)
+        }
+        updated.snoozedUntil = person.snoozedUntil ?? updated.snoozedUntil
+        updated.customDueDate = person.customDueDate ?? updated.customDueDate
         updated.modifiedAt = now
         return updated
     }
 
     /// The person after one event is deleted. An event that didn't set the
     /// clock can't move it: a reset has no event of its own, and a rebuild
-    /// from history would throw it away (#576).
+    /// from history would throw it away (#576). A reset keeps the method and
+    /// notes of the newest event, so those go when that event does.
     static func removing(
         _ event: TouchEvent, from person: Person, remaining: [TouchEvent], now: Date
     ) -> Person {
         if let lastTouchAt = person.lastTouchAt, lastTouchAt != event.at {
             var updated = person
+            let newest = remaining.max { $0.at < $1.at }
+            if person.lastTouchMethod == event.method, person.lastTouchNotes == event.notes,
+               event.at >= newest?.at ?? .distantPast {
+                updated.lastTouchMethod = newest?.method
+                updated.lastTouchNotes = newest?.notes
+            }
             updated.modifiedAt = now
             return updated
         }
