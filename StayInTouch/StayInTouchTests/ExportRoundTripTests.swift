@@ -442,10 +442,12 @@ final class ExportRoundTripTests: XCTestCase {
         let morning = Calendar.current.startOfDay(for: days(-2)).addingTimeInterval(9 * 3_600)
         let noon = morning.addingTimeInterval(3 * 3_600)
         let evening = morning.addingTimeInterval(10 * 3_600)
+        var noted = TestFactory.makeTouchEvent(personId: stored.id, at: morning, method: .text, notes: "Lunch plans")
+        var changed = TestFactory.makeTouchEvent(personId: stored.id, at: noon, method: .call)
+        noted.modifiedAt = days(-1)
+        changed.modifiedAt = days(-1)
         try app.touches.batchSave([
-            TestFactory.makeTouchEvent(personId: stored.id, at: morning, method: .text, notes: "Lunch plans"),
-            TestFactory.makeTouchEvent(personId: stored.id, at: noon, method: .call),
-            TestFactory.makeTouchEvent(personId: stored.id, at: evening, method: .text)
+            noted, changed, TestFactory.makeTouchEvent(personId: stored.id, at: evening, method: .text)
         ])
         func inFile(_ at: Date, note: String? = nil) -> [String: Any] {
             var event: [String: Any] = ["id": UUID().uuidString, "at": text(at), "method": "Text"]
@@ -460,6 +462,19 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(
             app.touches.fetchAll(for: stored.id).compactMap(\.notes).sorted(), ["Lunch plans", "Only in the file"]
         )
+    }
+
+    /// A shortcut can log two connections for the same moment. The one here was
+    /// never edited, so the file's isn't an older version of it.
+    func testImport_anotherConnectionAtTheSameMoment_comesIn() async throws {
+        let stored = try saveBarePerson()
+        let midnight = Calendar.current.startOfDay(for: days(-2))
+        try app.touches.save(TestFactory.makeTouchEvent(personId: stored.id, at: midnight, method: .call))
+
+        let event = ["id": UUID().uuidString, "at": text(midnight), "method": "Text"]
+        try await importPerson(id: stored.id, ["touchEvents": [event]])
+
+        XCTAssertEqual(Set(app.touches.fetchAll(for: stored.id).map(\.method)), [.call, .text])
     }
 
     // MARK: - The file

@@ -34,14 +34,15 @@ struct DataImportService {
         existing: (UUID) -> [TouchEvent],
         calendar: Calendar
     ) -> [(personId: UUID, event: ExportTouchEvent)] {
-        typealias Keyed = (at: Date, key: String)
+        typealias Keyed = (at: Date, key: String, edited: Bool)
         // The file drops fractions of a second.
         func sameMoment(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalSince(b)) < 1 }
         // Surest first, so what's left over is what the app lacks.
         let rules: [(ExportTouchEvent, String, Keyed) -> Bool] = [
             { event, key, inApp in key == inApp.key && sameMoment(event.at, inApp.at) },
-            // Edited here since the export. A note in the file is never dropped.
-            { event, _, inApp in (event.notes ?? "").isEmpty && sameMoment(event.at, inApp.at) },
+            // Edited here since the export. A note in the file is never dropped,
+            // nor is a connection that only shares its moment with another.
+            { event, _, inApp in inApp.edited && (event.notes ?? "").isEmpty && sameMoment(event.at, inApp.at) },
             { _, key, inApp in key == inApp.key }
         ]
         var known: [UUID: [Keyed]] = [:]
@@ -50,7 +51,9 @@ struct DataImportService {
             func key(_ date: Date, _ method: TouchMethod, _ notes: String?) -> String {
                 touchEventDedupKey(personId: personId, date: date, method: method, notes: notes, calendar: calendar)
             }
-            let inApp = known[personId] ?? existing(personId).map { ($0.at, key($0.at, $0.method, $0.notes)) }
+            let inApp = known[personId] ?? existing(personId).map {
+                ($0.at, key($0.at, $0.method, $0.notes), $0.modifiedAt != $0.createdAt)
+            }
             var unpaired = inApp
             var missing = events.map { event in
                 (event: event, key: key(event.at, TouchMethod(rawValue: event.method) ?? .other, event.notes))
@@ -64,7 +67,7 @@ struct DataImportService {
             }
             result += missing.map { (personId, $0.event) }
             // Two entries in the file can go to one person.
-            known[personId] = inApp + missing.map { ($0.event.at, $0.key) }
+            known[personId] = inApp + missing.map { ($0.event.at, $0.key, false) }
         }
         return result
     }
