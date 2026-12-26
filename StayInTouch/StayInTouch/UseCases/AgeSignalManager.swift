@@ -53,11 +53,12 @@ final class AgeSignalManager {
     }
 
     /// Call when the scene becomes active; only the first call does anything.
-    func start() {
-        guard !hasStarted else { return }
+    @discardableResult
+    func start() -> Task<Void, Never>? {
+        guard !hasStarted else { return nil }
         hasStarted = true
         AnalyticsService.track("app.launched")
-        Task {
+        return Task {
             await resolve()
             AnalyticsService.setAllowed(state.allowsAnalytics)
         }

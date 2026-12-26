@@ -9,7 +9,7 @@
 import XCTest
 @testable import StayInTouch
 
-private final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
+final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
     let minimumRunTimeBeforeTerminate: TimeInterval
     private let lock = NSLock()
     private var _initializeCount = 0

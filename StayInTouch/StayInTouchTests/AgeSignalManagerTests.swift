@@ -138,6 +138,30 @@ final class AgeSignalManagerTests: XCTestCase {
         }
     }
 
+    // MARK: - Analytics
+
+    func test_start_letsAnalyticsRunOnlyWhenAllowed_oncePerLaunch() async {
+        let launches: [(FakeAgeSignalGateway, [String])] = [
+            (FakeAgeSignalGateway(), ["app.launched"]),
+            (FakeAgeSignalGateway(required: { true }, range: { (18, nil) }), ["app.launched"]),
+            (FakeAgeSignalGateway(required: { true }, range: { (16, 17) }), []),
+            (FakeAgeSignalGateway(required: { true }, range: { nil }), []),
+        ]
+        defer { AnalyticsService.resetForTesting() }
+        for (gateway, signals) in launches {
+            let spy = SpyAnalyticsClient()
+            AnalyticsService.configureForTesting(client: spy, storedEnabled: { true }, allowed: nil)
+            let manager = AgeSignalManager(gateway: gateway)
+            let launch = manager.start()
+            XCTAssertNil(manager.start(), "Only the first activation counts")
+            XCTAssertEqual(spy.initializeCount, 0, "Nothing starts before the answer")
+            await launch?.value
+            XCTAssertEqual(spy.signals, signals, "\(manager.state)")
+            XCTAssertEqual(spy.initializeCount, signals.count)
+            XCTAssertEqual(spy.parameters, signals.map { _ in [:] })
+        }
+    }
+
     // MARK: - Nothing stored
 
     func test_resolvingAMinor_writesToNoStore() async throws {
