@@ -36,7 +36,10 @@ final class MockPersonRepository: PersonRepository, @unchecked Sendable {
         }
     }
 
+    /// When set, `save` throws it (and records nothing).
+    var saveError: Error?
     func save(_ person: Person) throws {
+        if let saveError { throw saveError }
         savedPersons.append(person)
         if let idx = people.firstIndex(where: { $0.id == person.id }) {
             people[idx] = person

@@ -34,7 +34,7 @@ final class PausedContactsViewModelTests: XCTestCase {
             TestFactory.makePerson(name: "Paused Untracked", isPaused: true, isTracked: false)
         ]
 
-        sut = PausedContactsViewModel(personRepository: personRepo)
+        sut = PausedContactsViewModel(personRepository: personRepo, touchEventRepository: MockTouchEventRepository())
 
         XCTAssertEqual(sut.people.count, 1)
         XCTAssertEqual(sut.people.first?.displayName, "Paused Tracked")
@@ -46,7 +46,7 @@ final class PausedContactsViewModelTests: XCTestCase {
             TestFactory.makePerson(name: "Alice", isPaused: true, isTracked: true)
         ]
 
-        sut = PausedContactsViewModel(personRepository: personRepo)
+        sut = PausedContactsViewModel(personRepository: personRepo, touchEventRepository: MockTouchEventRepository())
 
         XCTAssertEqual(sut.people.count, 2)
         XCTAssertEqual(sut.people[0].displayName, "Alice")
@@ -58,7 +58,7 @@ final class PausedContactsViewModelTests: XCTestCase {
     func testResumeSetsIsPausedFalse() throws {
         let person = TestFactory.makePerson(name: "Paused", isPaused: true, isTracked: true)
         personRepo.people = [person]
-        sut = PausedContactsViewModel(personRepository: personRepo)
+        sut = PausedContactsViewModel(personRepository: personRepo, touchEventRepository: MockTouchEventRepository())
 
         sut.resume(person, lastTouchAt: nil)
 
@@ -69,7 +69,7 @@ final class PausedContactsViewModelTests: XCTestCase {
     func testResumeSetsLastTouchAtWhenProvided() throws {
         let person = TestFactory.makePerson(name: "Paused", isPaused: true, isTracked: true)
         personRepo.people = [person]
-        sut = PausedContactsViewModel(personRepository: personRepo)
+        sut = PausedContactsViewModel(personRepository: personRepo, touchEventRepository: MockTouchEventRepository())
 
         let touchDate = Date(timeIntervalSince1970: 1_700_000_000)
         sut.resume(person, lastTouchAt: touchDate)
@@ -87,7 +87,7 @@ final class PausedContactsViewModelTests: XCTestCase {
             isTracked: true
         )
         personRepo.people = [person]
-        sut = PausedContactsViewModel(personRepository: personRepo)
+        sut = PausedContactsViewModel(personRepository: personRepo, touchEventRepository: MockTouchEventRepository())
 
         sut.resume(person, lastTouchAt: nil)
 
@@ -98,7 +98,7 @@ final class PausedContactsViewModelTests: XCTestCase {
     func testResumeSavesToRepo() {
         let person = TestFactory.makePerson(name: "Paused", isPaused: true, isTracked: true)
         personRepo.people = [person]
-        sut = PausedContactsViewModel(personRepository: personRepo)
+        sut = PausedContactsViewModel(personRepository: personRepo, touchEventRepository: MockTouchEventRepository())
 
         sut.resume(person, lastTouchAt: nil)
 
@@ -111,7 +111,7 @@ final class PausedContactsViewModelTests: XCTestCase {
         let person1 = TestFactory.makePerson(name: "Alice", isPaused: true, isTracked: true)
         let person2 = TestFactory.makePerson(name: "Bob", isPaused: true, isTracked: true)
         personRepo.people = [person1, person2]
-        sut = PausedContactsViewModel(personRepository: personRepo)
+        sut = PausedContactsViewModel(personRepository: personRepo, touchEventRepository: MockTouchEventRepository())
 
         sut.resume([person1, person2], lastTouchAt: nil)
 
@@ -123,7 +123,7 @@ final class PausedContactsViewModelTests: XCTestCase {
         let person1 = TestFactory.makePerson(name: "Alice", isPaused: true, isTracked: true)
         let person2 = TestFactory.makePerson(name: "Bob", isPaused: true, isTracked: true)
         personRepo.people = [person1, person2]
-        sut = PausedContactsViewModel(personRepository: personRepo)
+        sut = PausedContactsViewModel(personRepository: personRepo, touchEventRepository: MockTouchEventRepository())
 
         // Before batch resume, both are paused so sut.people has 2
         XCTAssertEqual(sut.people.count, 2)
