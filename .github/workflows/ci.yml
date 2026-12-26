@@ -71,16 +71,6 @@ jobs:
           ")
           echo "Selected simulator UDID: $UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          # Boot it now, in the background, so its slow first boot overlaps with
-          # the build instead of following it. xcodebuild uses the device once it
-          # is up, and boots it itself if this fails. Must stay after Select
-          # Xcode: switching Xcode under a booted simulator is not safe.
-          (
-            date -u
-            xcrun simctl boot "$UDID"
-            xcrun simctl bootstatus "$UDID" -d
-            date -u
-          ) > simulator-boot.log 2>&1 &
 
       - name: Resolve Swift packages
         run: |
@@ -89,33 +79,40 @@ jobs:
             -scheme "$SCHEME" \
             -clonedSourcePackagesDirPath "$SPM_CACHE"
 
-      - name: Build & run unit tests
+      # EXPERIMENT, not for merge: where does the simulator's first start go?
+      - name: Time a cold, a second new and an already used simulator
         env:
-          NSUnbufferedIO: "YES"
+          UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          set -o pipefail
-          xcodebuild test \
-            -project "$PROJECT" \
-            -scheme "$SCHEME" \
-            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
-            -clonedSourcePackagesDirPath "$SPM_CACHE" \
-            -resultBundlePath TestResults.xcresult \
-            -skipPackagePluginValidation \
-            -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee xcodebuild.log
-
-      - name: Show simulator boot log
-        if: ${{ always() }}
-        run: cat simulator-boot.log || true
-
-      - name: Upload test results on failure
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: |
-            TestResults.xcresult
-            xcodebuild.log
-            simulator-boot.log
-          retention-days: 7
+          say() { echo "PROBE $(date -u +%T) $* | load $(sysctl -n vm.loadavg)"; }
+          xb() {
+            local what=$1 dest=$2 log=$3; shift 3
+            xcodebuild "$what" -project "$PROJECT" -scheme "$SCHEME" \
+              -destination "platform=iOS Simulator,id=$dest" \
+              -clonedSourcePackagesDirPath "$SPM_CACHE" \
+              -skipPackagePluginValidation -skipMacroValidation \
+              CODE_SIGNING_ALLOWED=NO > "$log" 2>&1
+          }
+          round() {
+            local name=$1 dest=$2 t=$SECONDS rc=0
+            say "$name start"
+            xcrun simctl boot "$dest" || true
+            xcrun simctl bootstatus "$dest" > "boot-$name.log" 2>&1 || true
+            say "$name booted after $((SECONDS - t))s"
+            t=$SECONDS
+            xb test-without-building "$dest" "$name.log" || rc=$?
+            say "$name tested after $((SECONDS - t))s exit $rc"
+            grep -E "Test Suite 'All tests' (started|passed|failed)|Executed 13[0-9][0-9] tests" "$name.log" | sort -u || true
+            xcrun simctl shutdown "$dest" || true
+          }
+          DEVICES=~/Library/Developer/CoreSimulator/Devices
+          t=$SECONDS; xb build-for-testing "$UDID" build.log; say "built after $((SECONDS - t))s"
+          du -sm "$DEVICES/$UDID" ~/Library/Developer/CoreSimulator/Caches 2>/dev/null || true
+          round cold "$UDID"
+          du -sm "$DEVICES/$UDID" ~/Library/Developer/CoreSimulator/Caches 2>/dev/null || true
+          SECOND=$(xcrun simctl create probe "iPhone 17 Pro")
+          round second-new "$SECOND"
+          round used-again "$UDID"
+          t=$SECONDS
+          tar -C "$DEVICES" -cf - "$UDID" | zstd -T0 -q -o device.tar.zst || true
+          say "device archive $(du -m device.tar.zst | cut -f1) MB after $((SECONDS - t))s"
