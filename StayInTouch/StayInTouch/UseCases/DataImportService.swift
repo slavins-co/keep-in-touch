@@ -26,45 +26,6 @@ struct DataImportService {
         return "\(personId)-\(dayKey)-\(method.rawValue)-\(notesKey)"
     }
 
-    private static func normalizedName(_ name: String) -> String {
-        name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// People an earlier import restored: they got a new id, but kept the name
-    /// and the creation date. Namesakes added together share both, so those
-    /// with the most history in common pair first, and those with none only
-    /// when there are as many here as in the file. Returns file id → app id.
-    private static func matchRestored(
-        _ entries: [ExportPerson], to people: [Person], history: (UUID) -> [TouchEvent]
-    ) -> [UUID: UUID] {
-        // The file drops fractions of a second.
-        func second(_ date: Date) -> Int { Int(date.timeIntervalSince1970.rounded(.down)) }
-        func key(_ name: String, _ createdAt: Date) -> String { "\(second(createdAt))-\(normalizedName(name))" }
-        func mark(_ at: Date, _ method: String, _ notes: String?) -> String { "\(second(at))-\(method)-\(notes ?? "")" }
-
-        let peopleByKey = Dictionary(grouping: people, by: { key($0.displayName, $0.createdAt) })
-        var pairs: [(entry: UUID, person: UUID, shared: Int)] = []
-        for (key, namesakes) in Dictionary(grouping: entries, by: { key($0.displayName, $0.createdAt) }) {
-            guard let candidates = peopleByKey[key] else { continue }
-            for person in candidates {
-                let here = Set(history(person.id).map { mark($0.at, $0.method.rawValue, $0.notes) })
-                for entry in namesakes {
-                    let shared = (entry.touchEvents ?? []).filter { here.contains(mark($0.at, $0.method, $0.notes)) }.count
-                    guard shared > 0 || candidates.count == namesakes.count else { continue }
-                    pairs.append((entry.id, person.id, shared))
-                }
-            }
-        }
-        var result: [UUID: UUID] = [:]
-        var taken: Set<UUID> = []
-        for pair in pairs.sorted(by: { $0.shared > $1.shared })
-        where result[pair.entry] == nil && !taken.contains(pair.person) {
-            result[pair.entry] = pair.person
-            taken.insert(pair.person)
-        }
-        return result
-    }
-
     func parseImportFile(url: URL) async -> ImportPreview? {
         guard url.startAccessingSecurityScopedResource() else { return nil }
         defer { url.stopAccessingSecurityScopedResource() }
@@ -622,6 +583,47 @@ struct DataImportService {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings.groups")
         }
         return saved
+    }
+
+    // MARK: - Matching People
+
+    private static func normalizedName(_ name: String) -> String {
+        name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// People an earlier import restored: they got a new id, but kept the name
+    /// and the creation date. Namesakes added together share both, so those
+    /// with the most history in common pair first, and those with none only
+    /// when there are as many here as in the file. Returns file id → app id.
+    private static func matchRestored(
+        _ entries: [ExportPerson], to people: [Person], history: (UUID) -> [TouchEvent]
+    ) -> [UUID: UUID] {
+        // The file drops fractions of a second.
+        func second(_ date: Date) -> Int { Int(date.timeIntervalSince1970.rounded(.down)) }
+        func key(_ name: String, _ createdAt: Date) -> String { "\(second(createdAt))-\(normalizedName(name))" }
+        func mark(_ at: Date, _ method: String, _ notes: String?) -> String { "\(second(at))-\(method)-\(notes ?? "")" }
+
+        let peopleByKey = Dictionary(grouping: people, by: { key($0.displayName, $0.createdAt) })
+        var pairs: [(entry: UUID, person: UUID, shared: Int)] = []
+        for (key, namesakes) in Dictionary(grouping: entries, by: { key($0.displayName, $0.createdAt) }) {
+            guard let candidates = peopleByKey[key] else { continue }
+            for person in candidates {
+                let here = Set(history(person.id).map { mark($0.at, $0.method.rawValue, $0.notes) })
+                for entry in namesakes {
+                    let shared = (entry.touchEvents ?? []).filter { here.contains(mark($0.at, $0.method, $0.notes)) }.count
+                    guard shared > 0 || candidates.count == namesakes.count else { continue }
+                    pairs.append((entry.id, person.id, shared))
+                }
+            }
+        }
+        var result: [UUID: UUID] = [:]
+        var taken: Set<UUID> = []
+        for pair in pairs.sorted(by: { $0.shared > $1.shared })
+        where result[pair.entry] == nil && !taken.contains(pair.person) {
+            result[pair.entry] = pair.person
+            taken.insert(pair.person)
+        }
+        return result
     }
 
     // MARK: - Post-Import Contact Matching
