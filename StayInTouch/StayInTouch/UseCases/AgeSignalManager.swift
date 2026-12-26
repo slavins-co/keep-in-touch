@@ -43,18 +43,26 @@ final class AgeSignalManager {
 
     private(set) var state: State = .pending
     private let gateway: AgeSignalGateway
-    /// The longest either system call may take.
+    /// The longest the eligibility check may take. The range request has no
+    /// limit: it can show Apple's sheet, which waits on a person.
     private let timeout: Duration
     private var hasStarted = false
+    private var isSceneActive = true
+    private var activationWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(gateway: AgeSignalGateway, timeout: Duration = .seconds(5)) {
         self.gateway = gateway
         self.timeout = timeout
     }
 
-    /// Call when the scene becomes active; only the first call does anything.
+    /// Call each time the scene becomes active. The first call asks; a later
+    /// one only releases a request held while the scene was inactive.
     @discardableResult
     func start() -> Task<Void, Never>? {
+        isSceneActive = true
+        let waiters = activationWaiters
+        activationWaiters = []
+        waiters.forEach { $0.resume() }
         guard !hasStarted else { return nil }
         hasStarted = true
         AnalyticsService.track("app.launched")
@@ -62,6 +70,11 @@ final class AgeSignalManager {
             await resolve()
             AnalyticsService.setAllowed(state.allowsAnalytics)
         }
+    }
+
+    /// Call when the scene stops being active.
+    func sceneDidResignActive() {
+        isSceneActive = false
     }
 
     func resolve() async {
@@ -74,23 +87,29 @@ final class AgeSignalManager {
             state = .notRequired
             return
         }
-        let range = await firstAnswer { try await gateway.requestAgeRange() } ?? nil
+        // Apple's sheet needs an active scene to show on.
+        while !isSceneActive {
+            await withCheckedContinuation { activationWaiters.append($0) }
+        }
+        let range = try? await gateway.requestAgeRange()
         state = range.flatMap { Bracket(lower: $0.lower, upper: $0.upper) }.map(State.resolved) ?? .undetermined
     }
 
-    /// The call's answer, or nil if it throws or outlasts `timeout`. A late call
-    /// is left to finish, not cancelled: iOS may still be showing its sheet, and
-    /// the answer it caches is what the next launch gets. This launch ignores it.
+    /// The call's answer, or nil if it throws or outlasts `timeout`. Doesn't wait
+    /// for a call that ignores cancellation, as a task group would.
     private func firstAnswer<Value: Sendable>(
         _ call: @escaping @Sendable () async throws -> Value
     ) async -> Value? {
         let (answers, continuation) = AsyncStream.makeStream(of: Value?.self)
-        Task { continuation.yield(try? await call()) }
+        let work = Task { continuation.yield(try? await call()) }
         let timer = Task { [timeout] in
             try? await Task.sleep(for: timeout)
             continuation.yield(nil)
         }
-        defer { timer.cancel() }
+        defer {
+            work.cancel()
+            timer.cancel()
+        }
         for await answer in answers { return answer }
         return nil
     }

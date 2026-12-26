@@ -116,26 +116,105 @@ final class AgeSignalManagerTests: XCTestCase {
         }
     }
 
-    /// The calls ignore cancellation, so a stuck system call can't hold the
-    /// answer back, and a late "adult" changes nothing.
-    func test_timeoutOnEitherCall_isUndetermined_andALateAnswerIsIgnored() async throws {
-        @Sendable func stall() async {
-            await withCheckedContinuation { continuation in
-                DispatchQueue.global().asyncAfter(deadline: .now() + 1) { continuation.resume() }
-            }
+    /// Outlasts a 50 ms limit and ignores cancellation, like a stuck system
+    /// call or a person still reading Apple's sheet.
+    private static let stall: @Sendable () async -> Void = {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1) { continuation.resume() }
         }
-        for gateway in [
-            FakeAgeSignalGateway(required: { await stall(); return false }),
-            FakeAgeSignalGateway(required: { true }, range: { await stall(); return (18, nil) }),
-        ] {
-            let manager = AgeSignalManager(gateway: gateway, timeout: .milliseconds(50))
-            let started = ContinuousClock.now
-            await manager.resolve()
-            XCTAssertEqual(manager.state, .undetermined)
-            XCTAssertLessThan(started.duration(to: .now), .seconds(0.9))
-            try await Task.sleep(for: .seconds(1.2))
-            XCTAssertEqual(manager.state, .undetermined)
+    }
+
+    func test_eligibilityTimeout_isUndetermined_andALateAnswerIsIgnored() async throws {
+        let stall = Self.stall
+        let gateway = FakeAgeSignalGateway(required: { await stall(); return false })
+        let manager = AgeSignalManager(gateway: gateway, timeout: .milliseconds(50))
+        let started = ContinuousClock.now
+        await manager.resolve()
+        XCTAssertEqual(manager.state, .undetermined)
+        XCTAssertLessThan(started.duration(to: .now), .seconds(0.9))
+        try await Task.sleep(for: .seconds(1.2))
+        XCTAssertEqual(manager.state, .undetermined)
+        XCTAssertEqual(gateway.requestCount, 0)
+    }
+
+    /// Apple's sheet waits on a person, so the request has no time limit.
+    func test_slowRangeRequest_isWaitedFor() async {
+        let stall = Self.stall
+        let gateway = FakeAgeSignalGateway(required: { true }, range: { await stall(); return (18, nil) })
+        let state = await resolve(gateway, timeout: .milliseconds(50))
+        XCTAssertEqual(state, .resolved(.adult))
+    }
+
+    // MARK: - Which iOS can answer what
+
+    func test_rule_ios260_cannotSay() async {
+        await assertThrows { try await AgeSignalRule.isRequired(eligible: nil, rangeRequired: nil) }
+    }
+
+    func test_rule_ios262_goesByEligibility() async throws {
+        let yes = try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: nil)
+        XCTAssertTrue(yes)
+        let no = try await AgeSignalRule.isRequired(eligible: { false }, rangeRequired: nil)
+        XCTAssertFalse(no)
+        await assertThrows { try await AgeSignalRule.isRequired(eligible: { throw Failure() }, rangeRequired: nil) }
+    }
+
+    func test_rule_ios264_asksOnlyWhenTheRangeItselfIsRequired() async throws {
+        let required = try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: { true })
+        XCTAssertTrue(required)
+        let eligibleOnly = try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: { false })
+        XCTAssertFalse(eligibleOnly, "Eligible but the range isn't required: never ask")
+        let notEligible = try await AgeSignalRule.isRequired(eligible: { false }, rangeRequired: { throw Failure() })
+        XCTAssertFalse(notEligible, "The features aren't read where no law applies")
+        await assertThrows { try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: { throw Failure() }) }
+    }
+
+    /// Never "not required": an error or a stall reading the features is unknown.
+    func test_rule_errorOrTimeoutReadingFeatures_isUndetermined() async {
+        let stall = Self.stall
+        let features: [AgeSignalRule.Check] = [{ throw Failure() }, { await stall(); return false }]
+        for rangeRequired in features {
+            let gateway = FakeAgeSignalGateway(required: {
+                try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: rangeRequired)
+            })
+            let state = await resolve(gateway, timeout: .milliseconds(50))
+            XCTAssertEqual(state, .undetermined)
+            XCTAssertEqual(gateway.requestCount, 0)
         }
+    }
+
+    private func assertThrows(
+        _ check: () async throws -> Bool, file: StaticString = #filePath, line: UInt = #line
+    ) async {
+        do {
+            let answer = try await check()
+            XCTFail("Answered \(answer)", file: file, line: line)
+        } catch {}
+    }
+
+    // MARK: - Inactive scene
+
+    /// A system alert or Control Center can cover the app as the eligibility
+    /// answer returns. The request waits for the scene, in the same launch.
+    func test_inactiveScene_holdsTheRequestUntilActiveAgain() async throws {
+        defer { AnalyticsService.resetForTesting() }
+        let spy = SpyAnalyticsClient()
+        AnalyticsService.configureForTesting(client: spy, storedEnabled: { true }, allowed: nil)
+        let gateway = FakeAgeSignalGateway(required: { true }, range: { (18, nil) })
+        let manager = AgeSignalManager(gateway: gateway)
+
+        let launch = manager.start()
+        manager.sceneDidResignActive()
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(gateway.requestCount, 0, "No request without an active scene")
+        XCTAssertEqual(manager.state, .pending)
+        XCTAssertEqual(spy.initializeCount, 0, "Analytics still wait")
+
+        XCTAssertNil(manager.start(), "The same launch carries on")
+        await launch?.value
+        XCTAssertEqual(gateway.requestCount, 1)
+        XCTAssertEqual(manager.state, .resolved(.adult))
+        XCTAssertEqual(spy.signals, ["app.launched"])
     }
 
     // MARK: - Analytics
