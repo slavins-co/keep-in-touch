@@ -27,9 +27,9 @@ Each fact is marked **verified** (read at the linked source on 2026-12-26) or **
 
 Delivered by the change for #554; true once that is merged.
 
-- Where a law requires it (Texas today; California from 2027-01-01), the app asks Apple for the user's age range each time it launches, through the [Declared Age Range API](https://developer.apple.com/documentation/declaredagerange). Elsewhere it does not ask.
+- Where a law requires it (Texas today; California from 2027-01-01), the app asks Apple for the user's age range each time it launches, through the [Declared Age Range API](https://developer.apple.com/documentation/declaredagerange). Elsewhere it does not ask. Exception: iOS 26.0 and 26.1 cannot say whether a law applies, so on those versions the app never asks, even in Texas or California.
 - The range is held in memory for that launch only. It is never stored, never added to analytics, and never sent to the developer or anyone else.
-- Usage analytics (TelemetryDeck, anonymous, on by default with an opt-out in Settings) start only once the app knows the law does not apply or the user is 18 or older. If Apple reports under 18, or the answer cannot be obtained where the law applies, analytics stay off for that launch.
+- Usage analytics (TelemetryDeck, anonymous, on by default with an opt-out in Settings) start only once the app knows the law does not apply or the user is 18 or older. If Apple reports under 18, or the app cannot find out whether a law applies or what the age range is, analytics stay off for that launch. On iOS 26.0 and 26.1 they are therefore always off, everywhere.
 - Nothing else changes for anyone.
 
 Parental consent and revocation: the app relies on Apple's store, which gates downloads and purchases for minors and stops the app from launching when consent is revoked (verified: [Apple age assurance](https://developer.apple.com/support/age-assurance/)). The app enforces no terms of its own against anyone.
@@ -79,10 +79,11 @@ A change to the terms or privacy policy of this kind counts too. If any answer i
 ## 6. Open questions for a lawyer
 
 1. California's text does not say whether the request is due at first launch or every launch, or how it applies to devices outside California. Is asking at each launch, only where Apple reports a requirement, correct?
-2. Accounts created before 2027, and devices below iOS 27.3, may return no California signal. Is making the request enough?
+2. Accounts created before 2027, and devices below iOS 27.3, may return no California signal. Is making the request enough? On iOS 26.0 and 26.1 the app makes no request at all. Is keeping analytics off there enough, or should the minimum be iOS 26.2?
 3. Texas 121.054 asks the developer to verify parental consent. Is relying on the store enough for an app with no server and no per-download consent flag?
-4. Utah and Louisiana limit re-verification to once every 12 months in some cases. Does a repeat request answered from the operating system's cache count?
+4. Alabama (from 2027-01-01), Utah and Louisiana limit re-verification to once every 12 months in some cases. Does a repeat request answered from the operating system's cache count?
 5. Do TestFlight installs count as earlier downloads under California 1798.502(b)?
 6. Does Colorado's carve-out for apps that do not process personal data reach on-device-only processing? Assumed not.
 7. Is the per-installation analytics ID personal data under state law? The vendor says it is not.
 8. New York's Child Data Protection Act ([GBL 899-ee](https://newyork.public.law/laws/n.y._general_business_law_section_899-ee), [899-ii](https://newyork.public.law/laws/n.y._general_business_law_section_899-ii)) applies to users known or signaled to be minors. The app does not ask in New York. Is that sufficient?
+9. Texas 121.055(b) requires deleting the age data once verification is complete. The app keeps the resulting age bracket in memory until iOS ends the app, which can be days after the check. Is that acceptable, or should it be dropped as soon as the analytics decision is made?

@@ -84,7 +84,7 @@ Remaining 20%, correctness first:
 - [ ] Live: confirm the listing, purchase and restore on a real device
 
 #### Age-assurance items (added 2026-12-26)
-Detail, sources and the release checklist: `tasks/plans/2026-12-26-regulatory-compliance.md`.
+**Do all of these before the "Submit for review" box above.** Detail, sources and the release checklist: `tasks/plans/2026-12-26-regulatory-compliance.md`.
 - [ ] Declared Age Range capability enabled on the App ID
 - [ ] Age rating answers, including Age Assurance, Shared Location and Dating; rationale saved
 - [ ] Privacy label lists Device ID and Product Interaction
