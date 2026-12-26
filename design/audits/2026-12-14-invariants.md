@@ -158,7 +158,7 @@ Source: `UseCases/PersonRemovalUseCase.swift:15-28`, `Data/CoreData/Repositories
 **I18. Search and filter.**
 - Home search is debounced 300 ms and capped at 100 characters. It matches display name, nickname or any group name (case-insensitive contains).
 - Home filters by one frequency and/or one group. "Clear filters" resets both.
-- Contacts tab search matches name and nickname only. That list is alphabetical with A-Z sections ("#" for non-letters) and includes paused people.
+- Contacts tab search matches name and nickname only. That list is alphabetical with A-Z sections (accents ignored, "#" for non-letters and last) and includes paused people.
 
 Source: `UI/ViewModels/HomeViewModel.swift:120-133,174-207`, `UI/Views/Home/HomeView.swift:36,113-118,337-367`, `UI/ViewModels/ContactsListViewModel.swift:69-95`.
 

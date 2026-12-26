@@ -19,10 +19,18 @@ final class ContactsListSectionsTests: XCTestCase {
         let people = ["bea Lane", "Adam Ash", "42 Club", "Anna Bell", "Ève Roy"].map { makePerson($0) }
         let result = ContactsListViewModel.derive(from: people, query: "")
 
-        XCTAssertEqual(result.sections.map(\.letter), ["A", "B", "È", "#"], "\"#\" goes last, as in the Add Contacts picker")
+        XCTAssertEqual(result.sections.map(\.letter), ["A", "B", "E", "#"], "\"#\" goes last, as in the Add Contacts picker")
         XCTAssertEqual(result.sections.first { $0.letter == "A" }?.people.map(\.displayName), ["Adam Ash", "Anna Bell"])
         XCTAssertEqual(result.sections.first { $0.letter == "#" }?.people.map(\.displayName), ["42 Club"])
         XCTAssertEqual(result.people.count, 5)
+    }
+
+    /// Accents don't make a section of their own (#591); a letter that isn't
+    /// an accented form of another does, in its place in the alphabet.
+    func testAccentedNamesJoinTheirLetter() {
+        let people = ["Zed", "andy", "Élodie", "Anne", "Łukasz", "Mia", "Liam", "1 Hotline"].map { makePerson($0) }
+        let result = ContactsListViewModel.derive(from: people, query: "")
+        XCTAssertEqual(result.sections.map(\.letter), ["A", "E", "L", "Ł", "M", "Z", "#"])
     }
 
     func testPausedPeopleStayListed() {
@@ -67,6 +75,13 @@ final class ContactsListSectionsTests: XCTestCase {
         let sections = NewContactsPickerView.groupedContacts(contacts, searchText: "")
         XCTAssertEqual(sections.map(\.0), ["A", "Z", "#"])
         XCTAssertEqual(sections[0].1.map(\.displayName), ["Aaron B", "Anna A"])
+    }
+
+    func testPickerSortsAccentedAndLowercaseNamesByLetter() {
+        let contacts = ["Zed", "andy", "Élodie", "Anne"].map { makeContact($0) }
+        let sections = NewContactsPickerView.groupedContacts(contacts, searchText: "")
+        XCTAssertEqual(sections.map(\.0), ["A", "E", "Z"])
+        XCTAssertEqual(sections.flatMap(\.1).map(\.displayName), ["andy", "Anne", "Élodie", "Zed"])
     }
 
     func testPickerSearchFiltersByNameCaseInsensitively() {

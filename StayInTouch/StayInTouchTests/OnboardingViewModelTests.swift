@@ -740,6 +740,14 @@ final class OnboardingViewModelTests: XCTestCase {
         )
     }
 
+    /// #591
+    func testPickerOrderIgnoresAccentsAndCase() {
+        let names = ["Zed", "andy", "Élodie", "Anne"]
+        sut.contacts = names.map { ContactSummary(identifier: $0, displayName: $0, initials: "") }
+        sut.selectedContactIds = Set(names)
+        XCTAssertEqual(sut.selectedContactsInPickerOrder.map(\.displayName), ["andy", "Anne", "Élodie", "Zed"])
+    }
+
     func testSetAllCadenceAppliesToEveryPerson() throws {
         selectSamplePeople()
         let weekly = try XCTUnwrap(cadenceRepo.cadences.first { $0.name == "Weekly" })

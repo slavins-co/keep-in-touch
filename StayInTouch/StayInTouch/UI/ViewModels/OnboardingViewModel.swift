@@ -178,14 +178,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         contacts
             .filter { selectedContactIds.contains($0.identifier) }
             .sorted { lhs, rhs in
-                let lhsKey = Self.pickerSectionKey(for: lhs.displayName)
-                let rhsKey = Self.pickerSectionKey(for: rhs.displayName)
-                if lhsKey != rhsKey {
-                    if lhsKey == "#" { return false }
-                    if rhsKey == "#" { return true }
-                    return lhsKey < rhsKey
-                }
-                return lhs.displayName < rhs.displayName
+                let lhsLetter = NameOrder.sectionLetter(for: lhs.displayName)
+                let rhsLetter = NameOrder.sectionLetter(for: rhs.displayName)
+                if lhsLetter != rhsLetter { return NameOrder.sectionPrecedes(lhsLetter, rhsLetter) }
+                return NameOrder.namePrecedes(lhs.displayName, rhs.displayName)
             }
     }
 
@@ -449,11 +445,6 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         // Picking real people ends the sample-data path, however it was reached.
         if newStep == .contactPicker { discardDemoData() }
         path.append(newStep)
-    }
-
-    private static func pickerSectionKey(for name: String) -> String {
-        let firstChar = name.prefix(1).uppercased()
-        return firstChar.rangeOfCharacter(from: CharacterSet.letters) != nil ? firstChar : "#"
     }
 
     /// Uses the same fallback as the rows, so "Set all" never reads "Mixed"

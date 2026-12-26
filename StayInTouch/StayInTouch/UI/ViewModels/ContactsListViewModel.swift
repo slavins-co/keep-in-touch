@@ -87,19 +87,13 @@ final class ContactsListViewModel: ObservableObject {
             }
         }
         let sorted = filtered.sorted {
-            $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+            NameOrder.namePrecedes($0.displayName, $1.displayName)
         }
 
-        let grouped = Dictionary(grouping: sorted) { person -> String in
-            let first = person.displayName.prefix(1).uppercased()
-            return first.rangeOfCharacter(from: .letters) != nil ? first : "#"
-        }
+        let grouped = Dictionary(grouping: sorted) { NameOrder.sectionLetter(for: $0.displayName) }
         let newSections = grouped
             // "#" after Z, as in the Add Contacts picker and Contacts.
-            .sorted { lhs, rhs in
-                if (lhs.key == "#") != (rhs.key == "#") { return rhs.key == "#" }
-                return lhs.key < rhs.key
-            }
+            .sorted { NameOrder.sectionPrecedes($0.key, $1.key) }
             .map { ContactsSection(letter: $0.key, people: $0.value) }
         return (sorted, newSections)
     }
