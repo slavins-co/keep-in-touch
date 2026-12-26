@@ -182,7 +182,7 @@ Source: `UI/ViewModels/SettingsViewModel.swift:257-261,293-304`, `Data/CoreData/
 - Export writes JSON version 3 (cadences, groups, and people with everything they have, including touch events), or two CSVs (contacts, history). What stays out of the JSON, and why: `tasks/plans/2026-12-23-546-spec.md` (#546).
 - JSON import:
   - merges cadences and groups by name; on a match the file's settings win only if the app's one was never edited (`modifiedAt == createdAt`), and a default chosen in the file comes back only if none was chosen here (#547);
-  - gives new people fresh UUIDs, and matches existing people only by internal UUID or the user's resolution;
+  - gives new people fresh UUIDs, and matches each existing person to one entry in the file at most: by internal UUID, then as someone an earlier import restored (same name and creation date), then by a Contacts card or name only they have, or the user's resolution; afterwards links a new person to the one Contacts card with their name only when nobody else has it or matches it (#567);
   - never trusts a `cnIdentifier` from the file;
   - de-duplicates events by person + day + method + notes, with fresh event UUIDs;
   - for someone already in the app, never clears a value, keeps the newer last contact, and fills in notes, snooze, due date and reminder settings only where they are empty (#546);
