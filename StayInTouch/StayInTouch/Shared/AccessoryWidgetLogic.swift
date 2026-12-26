@@ -208,7 +208,8 @@ enum AccessoryWidgetLogic {
     }
 
     /// Where a tap on the inline label goes: the person when only one is due,
-    /// the list when the label counts several, as on the other widgets (I49, #603).
+    /// the list when several are, as on the other widgets (I49, #603). The label
+    /// counts past due only, so "1 past due" opens the list if others are coming up.
     static func inlineTapURL(snapshot: WidgetDataProvider.Snapshot) -> URL {
         if let featured = snapshot.featured.first, snapshot.overdueCount + snapshot.dueSoonCount == 1 {
             return DeepLinkRoute.person(featured.id).url()

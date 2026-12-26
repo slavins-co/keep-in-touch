@@ -46,8 +46,8 @@ final class AppLogger {
     }
 
     /// The error's domain and code. Its own description stays private: a system
-    /// error can name a file. A `RepositoryError` always has the same code, so
-    /// it is named by the error it wraps.
+    /// error can name a file. A `RepositoryError`'s code says only save or
+    /// delete, so it is named by its entity and the error it wraps.
     static func publicSummary(of error: Error) -> String {
         switch error {
         case RepositoryError.saveFailed(let entity, let underlying):
