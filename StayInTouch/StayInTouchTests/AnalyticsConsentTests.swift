@@ -210,8 +210,8 @@ final class AnalyticsConsentTests: XCTestCase {
 
     // MARK: - Settings
 
-    func testSettingsSwitch_worksBothWaysAndCountsAsAnAnswer() {
-        let settings = SettingsViewModel(
+    private func makeSettingsViewModel() -> SettingsViewModel {
+        SettingsViewModel(
             coreDataStack: CoreDataStack.make(inMemory: true, shouldSeedDefaults: false),
             settingsRepository: settingsRepo,
             cadenceRepository: MockCadenceRepository(),
@@ -220,6 +220,20 @@ final class AnalyticsConsentTests: XCTestCase {
             touchEventRepository: MockTouchEventRepository(),
             notificationCenter: MockUserNotificationCenter()
         )
+    }
+
+    func testSettingsSwitch_yesThatCannotBeSaved_startsNothing() {
+        let settings = makeSettingsViewModel()
+        settingsRepo.saveError = NSError(domain: "test", code: 1)
+
+        settings.setAnalyticsEnabled(true)
+
+        XCTAssertEqual(spy.initializeCount, 0)
+        XCTAssertEqual(spy.signals, [])
+    }
+
+    func testSettingsSwitch_worksBothWaysAndCountsAsAnAnswer() {
+        let settings = makeSettingsViewModel()
 
         settings.setAnalyticsEnabled(true)
         XCTAssertEqual(settingsRepo.settings?.analyticsEnabled, true)

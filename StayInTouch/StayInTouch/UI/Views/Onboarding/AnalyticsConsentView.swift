@@ -15,7 +15,7 @@ struct AnalyticsConsentView: View {
         OnboardingStepLayout(
             title: "Share anonymous usage stats?",
             message: "Which features you use and how often. Never names, contacts or notes.",
-            footnote: "Your device model, iOS version, language and a scrambled install ID go with them. Change this anytime in Settings."
+            footnote: "Sent with device and app details, such as model, language and time zone, and a scrambled install ID. Change this anytime in Settings."
         ) {
             OnboardingStepStamp()
         } primary: {

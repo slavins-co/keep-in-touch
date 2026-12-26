@@ -3,6 +3,7 @@
 //  KeepInTouch
 //
 
+import CryptoKit
 import Foundation
 import TelemetryDeck
 
@@ -13,8 +14,8 @@ protocol AnalyticsClient: Sendable {
     func initialize(appID: String)
     func terminate()
     func signal(_ name: String, parameters: [String: String])
-    /// Deletes signals an earlier launch recorded but didn't send.
-    func discardUnsentSignals()
+    /// Deletes what earlier launches left on disk: unsent signals and usage history.
+    func discardStoredData()
 }
 
 extension AnalyticsClient {
@@ -46,13 +47,22 @@ struct TelemetryDeckClient: AnalyticsClient {
     /// call to clear them, so check the name when updating the SDK.
     static let unsentSignalsURL = URL.cachesDirectory.appending(path: "telemetrysignalcache")
 
-    func discardUnsentSignals() {
+    /// TelemetryDeck 2.x keeps its usage history here (`TelemetryDeck.customDefaults`):
+    /// first day, days used, sessions. It adds them to every signal, so left in
+    /// place a later yes would send them. Check this name too when updating the SDK.
+    static let historySuiteName: String = {
+        let hash = SHA256.hash(data: Data(AnalyticsService.appID.utf8))
+        return "com.telemetrydeck." + hash.map { String(format: "%02x", $0) }.joined().suffix(12)
+    }()
+
+    func discardStoredData() {
         try? FileManager.default.removeItem(at: Self.unsentSignalsURL)
+        UserDefaults.standard.removePersistentDomain(forName: Self.historySuiteName)
     }
 }
 
 enum AnalyticsService {
-    private static let appID = "C41D550D-50EA-40BC-9605-584654EE2D5B"
+    fileprivate static let appID = "C41D550D-50EA-40BC-9605-584654EE2D5B"
     private static let lock = NSLock()
     // Guarded by `lock` on every access, so concurrent access is serialized.
     // `nonisolated(unsafe)` documents that the synchronization is manual
@@ -87,14 +97,14 @@ enum AnalyticsService {
     }
 
     /// Reads the stored setting first; starts the SDK only when analytics is on
-    /// and allowed. When it is off, signals left on disk go too: a version that
-    /// never asked may have saved them, and a later yes must not send them (#570).
+    /// and allowed. When it is off, what the SDK left on disk goes too: a version
+    /// that never asked may have saved it, and a later yes must not send it (#570).
     static func initialize() {
         lock.withLock {
             guard !_isInitialized else { return }
             _isEnabled = storedEnabled()
             _isInitialized = true
-            if !_isEnabled, !isSuppressed { client.discardUnsentSignals() }
+            if !_isEnabled, !isSuppressed { client.discardStoredData() }
             startSDKIfNeeded()
         }
     }

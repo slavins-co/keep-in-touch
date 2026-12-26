@@ -296,8 +296,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     func setAnalyticsEnabled(_ enabled: Bool) {
         settings.analyticsEnabled = enabled
         settings.analyticsAnswered = true
-        save()
-        AnalyticsService.updateEnabled(enabled)
+        // As in onboarding, only a yes that was saved starts analytics (#570).
+        let saved = save()
+        AnalyticsService.updateEnabled(enabled && saved)
         AnalyticsService.track("settings.analytics.toggled", parameters: ["enabled": String(enabled)])
     }
 
@@ -578,14 +579,17 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     // MARK: - Private
 
-    private func save() {
+    /// False when nothing was stored.
+    @discardableResult
+    private func save() -> Bool {
         // A toggle still waiting on the iOS permission prompt would put the
         // old settings back, finished onboarding included.
-        guard !isErased else { return }
-        handleRepositoryWrite("SettingsViewModel.save", fallback: .saveFailed("Settings")) {
+        guard !isErased else { return false }
+        let saved: Void? = handleRepositoryWrite("SettingsViewModel.save", fallback: .saveFailed("Settings")) {
             try settingsRepository.save(settings)
         }
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
+        return saved != nil
     }
 }
 

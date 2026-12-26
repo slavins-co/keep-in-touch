@@ -316,7 +316,7 @@ Plain, short and true. Sentence case everywhere, buttons included ("Log a connec
 | Contact picker, none in Contacts | "There is no one in Contacts yet. You can add people later." (2) | Under the new title "No one in Contacts yet": "You can add people later from Settings." (1; the old first sentence repeated the title) |
 
 - The Contacts permission step carries one footnote under its description, SF Pro footnote in `secondaryText`: "Phone numbers and emails are looked up only when you reach out." (Q4)
-- The usage stats step (#570) carries one too: "Your device model, iOS version, language and a scrambled install ID go with them. Change this anytime in Settings."
+- The usage stats step (#570) carries one too: "Sent with device and app details, such as model, language and time zone, and a scrambled install ID. Change this anytime in Settings."
 - The UI launch test passes on the Home tab button or the "Get started" button (I60; since #456, when Home lost its visible title).
 
 **Notifications (P33).** The same rules: no emoji, no "!", no em dashes, bodies under about 80 characters, and a body never repeats its title. The templates follow them since #449. Every template has a nameless version for hidden names (I41); the action title "Log Connection" and every identifier stay (I42, I59).

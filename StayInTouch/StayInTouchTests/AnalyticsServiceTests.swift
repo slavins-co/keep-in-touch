@@ -30,7 +30,7 @@ final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
 
     func initialize(appID: String) { lock.withLock { _initializeCount += 1 } }
     func terminate() { lock.withLock { _terminateCount += 1 } }
-    func discardUnsentSignals() { lock.withLock { _discardCount += 1 } }
+    func discardStoredData() { lock.withLock { _discardCount += 1 } }
     func signal(_ name: String, parameters: [String: String]) {
         lock.withLock {
             _signals.append(name)
@@ -133,11 +133,15 @@ final class AnalyticsServiceTests: XCTestCase {
         XCTAssertEqual(spy.discardCount, 0)
     }
 
-    func test_liveClient_deletesTheSDKsSavedSignals() throws {
+    func test_liveClient_deletesTheSDKsSavedSignalsAndHistory() throws {
         let url = TelemetryDeckClient.unsentSignalsURL
         try Data("[]".utf8).write(to: url)
-        TelemetryDeckClient().discardUnsentSignals()
+        XCTAssertEqual(TelemetryDeckClient.historySuiteName, "com.telemetrydeck.a653b5691cfc", "the SDK's name for this app")
+        let history = try XCTUnwrap(UserDefaults(suiteName: TelemetryDeckClient.historySuiteName))
+        history.set("2026-01-01", forKey: "firstSessionDate")
+        TelemetryDeckClient().discardStoredData()
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertNil(history.string(forKey: "firstSessionDate"), "sent with every signal after a later yes")
     }
 
     // MARK: - Opt-out (#398)
