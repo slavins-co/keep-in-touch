@@ -86,6 +86,20 @@ final class StoreEraserTests: XCTestCase {
         )
     }
 
+    /// Deleted starter groups stay deleted (#589), but an erase starts over.
+    func testErase_bringsBackStarterGroupsThatWereDeleted() throws {
+        for group in dependencies.groupRepository.fetchAll() {
+            try dependencies.groupRepository.delete(id: group.id)
+        }
+
+        try erase()
+
+        XCTAssertEqual(
+            dependencies.groupRepository.fetchAll().map(\.name).sorted(),
+            ["Family", "Friend", "Mentor", "Work"]
+        )
+    }
+
     func testErase_putsSettingsBackToANewInstall() throws {
         try fillStore()
 

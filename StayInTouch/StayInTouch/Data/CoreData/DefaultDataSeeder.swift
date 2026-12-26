@@ -15,13 +15,17 @@ final class DefaultDataSeeder: @unchecked Sendable {
         self.context = context
     }
 
+    /// Runs at every launch. No frequencies means a store that was never
+    /// seeded or was just erased, since the last one can't be deleted (I9).
+    /// Groups can all be deleted, so an empty list alone doesn't bring the
+    /// starters back (#589).
     func seedIfNeeded() throws {
         try context.performAndWait {
             let (cadenceCount, groupCount, settingsCount) = try seedCounts()
             if cadenceCount == 0 { seedDefaultCadences() }
-            if groupCount == 0 { seedDefaultGroups() }
+            if cadenceCount == 0 && groupCount == 0 { seedDefaultGroups() }
             if settingsCount == 0 { seedAppSettings() }
-            if cadenceCount == 0 || groupCount == 0 || settingsCount == 0 {
+            if cadenceCount == 0 || settingsCount == 0 {
                 try context.save()
             }
         }

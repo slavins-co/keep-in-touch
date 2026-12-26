@@ -151,6 +151,10 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
         // single sync point (audit E13, #317).
         cadencesById = Dictionary(uniqueKeysWithValues: cadences.map { ($0.id, $0) })
         groupsById = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, $0) })
+        // Nobody can match a deleted group or frequency, and the filter menu
+        // no longer lists it (#579).
+        if let id = selectedGroupId, groupsById[id] == nil { selectedGroupId = nil }
+        if let id = selectedCadenceId, cadencesById[id] == nil { selectedCadenceId = nil }
 
         // Row identity is the Person id, so a reload keeps the List's
         // scroll position (#382 removed the refreshToken rebuild).
