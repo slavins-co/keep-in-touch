@@ -18,6 +18,8 @@ struct BatchEditContext: Equatable {
     let notes: String
     let date: Date
     let timeOfDay: TimeOfDay?
+    /// Those people as they were before the batch (#576).
+    var priorClocks: [UUID: BulkLogTouchUseCase.Clock] = [:]
 
     var priorPersonIds: [UUID] { Array(priorEvents.keys) }
     var priorEventIds: [UUID] { priorEvents.values.map(\.id) }
@@ -30,7 +32,8 @@ struct BatchEditContext: Equatable {
         method: TouchMethod,
         notes: String?,
         date: Date,
-        timeOfDay: TimeOfDay?
+        timeOfDay: TimeOfDay?,
+        clocksBefore: [UUID: BulkLogTouchUseCase.Clock] = [:]
     ) -> BatchEditContext? {
         guard !events.isEmpty else { return nil }
         var priorEvents: [UUID: TouchEvent] = [:]
@@ -42,7 +45,8 @@ struct BatchEditContext: Equatable {
             method: method,
             notes: notes ?? "",
             date: date,
-            timeOfDay: timeOfDay
+            timeOfDay: timeOfDay,
+            priorClocks: clocksBefore
         )
     }
 }

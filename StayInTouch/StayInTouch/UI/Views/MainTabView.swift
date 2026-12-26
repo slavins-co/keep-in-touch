@@ -244,12 +244,12 @@ struct MainTabView: View {
             let skippedCount: Int
 
             if let editing {
-                // BATCH EDIT pass: delete prior events, write fresh events
-                // for the final selection, recompute lastTouch* for every
-                // person on either side of the delta.
+                // BATCH EDIT pass: take the prior log back, then log the
+                // final selection.
                 let result = try useCase.reconcile(
                     priorEventIds: editing.priorEventIds,
                     priorPersonIds: editing.priorPersonIds,
+                    priorClocks: editing.priorClocks,
                     finalPersonIds: finalPersonIds,
                     method: method,
                     notes: notes,
@@ -266,7 +266,8 @@ struct MainTabView: View {
                     method: method,
                     notes: notes,
                     date: date,
-                    timeOfDay: timeOfDay
+                    timeOfDay: timeOfDay,
+                    clocksBefore: result.clocksBefore
                 )
                 let n = result.writtenEvents.count
                 toastMessage = "Updated \(n) \(n == 1 ? "connection" : "connections")"
@@ -290,7 +291,8 @@ struct MainTabView: View {
                     method: method,
                     notes: notes,
                     date: date,
-                    timeOfDay: timeOfDay
+                    timeOfDay: timeOfDay,
+                    clocksBefore: result.clocksBefore
                 )
                 let n = result.touchEventsWritten
                 toastMessage = "Logged \(n) \(n == 1 ? "connection" : "connections")"

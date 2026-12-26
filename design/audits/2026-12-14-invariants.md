@@ -26,8 +26,8 @@ Source: `Domain/ValueObjects/TouchMethod.swift:10-24`, `Domain/ValueObjects/Time
 
 **I3. Editing and deleting touches.**
 - Editing can change method, notes and time of day, never the date. If the edited event is the newest in history, the headline method and notes follow.
-- Deleting needs a confirmation ("This can't be undone"). Afterwards the headline is recomputed from the remaining events: the newest wins, or all three fields go to nil.
-- A delete never restores a snooze or a custom due date.
+- Deleting needs a confirmation ("This can't be undone"). Afterwards the headline is recomputed from the remaining events: the newest wins, or all three fields go to nil. When the deleted event isn't the one that set `lastTouchAt`, the headline stays, so a fresh start survives (#576).
+- A delete never restores a snooze or a custom due date. Undo (I4) and "Forgot someone?" (I7) do.
 - History is ordered by calendar day (newest first), then time of day (Evening, Afternoon, Morning, none).
 
 Source: `UI/ViewModels/PersonDetailViewModel.swift:382-421,647-655`, `UseCases/BulkLogTouchUseCase.swift:269-282`, `UI/Views/PersonDetail/EditTouchModal.swift:22`, `UI/Views/PersonDetail/PersonDetailView.swift:351-353,365`.
@@ -35,7 +35,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:382-421,647-655`, `UseCases/B
 **I4. Quick actions log automatically, with Undo.**
 - Message, Call, FaceTime and Email open the system URL. Only when iOS accepts the URL does the app log a touch, dated now.
 - Method mapping: Call → Call, FaceTime → FaceTime, Email → Email, and iMessage, WhatsApp or Signal → Text.
-- The log arms an Undo that deletes exactly that touch.
+- The log arms an Undo that deletes exactly that touch and puts back the last touch, snooze and custom due date it replaced; a snooze or date chosen since wins (#576).
 - Several numbers or addresses bring up a picker.
 - An explicitly chosen messenger is remembered (iMessage is stored as nil). A remembered messenger that fails to open resets to iMessage.
 - Quick actions are disabled while the contact is unavailable.
@@ -62,7 +62,7 @@ Source: `UI/Views/MainTabView.swift:215-237`, `UseCases/BulkLogTouchUseCase.swif
 
 **I7. "Forgot someone?" edits the batch rather than adding to it.**
 - After a bulk commit, the toast offers "Forgot someone?". It re-enters select mode with the final people pre-selected and the form pre-filled.
-- The next commit deletes every event from the prior pass and writes fresh events for the final selection. It then recomputes the headline for everyone in prior ∪ final, without touching snooze or due date.
+- The next commit deletes every event from the prior pass and writes fresh events for the final selection. Everyone in the prior pass first goes back to how they were before it, snooze and due date included. The final selection is then logged as in I1, so someone added loses their snooze and due date like anyone else (#576).
 - A failed write restores the deleted events from a snapshot.
 - Leaving select mode by any route drops the batch context.
 - Recent groups store the final set, not the union.
@@ -167,7 +167,7 @@ Source: `UI/ViewModels/HomeViewModel.swift:120-133,174-207`, `UI/Views/Home/Home
   - the overdue share is at least 80%, 70% or 60% (for fewer than 10, fewer than 20, or 20+ people), or
   - the app hasn't been opened for 14 days or more.
 - A dismissal holds the prompt off for 30 days.
-- Accepting, or "reset all frequencies" in Settings, sets `lastTouchAt` = now for every tracked person, paused included, without writing touch events.
+- Accepting, or "reset all frequencies" in Settings, sets `lastTouchAt` = now for every tracked person, paused included, without writing touch events. It clears a custom due date of today or earlier and keeps a later one (#576).
 
 Source: `UseCases/FreshStartDetector.swift:39-85`, `UI/ViewModels/HomeViewModel.swift:309-349`, `UI/ViewModels/SettingsViewModel.swift:327-352`.
 
