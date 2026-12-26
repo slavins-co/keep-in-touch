@@ -51,9 +51,11 @@ extension Color {
         var blue: CGFloat = 0
         var alpha: CGFloat = 0
         uiColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        let r = Int(red * 255)
-        let g = Int(green * 255)
-        let b = Int(blue * 255)
-        return String(format: "#%02X%02X%02X", r, g, b)
+        // Vivid colors go outside 0...1, which hex can't hold (#590). Rounded,
+        // so a color read from hex is written back the same.
+        func channel(_ value: CGFloat) -> Int {
+            Int((min(max(value, 0), 1) * 255).rounded())
+        }
+        return String(format: "#%02X%02X%02X", channel(red), channel(green), channel(blue))
     }
 }
