@@ -48,7 +48,7 @@ struct ContactImportService {
         }
 
         let existing = Set(personRepository.fetchTracked(includePaused: true).compactMap { $0.cnIdentifier })
-        let newContacts = summaries.filter { !existing.contains($0.identifier) }
+        let newContacts = summaries.filter { $0.hasName && !existing.contains($0.identifier) }
 
         if newContacts.isEmpty {
             let status = CNContactStore.authorizationStatus(for: .contacts)

@@ -124,6 +124,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:181-201`, `Utilities/Helpers/
 **I15. Adding people from Contacts.**
 - Entry points: onboarding, Settings "Add from Contacts", the Home empty state, and the Contacts tab empty state (#458).
 - A contact that is already imported (same `cnIdentifier`) never becomes a second person.
+- A contact with no name isn't offered (#574).
 - Each new person gets a cadence (onboarding preselects Monthly; otherwise the default cadence) and a "last talked" seed:
 
   | Seed | Recorded as |
