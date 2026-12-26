@@ -44,38 +44,26 @@ final class UnlinkedContactTests: XCTestCase {
         )
     }
 
-    /// What the top of the person page says to VoiceOver, once the Contacts
-    /// lookup is over.
-    private func spokenLabels(_ detail: PersonDetailViewModel) async -> [String] {
-        await detail.refreshContactInfo()
-        let page = VStack {
-            PersonHeroSection(
-                viewModel: detail, onBirthdayEdit: {}, onResumePrompt: {}, onRemoveConfirm: {}, onLinkContact: {}
-            )
-            PersonQuickActionsBar(viewModel: detail, onQuickAction: { _ in }, onMessageWith: { _ in }, onFaceTime: {})
-        }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
-        window.rootViewController = UIHostingController(rootView: page)
-        window.isHidden = false
-        window.layoutIfNeeded()
-        defer { window.isHidden = true }
-        return labels(under: window)
-    }
-
-    private func labels(under object: NSObject) -> [String] {
-        if object.isAccessibilityElement { return [object.accessibilityLabel ?? ""] }
-        let children = (object.accessibilityElements as? [NSObject]) ?? (object as? UIView)?.subviews ?? []
-        return children.flatMap { labels(under: $0) }
+    /// How tall the top of the person page is. Not read through the
+    /// accessibility tree: that is empty on a fresh simulator, such as CI's.
+    private func heroHeight(_ detail: PersonDetailViewModel) -> CGFloat {
+        let hero = PersonHeroSection(
+            viewModel: detail, onBirthdayEdit: {}, onResumePrompt: {}, onRemoveConfirm: {}, onLinkContact: {}
+        )
+        return UIHostingController(rootView: hero).sizeThatFits(in: CGSize(width: 354, height: 5_000)).height
     }
 
     func testPersonWithoutALink_isOfferedOne() async throws {
-        let restored = TestFactory.makePerson(name: "Sample Person", cadenceId: cadence.id)
+        let restored = try makeDetail(TestFactory.makePerson(name: "Sample Person", cadenceId: cadence.id))
+        let linked = try makeDetail(
+            TestFactory.makePerson(name: "Sample Person", cadenceId: cadence.id, cnIdentifier: "card")
+        )
+        await restored.refreshContactInfo()
 
-        let labels = await spokenLabels(try makeDetail(restored))
-
-        XCTAssertTrue(labels.contains("Call, unavailable"), "The page was read: \(labels)")
-        XCTAssertTrue(labels.contains("Link to Contact"), "\(labels)")
-        XCTAssertFalse(labels.contains("No phone number or email in Contacts."), "Nobody looked in Contacts: \(labels)")
+        XCTAssertTrue(restored.needsContactLink)
+        XCTAssertFalse(linked.needsContactLink)
+        // The line and the button, a 44 pt target.
+        XCTAssertGreaterThan(heroHeight(restored), heroHeight(linked) + 44)
     }
 
     // MARK: - One card, one person (#572)
