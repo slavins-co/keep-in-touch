@@ -500,7 +500,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         if isPreview { return }
         // One card is one person (I15): the next sync would give both its name.
         if let other = personRepository.otherPerson(linkedTo: cnIdentifier, than: person.id) {
-            quickActionMessage = "Already linked to \(other.displayName)."
+            let name = other.shownName(showsNicknames: NicknameDisplayStore().showsNicknames)
+            quickActionMessage = "Already linked to \(name)."
             return
         }
         AnalyticsService.track("person.contactRelinked")
