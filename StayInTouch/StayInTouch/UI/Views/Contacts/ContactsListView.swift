@@ -221,7 +221,9 @@ struct ContactsListView: View {
         .selectModeAccessibility(isSelecting: isSelecting, isSelected: selectionCoordinator.contains(person.id))
         // Long press enters select mode with this person picked; the
         // "Select" action gives VoiceOver the same path.
-        .simultaneousGesture(
+        // High priority, so the lift does not also tap the row and take the
+        // person out again (#586).
+        .highPriorityGesture(
             LongPressGesture(minimumDuration: 0.4).onEnded { _ in
                 enterSelectMode(preselecting: person)
             }
