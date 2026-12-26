@@ -2,7 +2,8 @@
 //  ResumeAndFutureDateTests.swift
 //  KeepInTouchTests
 //
-//  #577: both resume screens record the same answer.
+//  #577: both resume screens record the same answer. #578: no connection is
+//  dated in the future, where it would stop real ones from counting.
 //
 
 import XCTest
@@ -91,5 +92,49 @@ final class ResumeAndFutureDateTests: XCTestCase {
             XCTAssertTrue(person.isPaused, screen)
             XCTAssertTrue(touches.events.isEmpty, screen)
         }
+    }
+
+    // MARK: - Future dates
+
+    func testAFutureResumeDate_isToday() throws {
+        try resumeOnBothScreens(days(30)) { person, screen in
+            XCTAssertLessThanOrEqual(try XCTUnwrap(person.lastTouchAt), Date(), screen)
+            XCTAssertTrue(touches.events.allSatisfy { $0.at <= Date() }, screen)
+        }
+    }
+
+    private func runShortcut(date: Date) async throws -> [TouchEvent] {
+        let mom = TestFactory.makePerson(name: "Mom")
+        let harness = IntentTestHarness(people: [mom])
+        defer { harness.tearDown() }
+        let intent = LogTouchIntent()
+        intent.person = PersonAppEntity(person: mom)
+        intent.method = .call
+        intent.notes = nil
+        intent.date = date
+        do { _ = try await intent.perform() } catch {
+            XCTAssertTrue(harness.touchRepo.savedEvents.isEmpty)
+            throw error
+        }
+        return harness.touchRepo.savedEvents
+    }
+
+    func testShortcut_refusesALaterDay() async {
+        do {
+            _ = try await runShortcut(date: days(1))
+            XCTFail("A connection tomorrow was logged")
+        } catch {}
+    }
+
+    func testShortcut_takesALaterTimeTodayAsNow() async throws {
+        let endOfToday = Calendar.current.startOfDay(for: days(1)).addingTimeInterval(-1)
+        let saved = try await runShortcut(date: endOfToday)
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(saved.first).at, Date())
+    }
+
+    func testShortcut_keepsAPastDate() async throws {
+        let saved = try await runShortcut(date: days(-2))
+        XCTAssertEqual(saved.map(\.at), [days(-2)])
     }
 }

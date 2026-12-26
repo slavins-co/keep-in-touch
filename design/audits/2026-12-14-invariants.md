@@ -379,7 +379,7 @@ Source: `Notifications/NotificationScheduler.swift:108-127`, `App/AppDelegate.sw
   - Contact: required
   - Method: default Text
   - Notes: optional, trimmed (blank → nil)
-  - Date: optional, defaults to now
+  - Date: optional, defaults to now. A later day is refused and asked for again; a later time today counts as now (#578)
 - Runs without opening the app and requires the device to be unlocked.
 - Same newest-wins rule as I1.
 - Replies "Logged \<phrase\> with \<name\>."

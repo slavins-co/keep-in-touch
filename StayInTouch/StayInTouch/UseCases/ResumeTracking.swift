@@ -20,20 +20,23 @@ enum ResumeTracking {
         resumed.modifiedAt = now
         guard let lastTouchAt else { return (resumed, nil) }
 
+        // The pickers stop at today. A later date would keep real connections
+        // from counting until it passed (#578).
+        let date = min(lastTouchAt, now)
         let touch = TouchEvent(
             id: UUID(),
             personId: person.id,
-            at: lastTouchAt,
+            at: date,
             method: .other,
             notes: "Resumed tracking",
             timeOfDay: nil,
             createdAt: now,
             modifiedAt: now
         )
-        resumed.lastTouchAt = lastTouchAt
+        resumed.lastTouchAt = date
         resumed.lastTouchMethod = touch.method
         resumed.lastTouchNotes = touch.notes
-        if lastTouchAt >= person.lastTouchAt ?? .distantPast {
+        if date >= person.lastTouchAt ?? .distantPast {
             resumed.snoozedUntil = nil
             resumed.customDueDate = nil
         }
