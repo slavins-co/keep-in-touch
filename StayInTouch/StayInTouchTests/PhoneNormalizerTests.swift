@@ -33,7 +33,7 @@ final class PhoneNormalizerTests: XCTestCase {
     func testPrependsUKDialingCodeWhenRegionIsGB() {
         XCTAssertEqual(
             PhoneNormalizer.normalize("020 7946 0958", defaultRegion: "GB"),
-            "4402079460958"
+            "442079460958"
         )
     }
 
@@ -67,5 +67,29 @@ final class PhoneNormalizerTests: XCTestCase {
             PhoneNormalizer.normalize("5551212", defaultRegion: nil),
             "5551212"
         )
+    }
+
+    // MARK: - Numbers saved without "+" (#585)
+
+    func testNumbersSavedTheUsualWayGetOneCountryCode() {
+        let table: [(raw: String, region: String, expected: String)] = [
+            ("1 (415) 555-1212", "US", "14155551212"),
+            ("011 44 7911 123456", "US", "447911123456"),
+            ("07911 123456", "GB", "447911123456"),
+            ("+44 (0)7911 123456", "GB", "447911123456"),
+            ("0044 7911 123456", "GB", "447911123456"),
+            ("0044 (0)7911 123456", "GB", "447911123456"),
+            ("0151 23456789", "DE", "4915123456789"),
+            ("06 12 34 56 78", "FR", "33612345678"),
+            ("0412 345 678", "AU", "61412345678"),
+        ]
+        for (raw, region, expected) in table {
+            XCTAssertEqual(PhoneNormalizer.normalize(raw, defaultRegion: region), expected, "\(raw) in \(region)")
+        }
+    }
+
+    func testItalyKeepsItsLeadingZero() {
+        XCTAssertEqual(PhoneNormalizer.normalize("06 1234 5678", defaultRegion: "IT"), "390612345678")
+        XCTAssertEqual(PhoneNormalizer.normalize("+39 (0)6 1234 5678", defaultRegion: "GB"), "390612345678")
     }
 }
