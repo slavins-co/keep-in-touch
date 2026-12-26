@@ -1,8 +1,8 @@
 # Privacy Policy for Keep In Touch
 
-**Last updated:** December 23, 2026
+**Last updated:** December 26, 2026
 
-Keep In Touch is a personal relationship reminder app. Your data stays on your device. There are no accounts, no ads, and no tracking.
+Keep In Touch is a personal relationship reminder app. Your contacts, notes, and history stay on your device. There are no accounts, no ads, and no tracking. The app sends anonymous usage analytics, which you can turn off.
 
 ## What stays on your device
 
@@ -14,7 +14,7 @@ The app stores this in a database on your device:
 
 Phone numbers and email addresses are not stored. When you tap to call, message, or email someone, the app looks the number or address up in your Contacts at that moment.
 
-The data is kept with iOS file protection (available once you have unlocked your device after a restart). It is not sent to us or to any server. The app has no cloud sync. If you use iCloud Backup, iOS may include the app's data in your device backup, which Apple manages.
+The data is kept with iOS file protection (available once you have unlocked your device after a restart). The app does not send it to us or to any server. The app has no cloud sync. If you use iCloud Backup, iOS may include the app's data in your device backup, which Apple manages.
 
 The database sits in a container shared between the app and its widgets, so widgets can show your reminders. Nothing leaves your device through widgets.
 
@@ -35,11 +35,11 @@ Reminders are local notifications made on your device. No push server is involve
 
 ## Anonymous usage analytics
 
-The app uses TelemetryDeck, a privacy-focused analytics service, to count how features are used. It sends:
+The app uses TelemetryDeck, a privacy-focused analytics service, to count how features are used. Analytics are on by default, subject to the age check under "Age and children". The app sends:
 
 - the name of an action, such as "app launched" or "data exported"
 - simple counts or categories, such as a number of items or an export format
-- an anonymous random ID for the installation
+- an ID for the installation, made from the identifier Apple gives an app maker's apps on your device and scrambled (hashed) before it is sent. It is not your Apple Account or advertising identifier
 - device and app details: app version and build, iOS version, device model, screen size, language, region and time zone, and accessibility display settings (such as text size or reduced motion)
 - usage patterns: when a session starts, how many sessions and days you have used the app, and how long sessions last
 - a timestamp
@@ -47,6 +47,8 @@ The app uses TelemetryDeck, a privacy-focused analytics service, to count how fe
 It never sends names, contacts, notes, birthdays, or anything you type. TelemetryDeck does not store IP addresses and does not use cookies. More information: https://telemetrydeck.com/privacy
 
 You can turn this off at any time in Settings > Data & Privacy > Anonymous Usage Analytics. When it is off, no analytics are sent.
+
+TelemetryDeck's documentation states no fixed retention period for this data. We can delete it by whole month, or all at once. We cannot delete the data of one person or one installation, because, TelemetryDeck says, a stored event cannot be linked back to a device. Parts of deleted data can remain in TelemetryDeck's backups for up to 3 months. Details: https://telemetrydeck.com/docs/guides/privacy-faq/
 
 Provider: TelemetryDeck GmbH, Von-der-Tann-Str. 54, 86159 Augsburg, Germany. For users in the European Union, this processing is based on Art. 6 para. 1 lit. b GDPR: reliable usage data is needed to provide and improve the app you use.
 
@@ -56,7 +58,7 @@ Keep In Touch Pro is an optional purchase handled entirely by Apple. We never se
 
 ## Exports
 
-If you export your data, the app creates a file (JSON or CSV) that includes names, birthdays, groups, touch history, and notes. The JSON file also includes nicknames, snoozes, due dates, and reminder and messenger settings, so it can be imported again. It never includes phone numbers or email addresses. You decide where it goes through the iOS share sheet. We never receive it.
+If you export your data, the app creates a file (JSON or CSV) that includes names, birthdays, groups, touch history, and notes. The JSON file also includes nicknames, snoozes, due dates, and reminder and messenger settings, so it can be imported again. It never includes phone numbers or email addresses. You decide where it goes through the iOS share sheet. The app never sends it to us.
 
 ## Deleting your data
 
@@ -64,11 +66,17 @@ Settings > Data & privacy > Erase all data removes the people, history, notes, g
 
 ## No tracking or ads
 
-The app has no advertising, does not sell or share your data, and does not track you across other apps or websites.
+The app has no advertising, does not sell your data or share it for advertising, and does not track you across other apps or websites.
 
-## Children
+## Age and children
 
-The app is not directed at children and collects no personal information from anyone.
+Some places have laws that require apps to check a user's age range. Where such a law applies (Texas today, and California from January 1, 2027), the app asks Apple for your age range each time it launches, through Apple's Declared Age Range API. Elsewhere it does not ask.
+
+- The age range is held in memory for that launch only. It is not stored, not added to analytics, and not sent to us or anyone else.
+- Anonymous usage analytics start only once the app knows that no such law applies to you or that you are 18 or older. If Apple reports that you are under 18, or a law applies and the app cannot get an answer, analytics stay off for that launch.
+- Nothing else in the app changes.
+
+The app is not directed at children. The app never sends your contacts or notes to us. The anonymous usage data described above is the only information about your use of the app that it sends to us, through TelemetryDeck.
 
 ## Changes
 
