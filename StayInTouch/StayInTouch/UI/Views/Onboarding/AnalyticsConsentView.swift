@@ -6,9 +6,8 @@
 import SwiftUI
 
 /// Asks once whether to share anonymous usage stats (#570). Both answers are
-/// the same button, so neither is suggested. They fill the layout's secondary
-/// slot: pinned at the bottom, or scrolling after the text at accessibility
-/// sizes, where two pinned buttons would cover it.
+/// the same button, pinned together, so neither is suggested. Their labels stay
+/// short enough for one line at the largest text size, or one would be bigger.
 struct AnalyticsConsentView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
@@ -19,13 +18,11 @@ struct AnalyticsConsentView: View {
             footnote: "Your device model, iOS version, language and a scrambled install ID go with them. Change this anytime in Settings."
         ) {
             OnboardingStepStamp()
-        } secondary: {
+        } primary: {
             VStack(spacing: DS.Spacing.sm) {
-                choice("Share usage stats", share: true)
+                choice("Share", share: true)
                 choice("Don't share", share: false)
             }
-        } primary: {
-            EmptyView()
         }
     }
 
