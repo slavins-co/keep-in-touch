@@ -13,9 +13,17 @@ struct LiveAgeSignalGateway: AgeSignalGateway {
     // `@concurrent`: `AgeRangeService` isn't Sendable, so it can't be used from
     // the main actor, and a slow system call must not block it.
     @concurrent func isAgeSignalRequired() async throws -> Bool {
-        // iOS 26.0 and 26.1 have no way to say whether a law applies.
-        guard #available(iOS 26.2, *) else { throw AgeRangeService.Error.notAvailable }
-        return try await AgeRangeService.shared.isEligibleForAgeFeatures
+        var eligible: AgeSignalRule.Check?
+        var rangeRequired: AgeSignalRule.Check?
+        if #available(iOS 26.2, *) {
+            eligible = { @concurrent in try await AgeRangeService.shared.isEligibleForAgeFeatures }
+        }
+        if #available(iOS 26.4, *) {
+            rangeRequired = { @concurrent in
+                try await AgeRangeService.shared.requiredRegulatoryFeatures.contains(.declaredAgeRangeRequired)
+            }
+        }
+        return try await AgeSignalRule.isRequired(eligible: eligible, rangeRequired: rangeRequired)
     }
 
     @concurrent func requestAgeRange() async throws -> (lower: Int?, upper: Int?)? {

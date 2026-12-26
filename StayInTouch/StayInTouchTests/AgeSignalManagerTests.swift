@@ -145,6 +145,53 @@ final class AgeSignalManagerTests: XCTestCase {
         XCTAssertEqual(state, .resolved(.adult))
     }
 
+    // MARK: - Which iOS can answer what
+
+    func test_rule_ios260_cannotSay() async {
+        await assertThrows { try await AgeSignalRule.isRequired(eligible: nil, rangeRequired: nil) }
+    }
+
+    func test_rule_ios262_goesByEligibility() async throws {
+        let yes = try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: nil)
+        XCTAssertTrue(yes)
+        let no = try await AgeSignalRule.isRequired(eligible: { false }, rangeRequired: nil)
+        XCTAssertFalse(no)
+        await assertThrows { try await AgeSignalRule.isRequired(eligible: { throw Failure() }, rangeRequired: nil) }
+    }
+
+    func test_rule_ios264_asksOnlyWhenTheRangeItselfIsRequired() async throws {
+        let required = try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: { true })
+        XCTAssertTrue(required)
+        let eligibleOnly = try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: { false })
+        XCTAssertFalse(eligibleOnly, "Eligible but the range isn't required: never ask")
+        let notEligible = try await AgeSignalRule.isRequired(eligible: { false }, rangeRequired: { throw Failure() })
+        XCTAssertFalse(notEligible, "The features aren't read where no law applies")
+        await assertThrows { try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: { throw Failure() }) }
+    }
+
+    /// Never "not required": an error or a stall reading the features is unknown.
+    func test_rule_errorOrTimeoutReadingFeatures_isUndetermined() async {
+        let stall = Self.stall
+        let features: [AgeSignalRule.Check] = [{ throw Failure() }, { await stall(); return false }]
+        for rangeRequired in features {
+            let gateway = FakeAgeSignalGateway(required: {
+                try await AgeSignalRule.isRequired(eligible: { true }, rangeRequired: rangeRequired)
+            })
+            let state = await resolve(gateway, timeout: .milliseconds(50))
+            XCTAssertEqual(state, .undetermined)
+            XCTAssertEqual(gateway.requestCount, 0)
+        }
+    }
+
+    private func assertThrows(
+        _ check: () async throws -> Bool, file: StaticString = #filePath, line: UInt = #line
+    ) async {
+        do {
+            let answer = try await check()
+            XCTFail("Answered \(answer)", file: file, line: line)
+        } catch {}
+    }
+
     // MARK: - Inactive scene
 
     /// A system alert or Control Center can cover the app as the eligibility
