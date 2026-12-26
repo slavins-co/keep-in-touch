@@ -76,7 +76,7 @@ Repository pattern: protocol in Domain, Core Data implementation in Data. UUID f
 
 ## Core Data Schema
 
-Current model version: **v11** (`Shared/StayInTouch.xcdatamodeld`; v1-v11 retained for lightweight migration). Entity names below are the **Core Data** names - see the naming quirk above for domain equivalents. This section mirrors the live `.xcdatamodel`; when adding attributes, update both.
+Current model version: **v12** (`Shared/StayInTouch.xcdatamodeld`; v1-v12 retained for lightweight migration). Entity names below are the **Core Data** names - see the naming quirk above for domain equivalents. This section mirrors the live `.xcdatamodel`; when adding attributes, update both.
 
 **Person** (domain `Person`) - `id: UUID`, `cnIdentifier: String?`, `displayName: String`, `nickname: String?`, `initials: String`, `avatarColor: String`, `groupId: UUID` (cadence FK), `tagIds: Transformable [UUID]` (domain `groupIds`), `lastTouchAt: Date?`, `lastTouchMethod: String?`, `lastTouchNotes: String?`, `nextTouchNotes: String?`, `isPaused: Bool`, `isTracked: Bool`, `notificationsMuted: Bool`, `customBreachTime: String?` (LocalTime JSON), `snoozedUntil: Date?`, `customDueDate: Date?`, `birthday: String?` (Birthday JSON), `birthdayNotificationsEnabled: Bool` (default YES), `groupAddedAt: Date?`, `contactUnavailable: Bool`, `isDemoData: Bool`, `createdAt: Date`, `modifiedAt: Date`, `sortOrder: Int64`, `preferredMessenger: String?`
 
@@ -86,7 +86,7 @@ Current model version: **v11** (`Shared/StayInTouch.xcdatamodeld`; v1-v11 retain
 
 **TouchEvent** - `id: UUID`, `personId: UUID`, `at: Date`, `method: String`, `notes: String?`, `timeOfDay: String?`, `createdAt: Date`, `modifiedAt: Date`
 
-**AppSettings** (singleton row) - `id: UUID`, `theme: String`, `notificationsEnabled: Bool`, `breachTimeOfDay: String` (LocalTime JSON), `digestEnabled: Bool`, `digestDay: String`, `digestTime: String` (LocalTime JSON), `notificationGrouping: String?`, `badgeCountShowDueSoon: Bool` (default NO), `dueSoonWindowDays: Int64`, `demoModeEnabled: Bool`, `analyticsEnabled: Bool` (default YES), `lastContactsSyncAt: Date?`, `onboardingCompleted: Bool`, `appVersion: String`, `hideContactNamesInNotifications: Bool` (default NO), `birthdayNotificationsEnabled: Bool` (default NO), `birthdayNotificationTime: String?` (LocalTime JSON), `birthdayIgnoreSnoozePause: Bool` (default YES), `tutorialCompleted: Bool` (default NO), `tutorialVersion: String?`, `lastSeenAppVersion: String?`, `isGrandfathered: Bool` (default NO, v11), `proStatusEvaluated: Bool` (default NO, v11)
+**AppSettings** (singleton row) - `id: UUID`, `theme: String`, `notificationsEnabled: Bool`, `breachTimeOfDay: String` (LocalTime JSON), `digestEnabled: Bool`, `digestDay: String`, `digestTime: String` (LocalTime JSON), `notificationGrouping: String?`, `badgeCountShowDueSoon: Bool` (default NO), `dueSoonWindowDays: Int64`, `demoModeEnabled: Bool`, `analyticsEnabled: Bool` (default NO), `analyticsAnswered: Bool` (default NO, v12), `lastContactsSyncAt: Date?`, `onboardingCompleted: Bool`, `appVersion: String`, `hideContactNamesInNotifications: Bool` (default NO), `birthdayNotificationsEnabled: Bool` (default NO), `birthdayNotificationTime: String?` (LocalTime JSON), `birthdayIgnoreSnoozePause: Bool` (default YES), `tutorialCompleted: Bool` (default NO), `tutorialVersion: String?`, `lastSeenAppVersion: String?`, `isGrandfathered: Bool` (default NO, v11), `proStatusEvaluated: Bool` (default NO, v11)
 
 ## Coding Conventions
 
@@ -139,7 +139,7 @@ Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotificatio
 ## Privacy
 
 - All user data local in Core Data (App Group container, `completeUntilFirstUserAuthentication` file protection). No cloud sync, no crash reporting.
-- Only network egress: **TelemetryDeck** anonymous analytics (signal names + enum/count parameters, no PII). Opt-out via `AppSettings.analyticsEnabled` (default on); declared in `PrivacyInfo.xcprivacy` (ProductInteraction / Analytics / not linked / no tracking).
+- Only network egress: **TelemetryDeck** anonymous analytics (signal names + enum/count parameters, no PII). Opt-in (#570): off until the person says yes, in onboarding or Settings (`AppSettings.analyticsEnabled` with `analyticsAnswered`); held until `AgeSignalManager` says no age signal is required or the person is 18 or over, and the age range is never stored or sent (#554); declared in `PrivacyInfo.xcprivacy` (ProductInteraction / Analytics / not linked / no tracking).
 - Contacts/Notifications: request once, graceful degradation if denied. Phone/email never persisted - fetched on demand via `cnIdentifier`.
 - Demo mode isolates fake data per-row via `isDemoData` flag (same store)
 

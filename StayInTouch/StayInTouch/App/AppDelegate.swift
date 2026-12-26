@@ -22,8 +22,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         AppDelegate.launchScheduledAt = Date()
+        // Only reads the stored choice, here on the main thread. The SDK starts once
+        // `AgeSignalManager` allows it (#554).
         AnalyticsService.initialize()
-        AnalyticsService.track("app.launched")
         ContactsChangeObserver.shared.start()
         NotificationScheduler.shared.startObserving()
         UNUserNotificationCenter.current().delegate = self

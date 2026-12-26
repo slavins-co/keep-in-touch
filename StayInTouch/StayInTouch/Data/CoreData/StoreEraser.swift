@@ -75,7 +75,7 @@ final class StoreEraser: @unchecked Sendable {
 
     /// New-install settings, except what an erase must not take or undo:
     /// Pro given to people who had the app before it was paid (recorded only
-    /// here), and the choice to turn analytics off.
+    /// here), and the answer about analytics, so it isn't asked again.
     static func resetSettings(from current: AppSettings) -> AppSettings {
         // Decide Pro first if it never was, or finishing onboarding again
         // would make a free user look like one of those people.
@@ -84,6 +84,7 @@ final class StoreEraser: @unchecked Sendable {
         settings.isGrandfathered = decided.isGrandfathered
         settings.proStatusEvaluated = decided.proStatusEvaluated
         settings.analyticsEnabled = current.analyticsEnabled
+        settings.analyticsAnswered = current.analyticsAnswered
         return settings
     }
 }

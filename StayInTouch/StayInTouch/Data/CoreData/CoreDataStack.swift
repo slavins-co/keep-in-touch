@@ -268,6 +268,14 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
         }
     }
 
+    /// Analytics were on by default before the app asked (#570). Whoever was
+    /// never asked goes to off, so the Settings switch shows what happens.
+    private static func turnOffUnansweredAnalytics(in repository: AppSettingsRepository) throws {
+        guard var settings = repository.fetch(), settings.analyticsEnabled, !settings.analyticsAnswered else { return }
+        settings.analyticsEnabled = false
+        try repository.save(settings)
+    }
+
     private func seedDefaultsIfNeeded() {
         guard shouldSeedDefaults else { return }
 
@@ -282,6 +290,7 @@ final class CoreDataStack: ObservableObject, @unchecked Sendable {
             // Group entitlement cache. See #351.
             let settingsRepository = CoreDataAppSettingsRepository(context: context)
             EntitlementBootstrap(settingsRepository: settingsRepository).run()
+            try Self.turnOffUnansweredAnalytics(in: settingsRepository)
         } catch {
             AppLogger.logError(error, category: AppLogger.coreData, context: "CoreDataStack.seedDefaults")
             AppLogger.logWarning("App will continue without default groups/tags. User can create them manually.", category: AppLogger.coreData)
