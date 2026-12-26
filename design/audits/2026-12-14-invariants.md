@@ -103,9 +103,9 @@ Source: `UI/Views/PersonDetail/PersonSettingsSection.swift:131-138,202-231`, `UI
 - Pausing is Pro; resuming is free.
 - Paused people are left out of Home, reminder notifications, widgets and the Overdue/Due-Soon intents.
 - They still count toward the free cap and still appear in the Contacts tab as "Paused".
-- Resuming asks "When did you last connect?" with Today, Pick Date or Skip. Today and Pick Date write a touch (method Other, notes "Resumed tracking") and set the headline directly, bypassing newest-wins.
+- Resuming asks "When did you last connect?" with Today, Pick Date or Skip. Today and Pick Date write a touch (method Other, notes "Resumed tracking") and set the headline directly, bypassing newest-wins. Resume on the person's page and in Settings > Paused do the same (#577). An answer at least as recent as the last touch also clears the snooze and custom due date.
 
-Source: `UI/ViewModels/PersonDetailViewModel.swift:210-217,294-322`, `UI/Views/PersonDetail/PersonDetailView.swift:346-350,364,391-392`, `UseCases/PersonStatusService.swift:66`, `UI/Views/Home/ContactRowStatus.swift:34-36`, `Shared/ProConfig.swift:16-20`.
+Source: `UI/ViewModels/PersonDetailViewModel.swift:210-217,294-322`, `UI/Views/PersonDetail/PersonDetailView.swift:346-350,364,391-392`, `UI/ViewModels/PausedContactsViewModel.swift`, `UseCases/ResumeTracking.swift`, `UseCases/PersonStatusService.swift:66`, `UI/Views/Home/ContactRowStatus.swift:34-36`, `Shared/ProConfig.swift:16-20`.
 
 **I13. Custom due date.**
 - Setting one is Pro, with a date of today or later. Clearing is free.
@@ -379,7 +379,7 @@ Source: `Notifications/NotificationScheduler.swift:108-127`, `App/AppDelegate.sw
   - Contact: required
   - Method: default Text
   - Notes: optional, trimmed (blank → nil)
-  - Date: optional, defaults to now
+  - Date: optional, defaults to now. A later day is refused and asked for again; a later time today counts as now (#578)
 - Runs without opening the app and requires the device to be unlocked.
 - Same newest-wins rule as I1.
 - Replies "Logged \<phrase\> with \<name\>."

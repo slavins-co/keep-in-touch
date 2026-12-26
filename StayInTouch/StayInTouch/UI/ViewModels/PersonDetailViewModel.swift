@@ -350,31 +350,16 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
     func resumeAndUpdateLastTouch(date: Date?) {
         if isPreview || isRemoved { return }
-        var updated = personRepository.latest(person)
-        updated.isPaused = false
-        updated.modifiedAt = Date()
-
-        if let date {
-            let touch = TouchEvent(
-                id: UUID(),
-                personId: person.id,
-                at: date,
-                method: .other,
-                notes: "Resumed tracking",
-                timeOfDay: nil,
-                createdAt: Date(),
-                modifiedAt: Date()
-            )
-            handleRepositoryWrite("PersonDetailViewModel.resumeAndUpdateLastTouch", fallback: .saveFailed("PersonDetail")) {
+        let (updated, touch) = ResumeTracking.resumed(personRepository.latest(person), lastTouchAt: date)
+        if let touch {
+            let saved: Void? = handleRepositoryWrite("PersonDetailViewModel.resumeAndUpdateLastTouch", fallback: .saveFailed("PersonDetail")) {
                 try touchRepository.save(touch)
             }
-
-            updated.lastTouchAt = date
-            updated.lastTouchMethod = .other
-            updated.lastTouchNotes = "Resumed tracking"
+            guard saved != nil else { return }
         }
-
         savePerson(updated)
+        // Still paused, so a retry must not find this connection.
+        if person.isPaused, let touch { try? touchRepository.delete(id: touch.id) }
         touchEvents = fetchSortedEvents()
     }
 
