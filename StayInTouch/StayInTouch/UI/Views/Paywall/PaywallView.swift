@@ -172,14 +172,17 @@ private struct PaywallPurchaseBlock: View {
                     .foregroundStyle(DS.Colors.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilitySortPriority(2)
             }
 
             primaryButton
 
             // At accessibility sizes the line leads the scrolling content
             // instead: pinned, it would fill the screen.
+            // VoiceOver reads it before the button, so it's heard before buying.
             if !dynamicTypeSize.isAccessibilitySize {
                 PaywallLicenseLink()
+                    .accessibilitySortPriority(1)
             }
 
             Text("One-time purchase. No subscription.")
@@ -188,6 +191,7 @@ private struct PaywallPurchaseBlock: View {
 
             restoreButton
         }
+        .accessibilityElement(children: .contain)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, DS.Spacing.xxl)
         .padding(.top, DS.Spacing.sm)
