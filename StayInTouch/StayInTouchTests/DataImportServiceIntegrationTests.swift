@@ -550,4 +550,69 @@ final class DataImportServiceIntegrationTests: XCTestCase {
         try await importBackup(backup.file)
         assertTwoJohns("After importing the same file again")
     }
+
+    /// Monthly John has nothing in the history but, at most, the connection
+    /// onboarding logged for both. He must not be taken for Daily John, who
+    /// comes first in the file.
+    private func assertRemainingJohnKeepsHisRecord(sharedConnection: Bool, line: UInt = #line) async throws {
+        let cadences = [
+            TestFactory.makeCadence(name: "Daily", frequencyDays: 1),
+            TestFactory.makeCadence(name: "Monthly", frequencyDays: 30)
+        ]
+        try cadenceRepo.batchSave(cadences)
+        var johns = cadences.map { TestFactory.makePerson(name: "John Smith", cadenceId: $0.id) }
+        for index in johns.indices {
+            johns[index].createdAt = Date(timeIntervalSince1970: 1_700_000_000)
+            johns[index].sortOrder = index
+        }
+        try personRepo.batchSave(johns)
+        let dayAgo = Date().addingTimeInterval(-86_400)
+        var events = [TestFactory.makeTouchEvent(personId: johns[0].id, at: dayAgo, method: .text, notes: "Daily John")]
+        if sharedConnection {
+            events += johns.map { TestFactory.makeTouchEvent(personId: $0.id, at: dayAgo, method: .other, notes: nil) }
+        }
+        try touchRepo.batchSave(events)
+        let exporter = DataExportService(
+            personRepository: personRepo, cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo, touchEventRepository: touchRepo
+        )
+        let file = try XCTUnwrap(exporter.exportJSON().first)
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+
+        for john in johns { try personRepo.delete(id: john.id) }
+        try await importBackup(file)
+        let daily = try XCTUnwrap(personRepo.fetchAll().first { $0.cadenceId == cadences[0].id })
+        let monthly = try XCTUnwrap(personRepo.fetchAll().first { $0.cadenceId == cadences[1].id })
+        try personRepo.delete(id: daily.id)
+        try await importBackup(file)
+
+        XCTAssertEqual(personRepo.fetchAll().count, 2, line: line)
+        XCTAssertEqual(personRepo.fetch(id: monthly.id)?.cadenceId, cadences[1].id, line: line)
+        XCTAssertEqual(touchRepo.fetchAll(for: monthly.id).compactMap(\.notes), [], line: line)
+    }
+
+    func testSameName_addedTogether_remainingOneHasNoHistory_isUntouched() async throws {
+        try await assertRemainingJohnKeepsHisRecord(sharedConnection: false)
+    }
+
+    func testSameName_addedTogether_withTheSameFirstConnection_isUntouched() async throws {
+        try await assertRemainingJohnKeepsHisRecord(sharedConnection: true)
+    }
+
+    func testContactCard_isNotSharedByTwoPeople() {
+        let ids = (0..<4).map { _ in UUID() }
+        let results = DataImportService.withoutSharedCards([
+            .matched(personId: ids[0], displayName: "John Smith", cnIdentifier: "namesake"),
+            .matched(personId: ids[1], displayName: "Ann Lee", cnIdentifier: "twice"),
+            .matched(personId: ids[2], displayName: "Ann Lee", cnIdentifier: "twice"),
+            .matched(personId: ids[3], displayName: "Bob", cnIdentifier: "free")
+        ], linked: ["namesake"])
+
+        let matched = results.compactMap { result -> UUID? in
+            if case .matched(let personId, _, _) = result { return personId }
+            return nil
+        }
+        XCTAssertEqual(results.count, 4, "Nobody is dropped")
+        XCTAssertEqual(matched, [ids[3]])
+    }
 }

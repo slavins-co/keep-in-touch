@@ -190,6 +190,7 @@ struct DataImportService {
         let restoredIds = Self.matchRestored(
             importedPeople.filter { existingById[$0.id] == nil },
             to: allExistingPeople.filter { $0.isTracked && !takenIds.contains($0.id) },
+            cadenceIdMap: cadenceIdMap,
             history: touchEventRepository.fetchAll(for:)
         )
         takenIds.formUnion(restoredIds.values)
@@ -592,11 +593,13 @@ struct DataImportService {
     }
 
     /// People an earlier import restored: they got a new id, but kept the name
-    /// and the creation date. Namesakes added together share both, so those
-    /// with the most history in common pair first, and those with none only
-    /// when there are as many here as in the file. Returns file id → app id.
+    /// and the creation date. Namesakes added together share both, so the best
+    /// fit pairs first: the most history in common, then the least of the
+    /// file's history missing here (onboarding can log the same connection for
+    /// both), then the same frequency. Someone with no history in common pairs
+    /// only when the file has an entry for everyone here. Returns file id → app id.
     private static func matchRestored(
-        _ entries: [ExportPerson], to people: [Person], history: (UUID) -> [TouchEvent]
+        _ entries: [ExportPerson], to people: [Person], cadenceIdMap: [UUID: UUID], history: (UUID) -> [TouchEvent]
     ) -> [UUID: UUID] {
         // The file drops fractions of a second.
         func second(_ date: Date) -> Int { Int(date.timeIntervalSince1970.rounded(.down)) }
@@ -604,21 +607,23 @@ struct DataImportService {
         func mark(_ at: Date, _ method: String, _ notes: String?) -> String { "\(second(at))-\(method)-\(notes ?? "")" }
 
         let peopleByKey = Dictionary(grouping: people, by: { key($0.displayName, $0.createdAt) })
-        var pairs: [(entry: UUID, person: UUID, shared: Int)] = []
+        var pairs: [(entry: UUID, person: UUID, fit: (Int, Int, Int))] = []
         for (key, namesakes) in Dictionary(grouping: entries, by: { key($0.displayName, $0.createdAt) }) {
             guard let candidates = peopleByKey[key] else { continue }
             for person in candidates {
                 let here = Set(history(person.id).map { mark($0.at, $0.method.rawValue, $0.notes) })
                 for entry in namesakes {
-                    let shared = (entry.touchEvents ?? []).filter { here.contains(mark($0.at, $0.method, $0.notes)) }.count
-                    guard shared > 0 || candidates.count == namesakes.count else { continue }
-                    pairs.append((entry.id, person.id, shared))
+                    let events = entry.touchEvents ?? []
+                    let shared = events.filter { here.contains(mark($0.at, $0.method, $0.notes)) }.count
+                    guard shared > 0 || candidates.count <= namesakes.count else { continue }
+                    let sameFrequency = entry.cadenceId.flatMap { cadenceIdMap[$0] } == person.cadenceId
+                    pairs.append((entry.id, person.id, (shared, shared - events.count, sameFrequency ? 1 : 0)))
                 }
             }
         }
         var result: [UUID: UUID] = [:]
         var taken: Set<UUID> = []
-        for pair in pairs.sorted(by: { $0.shared > $1.shared })
+        for pair in pairs.sorted(by: { $0.fit > $1.fit })
         where result[pair.entry] == nil && !taken.contains(pair.person) {
             result[pair.entry] = pair.person
             taken.insert(pair.person)
@@ -639,13 +644,28 @@ struct DataImportService {
             return []
         }
 
+        let linkedCards = Set(personRepository.fetchAll().compactMap(\.cnIdentifier))
         return await Task.detached { () -> [ContactsFetcher.ContactMatchResult] in
             do {
-                return try ContactsFetcher.matchByDisplayName(people: people)
+                return Self.withoutSharedCards(try ContactsFetcher.matchByDisplayName(people: people), linked: linkedCards)
             } catch {
                 AppLogger.logError(error, category: AppLogger.contacts, context: "fetchContactMatches")
                 return []
             }
         }.value
+    }
+
+    /// A Contacts card belongs to one person. When a namesake already has it,
+    /// or two imported people match it, nobody gets it and the user links by hand.
+    static func withoutSharedCards(
+        _ results: [ContactsFetcher.ContactMatchResult], linked: Set<String>
+    ) -> [ContactsFetcher.ContactMatchResult] {
+        var uses: [String: Int] = [:]
+        for case .matched(_, _, let card) in results { uses[card, default: 0] += 1 }
+        return results.map { result in
+            guard case .matched(let personId, let displayName, let card) = result,
+                  linked.contains(card) || uses[card, default: 0] > 1 else { return result }
+            return .noMatch(personId: personId, displayName: displayName)
+        }
     }
 }
