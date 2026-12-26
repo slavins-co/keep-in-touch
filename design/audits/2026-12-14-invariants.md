@@ -137,6 +137,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:181-201`, `Utilities/Helpers/
 
 - A seed writes a touch with method Other at that date.
 - "Can't remember" people get first due dates spread across one cadence period starting tomorrow, so nobody is overdue on day 0.
+- If nobody could be saved, "Couldn't save changes. Please try again." shows; the "Imported N contacts" toast, the "Last synced" date and the list stay as they were (#575).
 
 Source: `UseCases/ContactImportService.swift:69-189`, `Domain/ValueObjects/LastTouchOption.swift:8-32`, `UI/ViewModels/OnboardingViewModel.swift:467-473`.
 
@@ -186,7 +187,9 @@ Source: `UI/ViewModels/SettingsViewModel.swift:257-261,293-304`, `Data/CoreData/
   - never trusts a `cnIdentifier` from the file;
   - de-duplicates events by person + day + method + notes, with fresh event UUIDs;
   - for someone already in the app, never clears a value, keeps the newer last contact, and fills in notes, snooze, due date and reminder settings only where they are empty (#546);
-  - still reads the legacy keys `groupId`, `groupName`, `tagIds` and `tagNames`.
+  - still reads the legacy keys `groupId`, `groupName`, `tagIds` and `tagNames`;
+  - counts only what was saved, and after any failed save shows "Import failed", never "Import complete" or the success toast and haptic; without the people it saves no history (#575).
+- An export that can't be written in full (both files, for CSV) shows an error toast and no share sheet, and leaves no file behind (#575).
 
 Source: `UseCases/DataExportService.swift:31-139`, `UseCases/ExportModels.swift:127-176`, `UseCases/DataImportService.swift:23-28,107-114,309-460`, `UI/Views/Settings/DataSettingsView.swift:166-174`.
 

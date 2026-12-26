@@ -369,6 +369,8 @@ struct ImportResult {
     /// Created, or given the file's settings (#547)
     let cadencesCreated: Int
     let groupsCreated: Int
+    /// Something in the file wasn't saved, so this isn't a finished import (#575).
+    var saveFailed = false
 
     /// P39: the success haptic plays only when the import wrote something.
     var importedAnything: Bool {

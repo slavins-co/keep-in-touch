@@ -66,7 +66,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         avatarStyleStore: AvatarStyleStore = AvatarStyleStore(),
         nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore(),
         eraseAll: (@MainActor () async throws -> Void)? = nil,
-        writeActivity: StoreWriteActivity = .shared
+        writeActivity: StoreWriteActivity = .shared,
+        exportFolder: URL = FileManager.default.temporaryDirectory
     ) {
         self.writeActivity = writeActivity
         self.eraseAll = eraseAll ?? { try await EraseAllDataUseCase.live(stack: coreDataStack).execute() }
@@ -86,7 +87,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             personRepository: personRepository,
             cadenceRepository: cadenceRepository,
             groupRepository: groupRepository,
-            touchEventRepository: touchEventRepository
+            touchEventRepository: touchEventRepository,
+            folder: exportFolder
         )
         self.importService = DataImportService(
             personRepository: personRepository,
@@ -403,12 +405,17 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     // MARK: - Data Export (delegates to DataExportService)
 
+    static let exportFailure = "Couldn't make the export. Free up some storage and try again."
+
+    /// Empty when the export couldn't be written; the error toast is already up.
     func exportContacts(format: ExportFormat = .json) -> [URL] {
         let urls: [URL] = switch format {
         case .json: exportService.exportJSON()
         case .csv: exportService.exportCSV()
         }
-        if !urls.isEmpty {
+        if urls.isEmpty {
+            ToastCenter.shared.showError(AppError(message: Self.exportFailure))
+        } else {
             AnalyticsService.track("data.exported", parameters: ["format": format.rawValue])
         }
         return urls
@@ -422,7 +429,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func executeImport(_ preview: ImportPreview) async -> ImportResult {
         let result = await importService.executeImport(preview)
-        AnalyticsService.track("data.imported", parameters: ["count": "\(result.importedPeople.count)"])
+        if !result.saveFailed {
+            AnalyticsService.track("data.imported", parameters: ["count": "\(result.importedPeople.count)"])
+        }
         load()
         NotificationCenter.default.post(name: .personDidChange, object: nil)
         return result
@@ -550,12 +559,15 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         return fetchResult.contacts.count
     }
 
-    func importSelectedContacts(_ summaries: [ContactSummary]) async {
+    @discardableResult
+    func importSelectedContacts(_ summaries: [ContactSummary]) async -> Bool {
         await importSelectedContacts(summaries, groupAssignments: [:])
     }
 
-    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID], lastTouchSelections: [String: LastTouchOption] = [:]) async {
-        guard !summaries.isEmpty else { return }
+    /// Returns `false`, with the error toast up, when nobody could be saved.
+    @discardableResult
+    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID], lastTouchSelections: [String: LastTouchOption] = [:]) async -> Bool {
+        guard !summaries.isEmpty else { return true }
         isImporting = true
         writeActivity.begin()
         defer {
@@ -563,7 +575,12 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             writeActivity.end()
         }
 
-        await contactImportService.importSelectedContacts(summaries, groupAssignments: groupAssignments, lastTouchSelections: lastTouchSelections)
+        guard await contactImportService.importSelectedContacts(
+            summaries, groupAssignments: groupAssignments, lastTouchSelections: lastTouchSelections
+        ) else {
+            ToastCenter.shared.showError(.saveFailed("Contacts"))
+            return false
+        }
 
         pendingNewContacts = pendingNewContacts.filter { existing in
             !summaries.contains(where: { $0.identifier == existing.identifier })
@@ -576,6 +593,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         save()
         load()
         NotificationCenter.default.post(name: .contactsDidSync, object: nil)
+        return true
     }
 
     // MARK: - Private

@@ -69,6 +69,25 @@ final class SettingsViewModelTests: XCTestCase {
         cleanupURLs(urls)
     }
 
+    /// It closed without a word (#575).
+    func testExport_saysSoWhenNothingCanBeWritten() {
+        sut = SettingsViewModel(
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            exportFolder: FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID().uuidString)")
+        )
+        defer { ToastCenter.shared.reset() }
+
+        for format in ExportFormat.allCases {
+            ToastCenter.shared.reset()
+            XCTAssertTrue(sut.exportContacts(format: format).isEmpty)
+            XCTAssertEqual(ToastCenter.shared.current?.message, SettingsViewModel.exportFailure)
+        }
+    }
+
     func testExportEmptyContactsReturnsEmptyArray() throws {
         let urls = sut.exportContacts()
         XCTAssertEqual(urls.count, 1)
@@ -967,7 +986,7 @@ final class SettingsViewModelTests: XCTestCase {
     /// Home, Contacts and Settings each import through their own view model.
     func testImport_reportsItselfToTheSharedActivity() async {
         let activity = StoreWriteActivity()
-        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
         let viewModel = SettingsViewModel(
             coreDataStack: stack,
             settingsRepository: settingsRepo,
@@ -1014,6 +1033,24 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertTrue(stored.hideContactNamesInNotifications)
         XCTAssertFalse(stored.analyticsEnabled)
         XCTAssertNotNil(stored.lastContactsSyncAt)
+    }
+
+    /// `sut`'s store has no frequency to give anyone, so nobody is saved (#575).
+    func testImport_saysSoWhenNobodyWasSaved() async {
+        let sample = ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")
+        sut.pendingNewContacts = [sample]
+        ToastCenter.shared.reset()
+        defer { ToastCenter.shared.reset() }
+        let synced = expectation(forNotification: .contactsDidSync, object: nil)
+        synced.isInverted = true
+
+        let saved = await sut.importSelectedContacts([sample])
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(ToastCenter.shared.current?.message, AppError.saveFailed("Contacts").message)
+        XCTAssertEqual(sut.pendingNewContacts.map(\.identifier), ["cn-1"])
+        XCTAssertNil(settingsRepo.settings?.lastContactsSyncAt)
+        await fulfillment(of: [synced], timeout: 0.1)
     }
 
     func testEraseAllData_saysSoWhenNothingWasRemoved() async {

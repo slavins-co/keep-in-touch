@@ -280,7 +280,7 @@ struct DataImportService {
     }
 
     func executeImport(_ preview: ImportPreview) async -> ImportResult {
-        let (importedNewPeople, updated) = await backgroundWorkScheduler.perform { scope -> ([(id: UUID, displayName: String)], (cadences: Int, groups: Int)) in
+        await backgroundWorkScheduler.perform { scope -> ImportResult in
             let peopleRepo = scope.personRepository
             let touchRepo = scope.touchEventRepository
             let cadenceRepo = scope.cadenceRepository
@@ -288,6 +288,11 @@ struct DataImportService {
 
             let now = Date()
             var importedNewPeople: [(id: UUID, displayName: String)] = []
+            // Only what was saved is counted, so nobody deletes a backup that
+            // didn't come back (#575).
+            var saveFailed = false
+            var cadencesCreated = preview.newCadences.count
+            var groupsCreated = preview.newGroups.count
 
             // 1. Create new cadences from import (batch save)
             let existingCadenceCount = cadenceRepo.fetchAll().count
@@ -311,6 +316,8 @@ struct DataImportService {
                     try cadenceRepo.batchSave(cadencesToSave)
                 } catch {
                     AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.cadences")
+                    saveFailed = true
+                    cadencesCreated = 0
                 }
             }
 
@@ -333,11 +340,16 @@ struct DataImportService {
                     try groupRepo.batchSave(groupsToSave)
                 } catch {
                     AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.groups")
+                    saveFailed = true
+                    groupsCreated = 0
                 }
             }
 
             // Give frequencies and groups nobody edited here the file's settings.
             let updated = Self.applyFileSettings(from: preview, cadences: cadenceRepo, groups: groupRepo)
+            if updated.failed { saveFailed = true }
+            cadencesCreated += updated.cadences
+            groupsCreated += updated.groups
 
             // 3. Refresh valid cadence and group IDs after creation
             let allCadences = cadenceRepo.fetchAll()
@@ -443,6 +455,11 @@ struct DataImportService {
                 try peopleRepo.batchSave(personsToSave)
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.people")
+                // No history either: it would belong to nobody.
+                return ImportResult(
+                    importedPeople: [], totalPeople: 0,
+                    cadencesCreated: cadencesCreated, groupsCreated: groupsCreated, saveFailed: true
+                )
             }
 
             // 6. Touch events — fresh UUIDs, map personId to actual saved IDs
@@ -496,6 +513,8 @@ struct DataImportService {
                     try touchRepo.batchSave(touchEventsToSave)
                 } catch {
                     AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.touchEvents")
+                    saveFailed = true
+                    mostRecentEvent = [:]
                 }
             }
 
@@ -518,19 +537,19 @@ struct DataImportService {
                         try peopleRepo.batchSave(denormUpdates)
                     } catch {
                         AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.denorm")
+                        saveFailed = true
                     }
                 }
             }
 
-            return (importedNewPeople, updated)
+            return ImportResult(
+                importedPeople: importedNewPeople,
+                totalPeople: preview.totalPeople,
+                cadencesCreated: cadencesCreated,
+                groupsCreated: groupsCreated,
+                saveFailed: saveFailed
+            )
         }
-
-        return ImportResult(
-            importedPeople: importedNewPeople,
-            totalPeople: preview.totalPeople,
-            cadencesCreated: preview.newCadences.count + updated.cadences,
-            groupsCreated: preview.newGroups.count + updated.groups
-        )
     }
 
     /// Starts from the stored rows, not the preview's, so nothing saved since
@@ -538,7 +557,7 @@ struct DataImportService {
     /// saved, so a failed save isn't reported as imported.
     private static func applyFileSettings(
         from preview: ImportPreview, cadences: CadenceRepository, groups: GroupRepository
-    ) -> (cadences: Int, groups: Int) {
+    ) -> (cadences: Int, groups: Int, failed: Bool) {
         let storedCadences = cadences.fetchAll()
         let defaultId = preview.chosenDefaultId.flatMap { id in storedCadences.first { $0.id == id }?.id }
         let changedCadences = storedCadences.compactMap { stored -> Cadence? in
@@ -550,19 +569,21 @@ struct DataImportService {
         let changedGroups = groups.fetchAll().compactMap { stored in
             preview.updatedGroups.first { preview.groupIdMap[$0.id] == stored.id }?.applied(to: stored)
         }
-        var saved = (cadences: 0, groups: 0)
+        var saved = (cadences: 0, groups: 0, failed: false)
         // Apart, so one failing doesn't stop the other.
         do {
             if !changedCadences.isEmpty { try cadences.batchSave(changedCadences) }
             saved.cadences = preview.updatedCadences.count
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings.cadences")
+            saved.failed = true
         }
         do {
             if !changedGroups.isEmpty { try groups.batchSave(changedGroups) }
             saved.groups = preview.updatedGroups.count
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings.groups")
+            saved.failed = true
         }
         return saved
     }
