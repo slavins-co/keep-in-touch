@@ -72,10 +72,10 @@ The app has no advertising, does not sell your data or share it for advertising,
 
 ## Age and children
 
-Some places have laws that require apps to check a user's age range. Each time it launches, the app asks iOS whether such a law applies to you. Where iOS says one does (for example, Texas today, and California from January 1, 2027), the app asks Apple for your age range, through Apple's Declared Age Range API. Otherwise it does not ask. iOS 26.0 and 26.1 cannot say whether a law applies, so on those versions the app does not ask and analytics stay off.
+Some places have laws that require apps to check a user's age range. Each time it launches, the app asks iOS whether an age range is required for you. Where iOS reports that one is (for example, in Texas today, and California from January 1, 2027), the app asks Apple for your age range, through Apple's Declared Age Range API. On iOS 26.2 and 26.3, it asks where iOS says age features apply to you. Otherwise it does not ask. iOS 26.0 and 26.1 cannot say whether a law applies, so on those versions the app does not ask and analytics stay off.
 
 - The age range is held in memory for that launch only. It is not stored, not added to analytics, and not sent to us or anyone else.
-- Anonymous usage analytics start only once the app knows that no such law applies to you or that you are 18 or older. If Apple reports that you are under 18, or the app cannot get an answer to either question, analytics stay off for that launch.
+- Anonymous usage analytics start only once Apple reports that no age range is required for you, or that you are 18 or older. If Apple reports that you are under 18, or the app cannot get an answer to either question, analytics stay off for that launch.
 - Nothing else in the app changes.
 
 The app is not directed at children. The app never sends your contacts or notes to us. The anonymous usage data described above is the only information about your use of the app that it sends to us, through TelemetryDeck.
