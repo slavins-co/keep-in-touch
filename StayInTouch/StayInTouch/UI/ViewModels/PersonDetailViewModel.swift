@@ -77,6 +77,12 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// Whether phone and email are known: previews carry theirs up front.
     var contactInfoLoaded: Bool { isPreview || contactInfoFetched }
 
+    /// Never linked to Contacts: an import found no match, or had no access
+    /// (#571). Sample people have no card to link.
+    var needsContactLink: Bool {
+        !isPreview && !person.isDemoData && !person.contactUnavailable && person.cnIdentifier == nil
+    }
+
     init(
         person: Person,
         mode: Mode = .normal,
@@ -492,8 +498,14 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
     func relinkContact(cnIdentifier: String) {
         if isPreview { return }
+        // One card is one person (I15): the next sync would give both its name.
+        if let other = personRepository.otherPerson(linkedTo: cnIdentifier, than: person.id) {
+            quickActionMessage = "Already linked to \(other.displayName)."
+            return
+        }
         AnalyticsService.track("person.contactRelinked")
         edit { $0.cnIdentifier = cnIdentifier }
+        contactInfoFetched = false
         Task { await refreshContactInfo() }
     }
 

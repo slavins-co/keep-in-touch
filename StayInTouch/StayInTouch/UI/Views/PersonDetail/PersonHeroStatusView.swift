@@ -87,6 +87,24 @@ struct PersonUnavailableBlock: View {
     }
 }
 
+/// "Not linked to Contacts." under the status (#571): one quiet line, then
+/// Link to Contact as an ink text button. No warning glyph: nothing went wrong.
+struct PersonUnlinkedBlock: View {
+    var onLinkContact: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+            Text("Not linked to Contacts.")
+                .font(DS.Typography.body)
+                .foregroundStyle(DS.Colors.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            InkTextButton(title: "Link to Contact", action: onLinkContact)
+                .accessibilityLabel("Link to Contact")
+                .accessibilityHint("Opens the contact picker to link this person")
+        }
+    }
+}
+
 /// An ink text button sized to its label, with a 44 pt target (DESIGN.md
 /// Touch targets): Resume, Link to Contact, Remove.
 struct InkTextButton: View {

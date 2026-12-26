@@ -46,4 +46,10 @@ extension PersonRepository {
     func latest(_ person: Person) -> Person {
         fetch(id: person.id) ?? person
     }
+
+    /// Whoever else already has this Contacts card. One card is one person
+    /// (I15), so linking by hand checks here first (#572).
+    func otherPerson(linkedTo cnIdentifier: String, than id: UUID) -> Person? {
+        fetchTracked(includePaused: true).first { $0.cnIdentifier == cnIdentifier && $0.id != id }
+    }
 }

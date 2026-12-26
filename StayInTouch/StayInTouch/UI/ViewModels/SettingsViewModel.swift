@@ -478,16 +478,24 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         )
     }
 
-    func linkContactManually(personId: UUID, cnIdentifier: String) {
-        guard var person = personRepository.fetch(id: personId) else { return }
+    /// Returns why the person wasn't linked, or nil once they are (#572).
+    func linkContactManually(personId: UUID, cnIdentifier: String) -> String? {
+        let failure = "Couldn't save changes. Please try again."
+        guard var person = personRepository.fetch(id: personId) else { return failure }
+        // One card is one person (I15): the next sync would give both its name.
+        if let other = personRepository.otherPerson(linkedTo: cnIdentifier, than: personId) {
+            return "Already linked to \(other.displayName)."
+        }
         person.cnIdentifier = cnIdentifier
         person.contactUnavailable = false
         person.modifiedAt = Date()
         do {
             try personRepository.save(person)
             NotificationCenter.default.post(name: .personDidChange, object: nil)
+            return nil
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "linkContactManually")
+            return failure
         }
     }
 
