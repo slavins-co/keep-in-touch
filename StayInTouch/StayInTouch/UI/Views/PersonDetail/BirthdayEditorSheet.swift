@@ -7,11 +7,19 @@
 
 import SwiftUI
 
+/// What clearing the birthday saved in the app does (#581).
+enum ClearBirthdayAction: String {
+    case remove = "Remove birthday"
+    case useContacts = "Use Contacts birthday"
+}
+
 /// Month and day. Pushed inside the Contact Settings sheet (P20, `isPushed`),
 /// or a sheet of its own from the detail's birthday line.
 struct BirthdayEditorSheet: View {
     let birthday: Birthday?
     let isPushed: Bool
+    /// Nil leaves the button out.
+    let clearAction: ClearBirthdayAction?
     let onSave: (Birthday) -> Void
     let onClear: () -> Void
 
@@ -24,11 +32,13 @@ struct BirthdayEditorSheet: View {
     init(
         birthday: Birthday?,
         isPushed: Bool = false,
+        clearAction: ClearBirthdayAction?,
         onSave: @escaping (Birthday) -> Void,
         onClear: @escaping () -> Void
     ) {
         self.birthday = birthday
         self.isPushed = isPushed
+        self.clearAction = clearAction
         self.onSave = onSave
         self.onClear = onClear
         let start = Self.startingDraft(birthday: birthday, now: Date())
@@ -86,8 +96,8 @@ struct BirthdayEditorSheet: View {
                 }
             }
 
-            if birthday != nil {
-                Button("Remove birthday", role: .destructive) {
+            if let clearAction {
+                Button(clearAction.rawValue, role: clearAction == .remove ? .destructive : nil) {
                     onClear()
                 }
             }

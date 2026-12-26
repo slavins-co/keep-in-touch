@@ -386,14 +386,14 @@ private let manyEvents: [PreviewTouch] = [
 #Preview("Detail, P35 birthday editor, new") {
     PreviewHost(specs: []) { _ in
         PushedSettingsScreen(route: .birthday) {
-            BirthdayEditorSheet(birthday: nil, isPushed: true, onSave: { _ in }, onClear: {})
+            BirthdayEditorSheet(birthday: nil, isPushed: true, clearAction: nil, onSave: { _ in }, onClear: {})
         }
     }
 }
 
 #Preview("Detail, P35 birthday editor, existing") {
     PreviewHost(specs: []) { _ in
-        BirthdayEditorSheet(birthday: Birthday(month: 2, day: 29, year: nil), onSave: { _ in }, onClear: {})
+        BirthdayEditorSheet(birthday: Birthday(month: 2, day: 29, year: nil), clearAction: .remove, onSave: { _ in }, onClear: {})
     }
 }
 

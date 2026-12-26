@@ -17,7 +17,7 @@ Source: `UseCases/BulkLogTouchUseCase.swift:244-256`; callers `UI/ViewModels/Per
 
 **I2. Logging a touch.** A touch records:
 - a method from exactly six: Text, Call, IRL (shown as "In person"), Email, FaceTime, Other;
-- optional notes, capped at 500 characters in the UI;
+- optional notes, capped at 500 characters in the UI. A longer note from a shortcut or a file stays whole when it is edited (#580);
 - a date of today or earlier (no future dates);
 - an optional time of day: Morning, Afternoon or Evening.
 
@@ -25,7 +25,7 @@ The single-log sheet defaults to Text and today; the bulk sheet defaults to IRL.
 Source: `Domain/ValueObjects/TouchMethod.swift:10-24`, `Domain/ValueObjects/TimeOfDay.swift:10-22`, `UI/Views/PersonDetail/LogTouchModal.swift:13-16,29,44-53`, `UI/Views/Bulk/BulkLogTouchModal.swift:75,86,105-111`, `UI/Views/PersonDetail/TouchEditorForm.swift:25`, `UI/Views/MainTabView.swift:189,381-393`, `UI/Views/Home/HomeView.swift:388-395`.
 
 **I3. Editing and deleting touches.**
-- Editing can change method, notes and time of day, never the date. If the edited event is the newest in history, the headline method and notes follow.
+- Editing can change method, notes and time of day, never the date. If the edited event has the latest date and time, the headline method and notes follow (#582).
 - Deleting needs a confirmation ("This can't be undone"). Afterwards the headline is recomputed from the remaining events: the newest wins, or all three fields go to nil.
 - A delete never restores a snooze or a custom due date.
 - History is ordered by calendar day (newest first), then time of day (Evening, Afternoon, Morning, none).
@@ -115,7 +115,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:210-217,294-322`, `UI/Views/P
 Source: `Shared/FrequencyCalculator.swift:119-127`, `UI/ViewModels/PersonDetailViewModel.swift:272-283`, `UI/Views/PersonDetail/PersonDetailView.swift:330-331,389-390`.
 
 **I14. Birthdays.**
-- A birthday set in the app overrides the one in Contacts. Contacts sync fills `Person.birthday` only when it is nil.
+- A birthday set in the app overrides the one in Contacts. Contacts sync fills `Person.birthday` only when it is nil. The editor offers "Use Contacts birthday" when the two differ, "Remove birthday" when Contacts has none, and neither when there is nothing to clear (#581).
 - Each person has a birthday-notification toggle (default on).
 - A Feb 29 birthday is observed on Feb 28 in non-leap years.
 

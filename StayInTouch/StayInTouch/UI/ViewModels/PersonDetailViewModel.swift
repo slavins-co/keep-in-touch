@@ -208,6 +208,16 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         person.birthday ?? contactBirthday
     }
 
+    /// The button that clears the birthday saved in the app, or nil when it
+    /// would change nothing: without one of its own, the app shows the date
+    /// from Contacts (#581). The editor saves no year, so years don't count.
+    var clearBirthdayAction: ClearBirthdayAction? {
+        guard let saved = person.birthday else { return nil }
+        guard let contactBirthday else { return .remove }
+        let isSameDay = saved.month == contactBirthday.month && saved.day == contactBirthday.day
+        return isSameDay ? nil : .useContacts
+    }
+
     /// The postmark cancelling the stamp: the newest logged touch, read from
     /// the events so a fresh start (no event, I19) never moves it (Q1, #454).
     var postmark: PostmarkContent? {
@@ -461,7 +471,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
         touchEvents = fetchSortedEvents()
 
-        if touchEvents.first?.id == updatedTouch.id {
+        // The latest one, as the postmark reads it. The list's top line can be
+        // an earlier one: it sorts a day by time of day (#582).
+        if PostmarkContent.newestEvent(in: touchEvents)?.id == updatedTouch.id {
             edit {
                 $0.lastTouchMethod = method
                 $0.lastTouchNotes = notes
