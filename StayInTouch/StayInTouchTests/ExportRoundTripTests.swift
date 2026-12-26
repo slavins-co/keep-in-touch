@@ -435,6 +435,33 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(app.touches.fetchAll(for: stored.id).map(\.at), [evening.addingTimeInterval(0.5), morning])
     }
 
+    /// Two texts on one day, then a note and another method added here. The file
+    /// still has both as they were; a note only the file has does come in.
+    func testImport_connectionsEditedSinceTheExport_areNotCopied() async throws {
+        let stored = try saveBarePerson()
+        let morning = Calendar.current.startOfDay(for: days(-2)).addingTimeInterval(9 * 3_600)
+        let noon = morning.addingTimeInterval(3 * 3_600)
+        let evening = morning.addingTimeInterval(10 * 3_600)
+        try app.touches.batchSave([
+            TestFactory.makeTouchEvent(personId: stored.id, at: morning, method: .text, notes: "Lunch plans"),
+            TestFactory.makeTouchEvent(personId: stored.id, at: noon, method: .call),
+            TestFactory.makeTouchEvent(personId: stored.id, at: evening, method: .text)
+        ])
+        func inFile(_ at: Date, note: String? = nil) -> [String: Any] {
+            var event: [String: Any] = ["id": UUID().uuidString, "at": text(at), "method": "Text"]
+            event["notes"] = note
+            return event
+        }
+
+        try await importPerson(id: stored.id, ["touchEvents": [inFile(morning), inFile(noon), inFile(evening)]])
+        XCTAssertEqual(app.touches.fetchAll(for: stored.id).count, 3, "Nothing new")
+
+        try await importPerson(id: stored.id, ["touchEvents": [inFile(evening, note: "Only in the file")]])
+        XCTAssertEqual(
+            app.touches.fetchAll(for: stored.id).compactMap(\.notes).sorted(), ["Lunch plans", "Only in the file"]
+        )
+    }
+
     // MARK: - The file
 
     /// The oldest exports: a bare list of people, with the names from before #241.

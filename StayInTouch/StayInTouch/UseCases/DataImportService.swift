@@ -28,37 +28,43 @@ struct DataImportService {
 
     /// The file's connections that the app doesn't have yet. One in the app
     /// stands for one in the file at most, so two of a kind on one day both
-    /// come back (#566). The same moment is paired first, so what's left is the
-    /// one the app lacks; the rest pair by day, for times that differ slightly.
+    /// come back (#566).
     static func newTouchEvents(
         in entries: [(personId: UUID, events: [ExportTouchEvent])],
         existing: (UUID) -> [TouchEvent],
         calendar: Calendar
     ) -> [(personId: UUID, event: ExportTouchEvent)] {
-        var known: [UUID: [String: [Date]]] = [:]
+        typealias Keyed = (at: Date, key: String)
+        // The file drops fractions of a second.
+        func sameMoment(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalSince(b)) < 1 }
+        // Surest first, so what's left over is what the app lacks.
+        let rules: [(ExportTouchEvent, String, Keyed) -> Bool] = [
+            { event, key, inApp in key == inApp.key && sameMoment(event.at, inApp.at) },
+            // Edited here since the export. A note in the file is never dropped.
+            { event, _, inApp in (event.notes ?? "").isEmpty && sameMoment(event.at, inApp.at) },
+            { _, key, inApp in key == inApp.key }
+        ]
+        var known: [UUID: [Keyed]] = [:]
         var result: [(personId: UUID, event: ExportTouchEvent)] = []
         for (personId, events) in entries {
             func key(_ date: Date, _ method: TouchMethod, _ notes: String?) -> String {
                 touchEventDedupKey(personId: personId, date: date, method: method, notes: notes, calendar: calendar)
             }
-            let keyed = events.map { event in
+            let inApp = known[personId] ?? existing(personId).map { ($0.at, key($0.at, $0.method, $0.notes)) }
+            var unpaired = inApp
+            var missing = events.map { event in
                 (event: event, key: key(event.at, TouchMethod(rawValue: event.method) ?? .other, event.notes))
             }
-            let inApp = known[personId] ?? existing(personId).reduce(into: [:]) {
-                $0[key($1.at, $1.method, $1.notes), default: []].append($1.at)
+            for matches in rules {
+                missing = missing.filter { item in
+                    guard let index = unpaired.firstIndex(where: { matches(item.event, item.key, $0) }) else { return true }
+                    unpaired.remove(at: index)
+                    return false
+                }
             }
-            var unpaired = inApp
-            // The file drops fractions of a second.
-            let notSameMoment = keyed.filter { item in
-                guard let match = unpaired[item.key]?.firstIndex(where: { abs($0.timeIntervalSince(item.event.at)) < 1 })
-                else { return true }
-                unpaired[item.key]?.remove(at: match)
-                return false
-            }
-            let missing = notSameMoment.filter { unpaired[$0.key]?.popLast() == nil }
             result += missing.map { (personId, $0.event) }
             // Two entries in the file can go to one person.
-            known[personId] = missing.reduce(into: inApp) { $0[$1.key, default: []].append($1.event.at) }
+            known[personId] = inApp + missing.map { ($0.event.at, $0.key) }
         }
         return result
     }
