@@ -71,7 +71,7 @@ Source: `UI/Views/MainTabView.swift:215-237`, `UseCases/BulkLogTouchUseCase.swif
 Source: `UI/Views/MainTabView.swift:71-79,273-394`, `UseCases/BulkLogTouchUseCase.swift:141-233`.
 
 **I8. Each person has exactly one cadence.**
-- A cadence is `frequencyDays` (1-365) plus `warningDays` (0 to frequency − 1).
+- A cadence is `frequencyDays` (1-365) plus `warningDays` (0 to frequency − 1). Shortening the frequency in its form lowers the warning to fit (#594).
 - The seeded defaults are Weekly 7/2, Bi-Weekly 14/3, Monthly 30/5 and Quarterly 90/10.
 - Moving a person to a different cadence resets `cadenceAddedAt` to now. Re-assigning the same cadence only fills a missing anchor.
 
