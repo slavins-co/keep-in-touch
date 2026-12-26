@@ -439,6 +439,31 @@ final class PersonDetailViewModelTests: XCTestCase {
         XCTAssertNil(vm.person.birthday)
     }
 
+    /// The history puts a Morning text above an afternoon call with no time of
+    /// day, but the call is the last connection (#582).
+    func testEditingOneOfTwoSameDayTouches_movesTheHeadlineOnlyForTheLatest() {
+        let morning = Calendar.current.startOfDay(for: Date()).addingTimeInterval(-50_000)
+        let call = TestFactory.makeTouchEvent(personId: UUID(), at: morning.addingTimeInterval(3_600), method: .call)
+        let text = TestFactory.makeTouchEvent(personId: call.personId, at: morning, method: .text, timeOfDay: .morning)
+        let person = TestFactory.makePerson(
+            id: call.personId, cadenceId: cadence.id, lastTouchAt: call.at, lastTouchMethod: .call
+        )
+        personRepo.people = [person]
+        touchRepo.events = [text, call]
+        let vm = PersonDetailViewModel(
+            person: person, personRepository: personRepo, cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo, touchRepository: touchRepo
+        )
+        XCTAssertEqual(vm.touchEvents.first?.id, text.id)
+
+        vm.updateTouch(text, method: .email, notes: nil, timeOfDay: .morning)
+        XCTAssertEqual(personRepo.fetch(id: person.id)?.lastTouchMethod, .call)
+
+        vm.updateTouch(call, method: .irl, notes: "Lunch")
+        XCTAssertEqual(personRepo.fetch(id: person.id)?.lastTouchMethod, .irl)
+        XCTAssertEqual(personRepo.fetch(id: person.id)?.lastTouchNotes, "Lunch")
+    }
+
     func testDisplayBirthdayPrefersManualOverride() {
         let manual = Birthday(month: 1, day: 1, year: nil)
         let contact = Birthday(month: 7, day: 4, year: 1990)

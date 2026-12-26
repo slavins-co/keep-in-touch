@@ -25,7 +25,7 @@ The single-log sheet defaults to Text and today; the bulk sheet defaults to IRL.
 Source: `Domain/ValueObjects/TouchMethod.swift:10-24`, `Domain/ValueObjects/TimeOfDay.swift:10-22`, `UI/Views/PersonDetail/LogTouchModal.swift:13-16,29,44-53`, `UI/Views/Bulk/BulkLogTouchModal.swift:75,86,105-111`, `UI/Views/PersonDetail/TouchEditorForm.swift:25`, `UI/Views/MainTabView.swift:189,381-393`, `UI/Views/Home/HomeView.swift:388-395`.
 
 **I3. Editing and deleting touches.**
-- Editing can change method, notes and time of day, never the date. If the edited event is the newest in history, the headline method and notes follow.
+- Editing can change method, notes and time of day, never the date. If the edited event has the latest date and time, the headline method and notes follow (#582).
 - Deleting needs a confirmation ("This can't be undone"). Afterwards the headline is recomputed from the remaining events: the newest wins, or all three fields go to nil.
 - A delete never restores a snooze or a custom due date.
 - History is ordered by calendar day (newest first), then time of day (Evening, Afternoon, Morning, none).

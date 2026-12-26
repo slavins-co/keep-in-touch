@@ -471,7 +471,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
         touchEvents = fetchSortedEvents()
 
-        if touchEvents.first?.id == updatedTouch.id {
+        // The latest one, as the postmark reads it. The list's top line can be
+        // an earlier one: it sorts a day by time of day (#582).
+        if PostmarkContent.newestEvent(in: touchEvents)?.id == updatedTouch.id {
             edit {
                 $0.lastTouchMethod = method
                 $0.lastTouchNotes = notes
