@@ -48,14 +48,7 @@ jobs:
           restore-keys: |
             spm-${{ runner.os }}-
 
-      - name: Resolve Swift packages
-        run: |
-          xcodebuild -resolvePackageDependencies \
-            -project "$PROJECT" \
-            -scheme "$SCHEME" \
-            -clonedSourcePackagesDirPath "$SPM_CACHE"
-
-      - name: Select an available iPhone simulator
+      - name: Select an iPhone simulator and start booting it
         id: sim
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "
@@ -78,6 +71,23 @@ jobs:
           ")
           echo "Selected simulator UDID: $UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # Boot it now, in the background, so its slow first boot overlaps with
+          # the build instead of following it. xcodebuild uses the device once it
+          # is up, and boots it itself if this fails. Must stay after Select
+          # Xcode: switching Xcode under a booted simulator is not safe.
+          (
+            date -u
+            xcrun simctl boot "$UDID"
+            xcrun simctl bootstatus "$UDID" -d
+            date -u
+          ) > simulator-boot.log 2>&1 &
+
+      - name: Resolve Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -clonedSourcePackagesDirPath "$SPM_CACHE"
 
       - name: Build & run unit tests
         env:
@@ -95,6 +105,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tee xcodebuild.log
 
+      - name: Show simulator boot log
+        if: ${{ always() }}
+        run: cat simulator-boot.log || true
+
       - name: Upload test results on failure
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
@@ -103,4 +117,5 @@ jobs:
           path: |
             TestResults.xcresult
             xcodebuild.log
+            simulator-boot.log
           retention-days: 7
