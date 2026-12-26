@@ -23,12 +23,27 @@ enum TouchNotes {
         guard remaining <= remainingThreshold else { return nil }
         return "\(remaining) left"
     }
+
+    /// What a notes field should hold after an edit. `loaded` is the text it
+    /// opened with, which can be longer than the limit (a shortcut, a file),
+    /// and no edit may cut it. So over the limit only the end of what was just
+    /// appended is trimmed; anything else is refused, since a prefix would
+    /// push the tail off (#407, #580).
+    static func normalizedEdit(
+        _ newValue: String, previous: String, loaded: String, limit: Int = characterLimit
+    ) -> String {
+        let limit = max(limit, loaded.count)
+        guard newValue != loaded, newValue.count > limit else { return newValue }
+        return newValue.hasPrefix(previous) ? String(newValue.prefix(limit)) : previous
+    }
 }
 
 struct TouchTimeAndNotesFields<Leading: View>: View {
     @Binding var selectedTimeOfDay: TimeOfDay?
     @Binding var notes: String
     let leading: Leading
+    /// The note this field opened with.
+    @State private var loadedNotes: String
 
     init(
         selectedTimeOfDay: Binding<TimeOfDay?>,
@@ -37,6 +52,7 @@ struct TouchTimeAndNotesFields<Leading: View>: View {
     ) {
         _selectedTimeOfDay = selectedTimeOfDay
         _notes = notes
+        _loadedNotes = State(initialValue: notes.wrappedValue)
         self.leading = leading()
     }
 
@@ -55,10 +71,9 @@ struct TouchTimeAndNotesFields<Leading: View>: View {
             TextField("What did you talk about?", text: $notes, axis: .vertical)
                 .lineLimit(3...)
                 .accessibilityLabel("Notes")
-                .onChange(of: notes) { _, newValue in
-                    if newValue.count > TouchNotes.characterLimit {
-                        notes = String(newValue.prefix(TouchNotes.characterLimit))
-                    }
+                .onChange(of: notes) { previous, newValue in
+                    let edit = TouchNotes.normalizedEdit(newValue, previous: previous, loaded: loadedNotes)
+                    if edit != newValue { notes = edit }
                 }
         } header: {
             Text("Notes")

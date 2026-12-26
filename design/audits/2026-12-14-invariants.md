@@ -17,7 +17,7 @@ Source: `UseCases/BulkLogTouchUseCase.swift:244-256`; callers `UI/ViewModels/Per
 
 **I2. Logging a touch.** A touch records:
 - a method from exactly six: Text, Call, IRL (shown as "In person"), Email, FaceTime, Other;
-- optional notes, capped at 500 characters in the UI;
+- optional notes, capped at 500 characters in the UI. A longer note from a shortcut or a file stays whole when it is edited (#580);
 - a date of today or earlier (no future dates);
 - an optional time of day: Morning, Afternoon or Evening.
 
