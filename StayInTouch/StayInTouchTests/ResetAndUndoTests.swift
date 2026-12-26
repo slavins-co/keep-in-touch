@@ -144,6 +144,24 @@ final class ResetAndUndoTests: XCTestCase {
         XCTAssertEqual(stored(person)?.snoozedUntil, days(20))
     }
 
+    /// The back-dated dinner is newer than the text, but the reset is newer
+    /// than both, so the text's method and note were still on the person.
+    func testDeletingTheEntryAResetKept_takesItsNoteAway() {
+        let text = TestFactory.makeTouchEvent(personId: UUID(), at: days(-60), method: .text, notes: "Lunch")
+        let person = TestFactory.makePerson(
+            id: text.personId, cadenceId: monthly.id, lastTouchAt: now, lastTouchMethod: .text, lastTouchNotes: "Lunch"
+        )
+        people.people = [person]
+        touches.events = [text]
+        let sut = detail(person)
+        sut.logTouch(method: .irl, notes: "Dinner", date: days(-10))
+        XCTAssertEqual(stored(person)?.lastTouchNotes, "Lunch")
+        sut.deleteTouch(text)
+        XCTAssertEqual(stored(person)?.lastTouchAt, now)
+        XCTAssertEqual(stored(person)?.lastTouchMethod, .irl)
+        XCTAssertEqual(stored(person)?.lastTouchNotes, "Dinner")
+    }
+
     func testAFailedDelete_changesNothing() throws {
         final class Failing: MockTouchEventRepository, @unchecked Sendable {
             override func delete(id: UUID) throws { throw CocoaError(.fileWriteOutOfSpace) }

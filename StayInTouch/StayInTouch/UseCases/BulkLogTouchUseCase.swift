@@ -350,7 +350,7 @@ struct BulkLogTouchUseCase {
     /// The person after one event is deleted. An event that didn't set the
     /// clock can't move it: a reset has no event of its own, and a rebuild
     /// from history would throw it away (#576). A reset keeps the method and
-    /// notes of the newest event, so those go when that event does.
+    /// notes of an earlier event, so those go when that event does.
     static func removing(
         _ event: TouchEvent, from person: Person, remaining: [TouchEvent], now: Date
     ) -> Person {
@@ -358,7 +358,7 @@ struct BulkLogTouchUseCase {
             var updated = person
             let newest = remaining.max { $0.at < $1.at }
             if person.lastTouchMethod == event.method, person.lastTouchNotes == event.notes,
-               event.at >= newest?.at ?? .distantPast {
+               !remaining.contains(where: { $0.method == event.method && $0.notes == event.notes }) {
                 updated.lastTouchMethod = newest?.method
                 updated.lastTouchNotes = newest?.notes
             }
