@@ -83,7 +83,9 @@ struct KeepInTouchApp: App {
                 .onChange(of: scenePhase, initial: true) { _, newPhase in
                     // Before any other signal. Skipped under UI testing: a real
                     // system call can hang headless runs.
-                    if newPhase == .active, !isUITesting { ageSignal.start() }
+                    if !isUITesting {
+                        if newPhase == .active { ageSignal.start() } else { ageSignal.sceneDidResignActive() }
+                    }
                     // Scene-based apps never get applicationWillEnterForeground,
                     // so the foreground re-arm runs here (#370).
                     guard foregroundTracker.shouldRearm(
