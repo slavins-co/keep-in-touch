@@ -178,14 +178,10 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         contacts
             .filter { selectedContactIds.contains($0.identifier) }
             .sorted { lhs, rhs in
-                let lhsKey = Self.pickerSectionKey(for: lhs.displayName)
-                let rhsKey = Self.pickerSectionKey(for: rhs.displayName)
-                if lhsKey != rhsKey {
-                    if lhsKey == "#" { return false }
-                    if rhsKey == "#" { return true }
-                    return lhsKey < rhsKey
-                }
-                return lhs.displayName < rhs.displayName
+                let lhsLetter = NameOrder.sectionLetter(for: lhs.displayName)
+                let rhsLetter = NameOrder.sectionLetter(for: rhs.displayName)
+                if lhsLetter != rhsLetter { return NameOrder.sectionPrecedes(lhsLetter, rhsLetter) }
+                return NameOrder.namePrecedes(lhs.displayName, rhs.displayName)
             }
     }
 
@@ -451,11 +447,6 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         path.append(newStep)
     }
 
-    private static func pickerSectionKey(for name: String) -> String {
-        let firstChar = name.prefix(1).uppercased()
-        return firstChar.rangeOfCharacter(from: CharacterSet.letters) != nil ? firstChar : "#"
-    }
-
     /// Uses the same fallback as the rows, so "Set all" never reads "Mixed"
     /// while every row shows the same value.
     private func sharedValue<Value: Equatable>(in selections: [String: Value], fallback: Value?) -> Value? {
@@ -470,6 +461,12 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         cadences = cadenceRepository.fetchAll()
         selectedCadenceId = cadences.first(where: { $0.name == "Monthly" })?.id ?? cadences.first?.id
         isOnboardingCompleted = settings?.onboardingCompleted ?? false
+        // Quit after the import but before finishing: the picked people are
+        // saved, so carry on at the last step (#587). Sample people don't count.
+        if !isOnboardingCompleted, personRepository.trackedCount() > 0 {
+            hasImported = true
+            rootStep = .notificationsPermission
+        }
         isLoading = false
     }
 

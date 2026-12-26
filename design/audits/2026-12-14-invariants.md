@@ -156,9 +156,9 @@ Source: `Utilities/Helpers/ContactsSyncService.swift:18-127`, `Utilities/Helpers
 Source: `UseCases/PersonRemovalUseCase.swift:15-28`, `Data/CoreData/Repositories/CoreDataPersonRemovalStore.swift:21-85`, `UI/Views/PersonDetail/PersonDetailView.swift:355,366,604-628`. [UI-ADJACENT]
 
 **I18. Search and filter.**
-- Home search is debounced 300 ms and capped at 100 characters. It matches display name, nickname or any group name (case-insensitive contains).
+- Home search is debounced 300 ms (clearing it applies at once, #593) and capped at 100 characters. It matches display name, nickname or any group name (case-insensitive contains).
 - Home filters by one frequency and/or one group. "Clear filters" resets both.
-- Contacts tab search matches name and nickname only. That list is alphabetical with A-Z sections ("#" for non-letters) and includes paused people.
+- Contacts tab search matches name and nickname only. That list is alphabetical with A-Z sections (accents ignored, "#" for non-letters and last) and includes paused people.
 
 Source: `UI/ViewModels/HomeViewModel.swift:120-133,174-207`, `UI/Views/Home/HomeView.swift:36,113-118,337-367`, `UI/ViewModels/ContactsListViewModel.swift:69-95`.
 
@@ -194,6 +194,7 @@ Source: `UseCases/DataExportService.swift:31-139`, `UseCases/ExportModels.swift:
 - Onboarding always ends with `onboardingCompleted = true` and the tour marked as seen, whether notification permission was granted or not. That flag switches the root from onboarding to the main tabs.
 - Denying Contacts access leads to a "Contacts required" path that can still finish with zero people, or with sample data. Limited Contacts access counts as access.
 - Granted notifications turn on `notificationsEnabled`.
+- Quitting after the picked people are saved but before finishing reopens onboarding at the notifications step (#587). Sample people don't count.
 
 [UI-ADJACENT]
 Source: `UI/ViewModels/OnboardingViewModel.swift:255-321,420-440,511-518,551-573`, `UI/Views/ContentView.swift:20-28`.
