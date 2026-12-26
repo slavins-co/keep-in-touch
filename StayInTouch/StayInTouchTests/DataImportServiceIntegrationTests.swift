@@ -460,4 +460,94 @@ final class DataImportServiceIntegrationTests: XCTestCase {
         XCTAssertEqual(preview.newPeople.count, 1, "Only valid person should be included")
         XCTAssertEqual(preview.newPeople.first?.displayName, "Valid Person")
     }
+
+    // MARK: - People who share a name
+
+    /// Two people called John Smith, told apart by frequency and history, and
+    /// a backup of them.
+    private func backUpTwoJohns(addedTogether: Bool = false) throws -> (daily: Person, monthly: Person, file: URL) {
+        let daily = TestFactory.makeCadence(name: "Daily", frequencyDays: 1)
+        let monthly = TestFactory.makeCadence(name: "Monthly", frequencyDays: 30)
+        try cadenceRepo.batchSave([daily, monthly])
+        var johns = [daily, monthly].map { TestFactory.makePerson(name: "John Smith", cadenceId: $0.id) }
+        johns[0].createdAt = Date(timeIntervalSince1970: 1_700_000_000)
+        johns[1].createdAt = addedTogether ? johns[0].createdAt : Date(timeIntervalSince1970: 1_710_000_000)
+        johns[1].sortOrder = 1
+        try personRepo.batchSave(johns)
+        let dayAgo = Date().addingTimeInterval(-86_400)
+        try touchRepo.batchSave([
+            TestFactory.makeTouchEvent(personId: johns[0].id, at: dayAgo, method: .text, notes: "Daily John"),
+            TestFactory.makeTouchEvent(personId: johns[1].id, at: dayAgo, method: .call, notes: "Monthly John")
+        ])
+        let exporter = DataExportService(
+            personRepository: personRepo, cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo, touchEventRepository: touchRepo
+        )
+        let file = try XCTUnwrap(exporter.exportJSON().first)
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        return (johns[0], johns[1], file)
+    }
+
+    private func importBackup(_ url: URL) async throws {
+        let preview = await sut.parseImportFile(url: url)
+        _ = await sut.executeImport(try XCTUnwrap(preview))
+    }
+
+    /// Both Johns are there, each with his own frequency and only his history.
+    private func assertTwoJohns(_ moment: String, file: StaticString = #filePath, line: UInt = #line) {
+        let names = Dictionary(uniqueKeysWithValues: cadenceRepo.fetchAll().map { ($0.id, $0.name) })
+        let found = personRepo.fetchAll().map { person in
+            let notes = touchRepo.fetchAll(for: person.id).compactMap(\.notes).sorted().joined(separator: " + ")
+            return "\(names[person.cadenceId] ?? "?"): \(notes)"
+        }
+        XCTAssertEqual(found.sorted(), ["Daily: Daily John", "Monthly: Monthly John"], moment, file: file, line: line)
+    }
+
+    func testSameName_removedOneComesBack_andTheOtherIsUntouched() async throws {
+        let backup = try backUpTwoJohns()
+        try personRepo.delete(id: backup.monthly.id)
+
+        try await importBackup(backup.file)
+        assertTwoJohns("After the import")
+        try await importBackup(backup.file)
+        assertTwoJohns("After importing the same file again")
+    }
+
+    /// The same with the other one removed: the order in the file must not matter.
+    func testSameName_otherOneRemoved_comesBackToo() async throws {
+        let backup = try backUpTwoJohns()
+        try personRepo.delete(id: backup.daily.id)
+
+        try await importBackup(backup.file)
+        assertTwoJohns("After the import")
+        try await importBackup(backup.file)
+        assertTwoJohns("After importing the same file again")
+    }
+
+    func testSameName_bothRemoved_importedTwice_staysTwo() async throws {
+        let backup = try backUpTwoJohns()
+        try personRepo.delete(id: backup.daily.id)
+        try personRepo.delete(id: backup.monthly.id)
+
+        try await importBackup(backup.file)
+        assertTwoJohns("After the import")
+        try await importBackup(backup.file)
+        assertTwoJohns("After importing the same file again")
+    }
+
+    /// Onboarding adds everyone at one moment, so on a restored phone only
+    /// their history tells the Johns apart.
+    func testSameName_addedTogether_restored_thenOneRemoved_comesBack() async throws {
+        let backup = try backUpTwoJohns(addedTogether: true)
+        try personRepo.delete(id: backup.daily.id)
+        try personRepo.delete(id: backup.monthly.id)
+        try await importBackup(backup.file)
+        let restoredDaily = try XCTUnwrap(personRepo.fetchAll().first {
+            touchRepo.fetchAll(for: $0.id).contains { $0.notes == "Daily John" }
+        })
+        try personRepo.delete(id: restoredDaily.id)
+
+        try await importBackup(backup.file)
+        assertTwoJohns("After importing the same file again")
+    }
 }
