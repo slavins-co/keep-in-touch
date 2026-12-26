@@ -206,4 +206,13 @@ enum AccessoryWidgetLogic {
         }
         return InlineLabel(symbol: "person.crop.circle.badge.plus", text: "Add someone to track")
     }
+
+    /// Where a tap on the inline label goes: the person when only one is due,
+    /// the list when the label counts several, as on the other widgets (I49, #603).
+    static func inlineTapURL(snapshot: WidgetDataProvider.Snapshot) -> URL {
+        if let featured = snapshot.featured.first, snapshot.overdueCount + snapshot.dueSoonCount == 1 {
+            return DeepLinkRoute.person(featured.id).url()
+        }
+        return DeepLinkRoute.overdue.url()
+    }
 }

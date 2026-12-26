@@ -310,15 +310,8 @@ struct AccessoryInlineView: View {
     var body: some View {
         let label = AccessoryWidgetLogic.inlineLabel(snapshot: snapshot)
         Label(label.text, systemImage: label.symbol)
-            .widgetURL(tapTargetURL())
+            .widgetURL(AccessoryWidgetLogic.inlineTapURL(snapshot: snapshot))
             .accessibilityLabel(inlineAccessibilityLabel())
-    }
-
-    private func tapTargetURL() -> URL {
-        if let featured = snapshot.featured.first {
-            return DeepLinkRoute.person(featured.id).url()
-        }
-        return DeepLinkRoute.overdue.url()
     }
 
     private func inlineAccessibilityLabel() -> String {
