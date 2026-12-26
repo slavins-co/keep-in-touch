@@ -28,6 +28,7 @@ Each fact is marked **verified** (read at the linked source on 2026-12-26) or **
 Delivered by the change for #554; true once that is merged.
 
 - Where a law requires it (Texas today; California from 2027-01-01), the app asks Apple for the user's age range each time it launches, through the [Declared Age Range API](https://developer.apple.com/documentation/declaredagerange). Elsewhere it does not ask. Exception: iOS 26.0 and 26.1 cannot say whether a law applies, so on those versions the app never asks, even in Texas or California.
+- Alabama is a known gap. Apple's [age assurance page](https://developer.apple.com/support/age-assurance/), read 2026-12-26, says: "Alabama HB161 takes effect on January 1, 2027, but rule-making is pending and may impact compliance obligations. As a result, Apple is pausing rollout of its compliance solution at this time." The app asks only where Apple reports a requirement, so while Apple reports none for Alabama it does not ask there and analytics run as they do elsewhere. What Apple's check returns in Alabama: unconfirmed. See question 10.
 - The range is held in memory for that launch only. It is never stored, never added to analytics, and never sent to the developer or anyone else.
 - Usage analytics (TelemetryDeck, anonymous, on by default with an opt-out in Settings) start only once the app knows the law does not apply or the user is 18 or older. If Apple reports under 18, or the app cannot find out whether a law applies or what the age range is, analytics stay off for that launch. On iOS 26.0 and 26.1 they are therefore always off, everywhere.
 - Nothing else changes for anyone.
@@ -42,8 +43,8 @@ Apple's coverage, verified at the same [Apple page](https://developer.apple.com/
 
 ## 3. App Store Connect and release steps (Brad)
 
-- [ ] Enable the Declared Age Range capability on the App ID
-- [ ] Age rating questionnaire, including "Age Assurance: yes, Declared Age Range API" ([definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/), verified)
+- [ ] Before archiving any build: #554 merged together with its privacy policy (#555) and privacy manifest (#556) changes, and the Declared Age Range capability enabled on the App ID (the app's new entitlement needs it to sign)
+- [ ] Age rating questionnaire, including "Age Assurance: yes, Declared Age Range API" ([definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/), verified). This replaces the "No" for Age Assurance in the #376 draft. Apple's definition names the API but describes confirming age for access to "specific content or services", and this app only holds analytics, so "yes" is a judgment to confirm. If it stays "yes", say in the Review Notes where the check happens and that no feature is locked by age
 - [ ] In the same questionnaire, declare Shared Location: No, and Dating: No. Due for all apps by 2027-01-12 ([Apple](https://developer.apple.com/news/?id=yxkh08us), verified)
 - [ ] Save a written age-rating rationale for the app and for the Pro purchase (Texas 121.052). Draft to confirm:
   - App: rated 4+ on the App Store, Texas category under 13 and up. A private reminder list of the user's own contacts. No content shared between users, no in-app messaging, no web browsing, no ads, no location sharing, no dating features, no mature content.
@@ -51,7 +52,7 @@ Apple's coverage, verified at the same [Apple page](https://developer.apple.com/
 - [ ] Privacy label: Device ID and Product Interaction, not linked, not tracking, Analytics ([TelemetryDeck guide](https://telemetrydeck.com/docs/articles/apple-app-privacy/), verified). Purchase History is still open in #376
 - [ ] Declare EU trader status. Apple asks for the declaration even when the app is not sold in the EU ([Apple](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/), verified)
 - [ ] Availability: United States storefront only at launch
-- [ ] Device test on iOS 27.3 with the [sandbox age scenarios](https://developer.apple.com/documentation/storekit/testing-age-assurance-in-sandbox): under 13, 13-15, 16-17, adult
+- [ ] Device test on iOS 27.3 or later, and on 27.4 once available (the version Apple lists for Texas), with the [sandbox age scenarios](https://developer.apple.com/documentation/storekit/testing-age-assurance-in-sandbox): under 13, 13-15, 16-17, adult
 
 ## 4. Significant-change release checklist
 
@@ -69,6 +70,7 @@ A change to the terms or privacy policy of this kind counts too. If any answer i
 | When | What |
 |---|---|
 | Before every submission | [Apple's age assurance page](https://developer.apple.com/support/age-assurance/) |
+| 2027-01-01 | California and Alabama take effect; check whether Apple has resumed Alabama |
 | 2027-01-12 | Age rating declarations due |
 | Any day | Fifth Circuit ruling in CCIA v. Paxton |
 | 2027-05-06 | Utah developer duties start |
@@ -79,7 +81,7 @@ A change to the terms or privacy policy of this kind counts too. If any answer i
 ## 6. Open questions for a lawyer
 
 1. California's text does not say whether the request is due at first launch or every launch, or how it applies to devices outside California. Is asking at each launch, only where Apple reports a requirement, correct?
-2. Accounts created before 2027, and devices below iOS 27.3, may return no California signal. Is making the request enough? On iOS 26.0 and 26.1 the app makes no request at all. Is keeping analytics off there enough, or should the minimum be iOS 26.2?
+2. Accounts created before 2027, and devices below iOS 27.3, may return no California signal. Texas has the same gap for accounts created before 2026-06-04 and, by Apple's page, devices below iOS 27.4. Is making the request enough? On iOS 26.0 and 26.1 the app makes no request at all. Is keeping analytics off there enough, or should the minimum be iOS 26.2?
 3. Texas 121.054 asks the developer to verify parental consent. Is relying on the store enough for an app with no server and no per-download consent flag?
 4. Alabama (from 2027-01-01), Utah and Louisiana limit re-verification to once every 12 months in some cases. Does a repeat request answered from the operating system's cache count?
 5. Do TestFlight installs count as earlier downloads under California 1798.502(b)?
@@ -87,3 +89,4 @@ A change to the terms or privacy policy of this kind counts too. If any answer i
 7. Is the per-installation analytics ID personal data under state law? The vendor says it is not.
 8. New York's Child Data Protection Act ([GBL 899-ee](https://newyork.public.law/laws/n.y._general_business_law_section_899-ee), [899-ii](https://newyork.public.law/laws/n.y._general_business_law_section_899-ii)) applies to users known or signaled to be minors. The app does not ask in New York. Is that sufficient?
 9. Texas 121.055(b) requires deleting the age data once verification is complete. The app keeps the resulting age bracket in memory until iOS ends the app, which can be days after the check. Is that acceptable, or should it be dropped as soon as the analytics decision is made?
+10. Alabama's developer duties start on 2027-01-01, while Apple's Alabama rollout is paused. Is relying on Apple's check enough until it resumes, or must the app do something else there, such as hold analytics?
