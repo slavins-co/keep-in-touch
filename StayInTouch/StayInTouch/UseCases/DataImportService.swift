@@ -26,6 +26,52 @@ struct DataImportService {
         return "\(personId)-\(dayKey)-\(method.rawValue)-\(notesKey)"
     }
 
+    /// The file's connections that the app doesn't have yet. One in the app
+    /// stands for one in the file at most, so two of a kind on one day both
+    /// come back (#566).
+    static func newTouchEvents(
+        in entries: [(personId: UUID, events: [ExportTouchEvent])],
+        existing: (UUID) -> [TouchEvent],
+        calendar: Calendar
+    ) -> [(personId: UUID, event: ExportTouchEvent)] {
+        typealias Keyed = (at: Date, key: String, edited: Bool)
+        // The file drops fractions of a second.
+        func sameMoment(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalSince(b)) < 1 }
+        // Surest first, so what's left over is what the app lacks.
+        let rules: [(ExportTouchEvent, String, Keyed) -> Bool] = [
+            { event, key, inApp in key == inApp.key && sameMoment(event.at, inApp.at) },
+            // Edited here since the export. A note in the file is never dropped,
+            // nor is a connection that only shares its moment with another.
+            { event, _, inApp in inApp.edited && (event.notes ?? "").isEmpty && sameMoment(event.at, inApp.at) },
+            { _, key, inApp in key == inApp.key }
+        ]
+        var known: [UUID: [Keyed]] = [:]
+        var result: [(personId: UUID, event: ExportTouchEvent)] = []
+        for (personId, events) in entries {
+            func key(_ date: Date, _ method: TouchMethod, _ notes: String?) -> String {
+                touchEventDedupKey(personId: personId, date: date, method: method, notes: notes, calendar: calendar)
+            }
+            let inApp = known[personId] ?? existing(personId).map {
+                ($0.at, key($0.at, $0.method, $0.notes), $0.modifiedAt != $0.createdAt)
+            }
+            var unpaired = inApp
+            var missing = events.map { event in
+                (event: event, key: key(event.at, TouchMethod(rawValue: event.method) ?? .other, event.notes))
+            }
+            for matches in rules {
+                missing = missing.filter { item in
+                    guard let index = unpaired.firstIndex(where: { matches(item.event, item.key, $0) }) else { return true }
+                    unpaired.remove(at: index)
+                    return false
+                }
+            }
+            result += missing.map { (personId, $0.event) }
+            // Two entries in the file can go to one person.
+            known[personId] = inApp + missing.map { ($0.event.at, $0.key, false) }
+        }
+        return result
+    }
+
     func parseImportFile(url: URL) async -> ImportPreview? {
         guard url.startAccessingSecurityScopedResource() else { return nil }
         defer { url.stopAccessingSecurityScopedResource() }
@@ -228,38 +274,14 @@ struct DataImportService {
             touchEventCount += person.touchEvents?.count ?? 0
         }
 
-        // Compute new vs existing touch events for accurate preview
-        let calendar = Calendar.current
-        var existingEventKeys: Set<String> = []
-
-        // Build keys for all matched people (updatedPeople + ambiguousPeople)
-        let matchedPeople = updatedPeople + ambiguousPeople.map(\.export)
-        for exportPerson in matchedPeople {
-            let actualPersonId = remappedIds[exportPerson.id] ?? exportPerson.id
-            guard existingById[actualPersonId] != nil else { continue }
-            let existing = touchEventRepository.fetchAll(for: actualPersonId)
-            for e in existing {
-                existingEventKeys.insert(Self.touchEventDedupKey(personId: actualPersonId, date: e.at, method: e.method, notes: e.notes, calendar: calendar))
-            }
-        }
-
-        var newTouchEventCount = 0
-        for exportPerson in matchedPeople {
-            guard let events = exportPerson.touchEvents else { continue }
-            let actualPersonId = remappedIds[exportPerson.id] ?? exportPerson.id
-            for event in events {
-                let method = TouchMethod(rawValue: event.method) ?? .other
-                let key = Self.touchEventDedupKey(personId: actualPersonId, date: event.at, method: method, notes: event.notes, calendar: calendar)
-                if !existingEventKeys.contains(key) {
-                    newTouchEventCount += 1
-                    existingEventKeys.insert(key)
-                }
-            }
-        }
-        // All events from new people are always new
-        for exportPerson in newPeople {
-            newTouchEventCount += exportPerson.touchEvents?.count ?? 0
-        }
+        // The import uses the same rule, so the preview promises what it saves
+        let newTouchEventCount = Self.newTouchEvents(
+            in: (updatedPeople + ambiguousPeople.map(\.export) + newPeople).map {
+                (remappedIds[$0.id] ?? $0.id, $0.touchEvents ?? [])
+            },
+            existing: touchEventRepository.fetchAll(for:),
+            calendar: .current
+        ).count
 
         return ImportPreview(
             newPeople: newPeople,
@@ -450,45 +472,32 @@ struct DataImportService {
             // Track most recent event per person for denormalized field update
             var mostRecentEvent: [UUID: ExportTouchEvent] = [:]
 
-            // Build content-based dedup set from existing touch events
-            let calendar = Calendar.current
-            var existingEventKeys: Set<String> = []
-            for exportPerson in allExported {
-                guard let actualPersonId = importedIdMap[exportPerson.id] else { continue }
-                let existing = touchRepo.fetchAll(for: actualPersonId)
-                for e in existing {
-                    existingEventKeys.insert(DataImportService.touchEventDedupKey(personId: actualPersonId, date: e.at, method: e.method, notes: e.notes, calendar: calendar))
-                }
-            }
+            let newTouchEvents = DataImportService.newTouchEvents(
+                in: allExported.compactMap { person in
+                    importedIdMap[person.id].map { ($0, person.touchEvents ?? []) }
+                },
+                existing: touchRepo.fetchAll(for:),
+                calendar: .current
+            )
 
             var touchEventsToSave: [TouchEvent] = []
-            for exportPerson in allExported {
-                guard let events = exportPerson.touchEvents,
-                      let actualPersonId = importedIdMap[exportPerson.id] else { continue }
-                for event in events {
-                    let method = TouchMethod(rawValue: event.method) ?? .other
-                    let key = DataImportService.touchEventDedupKey(personId: actualPersonId, date: event.at, method: method, notes: event.notes, calendar: calendar)
+            for (actualPersonId, event) in newTouchEvents {
+                touchEventsToSave.append(TouchEvent(
+                    id: UUID(),
+                    personId: actualPersonId,
+                    at: event.at,
+                    method: TouchMethod(rawValue: event.method) ?? .other,
+                    notes: event.notes,
+                    timeOfDay: event.timeOfDay.flatMap(TimeOfDay.init(rawValue:)),
+                    createdAt: now,
+                    modifiedAt: now
+                ))
 
-                    guard !existingEventKeys.contains(key) else { continue }
-                    existingEventKeys.insert(key)
-
-                    touchEventsToSave.append(TouchEvent(
-                        id: UUID(),
-                        personId: actualPersonId,
-                        at: event.at,
-                        method: method,
-                        notes: event.notes,
-                        timeOfDay: event.timeOfDay.flatMap(TimeOfDay.init(rawValue:)),
-                        createdAt: now,
-                        modifiedAt: now
-                    ))
-
-                    // Track most recent event per person
-                    if let current = mostRecentEvent[actualPersonId] {
-                        if event.at > current.at { mostRecentEvent[actualPersonId] = event }
-                    } else {
-                        mostRecentEvent[actualPersonId] = event
-                    }
+                // Track most recent event per person
+                if let current = mostRecentEvent[actualPersonId] {
+                    if event.at > current.at { mostRecentEvent[actualPersonId] = event }
+                } else {
+                    mostRecentEvent[actualPersonId] = event
                 }
             }
             if !touchEventsToSave.isEmpty {
