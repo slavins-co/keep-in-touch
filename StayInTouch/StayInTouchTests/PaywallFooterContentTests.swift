@@ -104,4 +104,18 @@ final class PaywallFooterContentTests: XCTestCase {
     func testNoStatusWhileLoading() {
         XCTAssertNil(content(product: .loading).status)
     }
+
+    // MARK: - License statement (Cal. B&P 17500.6)
+
+    func testLicenseStatementSaysBuyingIsALicense() {
+        XCTAssertEqual(PaywallFooterContent.licenseStatement, "Buying Pro gives you a license to use it.")
+        XCTAssertEqual(PaywallFooterContent.licenseLinkTitle, "License terms")
+    }
+
+    func testLicenseTermsLinkOpensApplesStandardLicense() {
+        XCTAssertEqual(
+            PaywallFooterContent.licenseTermsURL.absoluteString,
+            "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+        )
+    }
 }
