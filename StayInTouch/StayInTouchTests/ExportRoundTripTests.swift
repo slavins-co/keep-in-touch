@@ -243,6 +243,23 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(restored.lastTouchNotes, "Talked about the move")
     }
 
+    /// Sample people have no mark in the file, so a restore would make them real.
+    func testRoundTrip_samplePeopleStayOut() async throws {
+        let sample = TestFactory.makePerson(name: "Sample Contact", cadenceId: cadence.id, isDemoData: true)
+        try app.people.batchSave([TestFactory.makePerson(name: "Real Person", cadenceId: cadence.id), sample])
+        try app.touches.save(TestFactory.makeTouchEvent(personId: sample.id, at: days(-1), notes: "Sample note"))
+
+        let csv = app.exporter.exportCSV()
+        defer { csv.forEach { try? FileManager.default.removeItem(at: $0) } }
+        XCTAssertEqual(csv.count, 2)
+        let spreadsheets = try csv.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        XCTAssertTrue(spreadsheets.contains("Real Person"))
+        XCTAssertFalse(spreadsheets.contains("Sample"))
+
+        try await exportEraseImport()
+        XCTAssertEqual(app.people.fetchAll().map(\.displayName), ["Real Person"])
+    }
+
     // MARK: - People already in the app
 
     func testImport_olderFile_clearsNothing() async throws {
