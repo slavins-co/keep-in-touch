@@ -67,6 +67,8 @@ struct OnboardingFlowView: View {
             CadenceAssignmentView(viewModel: viewModel)
         case .lastTouchSeeding:
             LastTouchSeedingView(viewModel: viewModel)
+        case .analyticsConsent:
+            AnalyticsConsentView(viewModel: viewModel)
         case .notificationsPermission:
             NotificationsPermissionView(viewModel: viewModel)
         }

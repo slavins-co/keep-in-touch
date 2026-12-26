@@ -30,6 +30,8 @@ final class OnboardingViewModelTests: XCTestCase {
         ]
         settingsRepo = MockSettingsRepository()
         settingsRepo.settings = TestFactory.makeSettings()
+        // `AnalyticsConsentTests` covers the ask (#570); here it is behind us.
+        settingsRepo.settings?.analyticsAnswered = true
         stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
 
         sut = OnboardingViewModel(

@@ -68,6 +68,10 @@ enum AnalyticsService {
     /// API, unlike `ProcessInfo.systemUptime`.
     nonisolated(unsafe) private static var _sdkStartedAt: ContinuousClock.Instant?
 
+    static func hasConsent(_ settings: AppSettings?) -> Bool {
+        settings?.analyticsEnabled ?? true
+    }
+
     /// Reads the stored setting first; starts the SDK only when analytics is on
     /// and allowed.
     static func initialize() {

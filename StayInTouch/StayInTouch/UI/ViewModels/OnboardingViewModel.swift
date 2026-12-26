@@ -22,6 +22,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         case contactPicker
         case groupAssignment
         case lastTouchSeeding
+        case analyticsConsent
         case notificationsPermission
     }
 
@@ -53,6 +54,7 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
         case .contactPicker:           return 0.3
         case .groupAssignment:         return 0.5
         case .lastTouchSeeding:        return 0.7
+        case .analyticsConsent:        return 0.8
         case .notificationsPermission: return 0.85
         }
     }
@@ -416,6 +418,9 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
                 ToastCenter.shared.showError(.saveFailed("Onboarding"))
             }
         }
+    }
+
+    func answerAnalytics(share: Bool) {
     }
 
     func requestNotificationsPermission() async {

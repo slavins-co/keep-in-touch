@@ -33,7 +33,8 @@ extension AppSettingsEntity {
             tutorialVersion: tutorialVersion,
             lastSeenAppVersion: lastSeenAppVersion,
             isGrandfathered: isGrandfathered,
-            proStatusEvaluated: proStatusEvaluated
+            proStatusEvaluated: proStatusEvaluated,
+            analyticsAnswered: analyticsAnswered
         )
     }
 
@@ -62,5 +63,6 @@ extension AppSettingsEntity {
         lastSeenAppVersion = settings.lastSeenAppVersion
         isGrandfathered = settings.isGrandfathered
         proStatusEvaluated = settings.proStatusEvaluated
+        analyticsAnswered = settings.analyticsAnswered
     }
 }
