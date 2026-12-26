@@ -28,6 +28,7 @@ struct PaywallView: View {
 
     @EnvironmentObject private var purchaseManager: PurchaseManager
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// One column for the feature glyphs, so the three lines share a leading edge.
     @ScaledMetric(relativeTo: .body) private var featureIconWidth: CGFloat = 28
 
@@ -79,6 +80,9 @@ struct PaywallView: View {
 
     private var scrollContent: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xxl) {
+            if dynamicTypeSize.isAccessibilitySize {
+                PaywallLicenseLink()
+            }
             header
             features
             Text("No ads, no account, no cloud.")
@@ -131,6 +135,25 @@ struct PaywallView: View {
     }
 }
 
+// MARK: - License line
+
+/// The license statement and terms link, shown before any purchase. One link
+/// for the whole line, so the 44 pt target doesn't cost a second row. Primary
+/// text sets it off from the gray fine print.
+private struct PaywallLicenseLink: View {
+    var body: some View {
+        Link(destination: PaywallFooterContent.licenseTermsURL) {
+            Text("\(Text(PaywallFooterContent.licenseStatement).foregroundStyle(DS.Colors.primaryText)) \(Text(PaywallFooterContent.licenseLinkTitle).underline())")
+                .font(.subheadline)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: DS.Spacing.tapTarget, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("\(PaywallFooterContent.licenseStatement) \(PaywallFooterContent.licenseLinkTitle)")
+    }
+}
+
 // MARK: - Purchase block
 
 /// The pinned bottom block: status slot, primary button, the one-time line and
@@ -149,9 +172,18 @@ private struct PaywallPurchaseBlock: View {
                     .foregroundStyle(DS.Colors.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilitySortPriority(2)
             }
 
             primaryButton
+
+            // At accessibility sizes the line leads the scrolling content
+            // instead: pinned, it would fill the screen.
+            // VoiceOver reads it before the button, so it's heard before buying.
+            if !dynamicTypeSize.isAccessibilitySize {
+                PaywallLicenseLink()
+                    .accessibilitySortPriority(1)
+            }
 
             Text("One-time purchase. No subscription.")
                 .font(.footnote)
@@ -159,6 +191,7 @@ private struct PaywallPurchaseBlock: View {
 
             restoreButton
         }
+        .accessibilityElement(children: .contain)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, DS.Spacing.xxl)
         .padding(.top, DS.Spacing.sm)
