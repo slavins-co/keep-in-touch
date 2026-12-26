@@ -466,6 +466,29 @@ final class PersonDetailViewModelTests: XCTestCase {
         XCTAssertEqual(sut.displayBirthday, contactBday)
     }
 
+    /// The button is offered only where it changes the birthday (#581).
+    func testClearBirthday_isOfferedOnlyWhenItChangesTheBirthday() {
+        let march3 = Birthday(month: 3, day: 3, year: nil), march30 = Birthday(month: 3, day: 30, year: 1990)
+        XCTAssertNil(sut.clearBirthdayAction)
+
+        sut.contactBirthday = march30
+        XCTAssertNil(sut.clearBirthdayAction, "only in Contacts")
+
+        sut.setBirthday(Birthday(month: 3, day: 30, year: nil))
+        XCTAssertNil(sut.clearBirthdayAction, "the same day in both")
+
+        sut.setBirthday(march3)
+        XCTAssertEqual(sut.clearBirthdayAction, .useContacts)
+        sut.setBirthday(nil)
+        XCTAssertEqual(sut.displayBirthday, march30)
+
+        sut.setBirthday(march3)
+        sut.contactBirthday = nil
+        XCTAssertEqual(sut.clearBirthdayAction, .remove)
+        sut.setBirthday(nil)
+        XCTAssertNil(sut.displayBirthday)
+    }
+
     func testDisplayBirthdayIsNilWhenNeitherSourceSet() {
         XCTAssertNil(sut.person.birthday)
         XCTAssertNil(sut.contactBirthday)

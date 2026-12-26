@@ -322,6 +322,7 @@ struct PersonDetailView: View {
                              onSave: { _ = viewModel.createGroup($0) }, onCancel: {})
         case .birthday:
             BirthdayEditorSheet(birthday: viewModel.displayBirthday, isPushed: true,
+                                clearAction: viewModel.clearBirthdayAction,
                                 onSave: { viewModel.setBirthday($0); popSettings() },
                                 onClear: { viewModel.setBirthday(nil); popSettings() })
         case .reminderTime:
@@ -378,7 +379,7 @@ struct PersonDetailView: View {
         case .customDueDatePicker:
             datePickerSheet("Due date", selection: $pickedCustomDueDate, minDate: Date()) { viewModel.setCustomDueDate(pickedCustomDueDate) }
         case .birthdayEditor:
-            BirthdayEditorSheet(birthday: viewModel.displayBirthday,
+            BirthdayEditorSheet(birthday: viewModel.displayBirthday, clearAction: viewModel.clearBirthdayAction,
                                 onSave: { viewModel.setBirthday($0); closeSheet() },
                                 onClear: { viewModel.setBirthday(nil); closeSheet() })
         case .paywall(let source):

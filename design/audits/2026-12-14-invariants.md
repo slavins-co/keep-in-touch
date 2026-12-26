@@ -115,7 +115,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:210-217,294-322`, `UI/Views/P
 Source: `Shared/FrequencyCalculator.swift:119-127`, `UI/ViewModels/PersonDetailViewModel.swift:272-283`, `UI/Views/PersonDetail/PersonDetailView.swift:330-331,389-390`.
 
 **I14. Birthdays.**
-- A birthday set in the app overrides the one in Contacts. Contacts sync fills `Person.birthday` only when it is nil.
+- A birthday set in the app overrides the one in Contacts. Contacts sync fills `Person.birthday` only when it is nil. The editor offers "Use Contacts birthday" when the two differ, "Remove birthday" when Contacts has none, and neither when there is nothing to clear (#581).
 - Each person has a birthday-notification toggle (default on).
 - A Feb 29 birthday is observed on Feb 28 in non-leap years.
 
