@@ -156,7 +156,7 @@ Source: `Utilities/Helpers/ContactsSyncService.swift:18-127`, `Utilities/Helpers
 Source: `UseCases/PersonRemovalUseCase.swift:15-28`, `Data/CoreData/Repositories/CoreDataPersonRemovalStore.swift:21-85`, `UI/Views/PersonDetail/PersonDetailView.swift:355,366,604-628`. [UI-ADJACENT]
 
 **I18. Search and filter.**
-- Home search is debounced 300 ms and capped at 100 characters. It matches display name, nickname or any group name (case-insensitive contains).
+- Home search is debounced 300 ms (clearing it applies at once, #593) and capped at 100 characters. It matches display name, nickname or any group name (case-insensitive contains).
 - Home filters by one frequency and/or one group. "Clear filters" resets both.
 - Contacts tab search matches name and nickname only. That list is alphabetical with A-Z sections (accents ignored, "#" for non-letters and last) and includes paused people.
 

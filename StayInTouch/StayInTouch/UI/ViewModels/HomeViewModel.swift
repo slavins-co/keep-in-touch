@@ -178,12 +178,16 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     func updateSearchText(_ text: String) {
         searchText = text
         searchTask?.cancel()
+        // Nothing to wait for once the search is cleared. Waiting left the
+        // empty results up, which read as "No people yet" (#593).
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            applyFilters()
+            return
+        }
         searchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard let self, !Task.isCancelled else { return }
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                AnalyticsService.track("search.used")
-            }
+            AnalyticsService.track("search.used")
             await MainActor.run {
                 self.applyFilters()
             }

@@ -506,6 +506,27 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.filterSummary, "Showing Monthly, Friend")
     }
 
+    /// #593: waiting to bring the list back flashed "No people yet".
+    func testClearingASearchShowsPeopleAtOnce() async throws {
+        let cadenceId = UUID()
+        let vm = HomeViewModel(
+            personRepository: InMemoryPersonRepository(people: [makePerson(name: "Sam", cadenceId: cadenceId, groupIds: [])]),
+            cadenceRepository: InMemoryCadenceRepository(cadences: [makeCadence(id: cadenceId)]),
+            groupRepository: InMemoryGroupRepository(groups: []),
+            settingsRepository: InMemorySettingsRepository()
+        )
+        func listed() -> Int { vm.overduePeople.count + vm.dueSoonPeople.count + vm.allGoodPeople.count }
+        XCTAssertEqual(listed(), 1)
+
+        vm.updateSearchText("zzzz")
+        XCTAssertEqual(listed(), 1, "typing still waits")
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(listed(), 0)
+
+        vm.updateSearchText("")
+        XCTAssertEqual(listed(), 1)
+    }
+
     func testShowsRowGroups_whileSearchingOrFilteringByGroup() {
         let (vm, cadenceId, groupId) = makeFilterViewModel()
         XCTAssertFalse(vm.showsRowGroups)
