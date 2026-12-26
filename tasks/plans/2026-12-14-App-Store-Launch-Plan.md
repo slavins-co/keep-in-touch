@@ -83,6 +83,14 @@ Remaining 20%, correctness first:
 - [ ] Submit for review (#68 checklist); answer export compliance
 - [ ] Live: confirm the listing, purchase and restore on a real device
 
+#### Age-assurance items (added 2026-12-26)
+Detail, sources and the release checklist: `tasks/plans/2026-12-26-regulatory-compliance.md`.
+- [ ] Declared Age Range capability enabled on the App ID
+- [ ] Age rating answers, including Age Assurance, Shared Location and Dating; rationale saved
+- [ ] Privacy label lists Device ID and Product Interaction
+- [ ] EU trader status declared; availability set to the US only
+- [ ] Sandbox age scenarios tested on an iOS 27.3 device
+
 ### After launch
 Post-launch backlog is the `post-launch` label, led by P1s: #379/#368/#378 regular width and Duo, the notification 64-request cap and reset-path safety (in the synthesis post-launch list; file when picked up), widgets privacy (#387), #383 iOS 18 target, #367 CI on Xcode 27.
 
