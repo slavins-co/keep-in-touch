@@ -14,6 +14,7 @@ final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
     private let lock = NSLock()
     private var _initializeCount = 0
     private var _terminateCount = 0
+    private var _discardCount = 0
     private var _signals: [String] = []
     private var _parameters: [[String: String]] = []
 
@@ -23,11 +24,13 @@ final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
 
     var initializeCount: Int { lock.withLock { _initializeCount } }
     var terminateCount: Int { lock.withLock { _terminateCount } }
+    var discardCount: Int { lock.withLock { _discardCount } }
     var signals: [String] { lock.withLock { _signals } }
     var parameters: [[String: String]] { lock.withLock { _parameters } }
 
     func initialize(appID: String) { lock.withLock { _initializeCount += 1 } }
     func terminate() { lock.withLock { _terminateCount += 1 } }
+    func discardUnsentSignals() { lock.withLock { _discardCount += 1 } }
     func signal(_ name: String, parameters: [String: String]) {
         lock.withLock {
             _signals.append(name)
@@ -111,6 +114,30 @@ final class AnalyticsServiceTests: XCTestCase {
         AnalyticsService.updateEnabled(true)
         AnalyticsService.setAllowed(true)
         XCTAssertEqual(spy.signals, [])
+    }
+
+    // MARK: - Signals left on disk (#570)
+
+    func test_launchWhileOff_discardsSignalsLeftByAnEarlierLaunch() {
+        configure(storedEnabled: false)
+        AnalyticsService.initialize()
+        XCTAssertEqual(spy.discardCount, 1, "a later yes must not send them")
+        AnalyticsService.updateEnabled(true)
+        XCTAssertEqual(spy.initializeCount, 1)
+        XCTAssertEqual(spy.discardCount, 1)
+    }
+
+    func test_launchWhileOn_keepsSignalsLeftByAnEarlierLaunch() {
+        configure(storedEnabled: true)
+        AnalyticsService.initialize()
+        XCTAssertEqual(spy.discardCount, 0)
+    }
+
+    func test_liveClient_deletesTheSDKsSavedSignals() throws {
+        let url = TelemetryDeckClient.unsentSignalsURL
+        try Data("[]".utf8).write(to: url)
+        TelemetryDeckClient().discardUnsentSignals()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
     // MARK: - Opt-out (#398)

@@ -13,6 +13,8 @@ protocol AnalyticsClient: Sendable {
     func initialize(appID: String)
     func terminate()
     func signal(_ name: String, parameters: [String: String])
+    /// Deletes signals an earlier launch recorded but didn't send.
+    func discardUnsentSignals()
 }
 
 extension AnalyticsClient {
@@ -37,6 +39,15 @@ struct TelemetryDeckClient: AnalyticsClient {
 
     func signal(_ name: String, parameters: [String: String]) {
         TelemetryDeck.signal(name, parameters: parameters)
+    }
+
+    /// TelemetryDeck 2.x saves unsent signals here in the background (its
+    /// `SignalCache.fileURL()`) and sends them the next time it starts. It has no
+    /// call to clear them, so check the name when updating the SDK.
+    static let unsentSignalsURL = URL.cachesDirectory.appending(path: "telemetrysignalcache")
+
+    func discardUnsentSignals() {
+        try? FileManager.default.removeItem(at: Self.unsentSignalsURL)
     }
 }
 
@@ -76,12 +87,14 @@ enum AnalyticsService {
     }
 
     /// Reads the stored setting first; starts the SDK only when analytics is on
-    /// and allowed.
+    /// and allowed. When it is off, signals left on disk go too: a version that
+    /// never asked may have saved them, and a later yes must not send them (#570).
     static func initialize() {
         lock.withLock {
             guard !_isInitialized else { return }
             _isEnabled = storedEnabled()
             _isInitialized = true
+            if !_isEnabled, !isSuppressed { client.discardUnsentSignals() }
             startSDKIfNeeded()
         }
     }
