@@ -134,7 +134,9 @@ struct DataImportService {
 
         // --- People classification ---
         // Never trust cnIdentifier from external files — use address book as trusted intermediary
-        let allExistingPeople = personRepository.fetchAll()
+        // Never a sample person: backups leave them out, and they go when the
+        // sample data does, so nobody real may be merged into one (#573).
+        let allExistingPeople = personRepository.fetchAll().filter { !$0.isDemoData }
         let existingById = Dictionary(uniqueKeysWithValues: allExistingPeople.map { ($0.id, $0) })
 
         // CN-based dedup: build lookup of tracked people by their CNContact identifier

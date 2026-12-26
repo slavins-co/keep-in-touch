@@ -826,6 +826,27 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertEqual(vm.contacts.map(\.identifier), ["s1"])
     }
 
+    /// A Contacts card can hold only a phone number. Its row would be blank (#574).
+    func testPicker_leavesOutCardsWithoutAName() async {
+        let status = StatusBox(.denied)
+        let vm = OnboardingViewModel(
+            coreDataStack: stack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { status.value },
+            requestContactsAccess: { true },
+            fetchContacts: {
+                [ContactSummary(identifier: "named", displayName: "Sample Person", initials: "SP"),
+                 ContactSummary(identifier: "blank", displayName: " ", initials: "")]
+            }
+        )
+        vm.skipContactsPermission()
+        status.value = .authorized
+        await vm.contactsAuthorizationMayHaveChanged()
+        XCTAssertEqual(vm.contacts.map(\.identifier), ["named"])
+    }
+
     func testReturningFromSettingsStillDeniedStays() async {
         let status = StatusBox(.denied)
         let vm = makeContactsVM(status: status, granted: false)

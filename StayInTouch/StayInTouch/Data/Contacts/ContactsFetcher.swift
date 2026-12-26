@@ -44,6 +44,10 @@ struct ContactSummary: Identifiable, Equatable {
         self.initials = initials
         self.birthday = birthday
     }
+
+    /// A card can hold only a phone number. The pickers leave those out: the
+    /// row would be blank, and so would the person (#574).
+    var hasName: Bool { !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 enum ContactsFetcher {

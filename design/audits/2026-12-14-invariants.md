@@ -124,6 +124,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:181-201`, `Utilities/Helpers/
 **I15. Adding people from Contacts.**
 - Entry points: onboarding, Settings "Add from Contacts", the Home empty state, and the Contacts tab empty state (#458).
 - A contact that is already imported (same `cnIdentifier`) never becomes a second person.
+- A contact with no name isn't offered (#574).
 - Each new person gets a cadence (onboarding preselects Monthly; otherwise the default cadence) and a "last talked" seed:
 
   | Seed | Recorded as |
@@ -301,9 +302,10 @@ Source: `Domain/Entities/AppSettings.swift:11`, `Data/CoreData/DefaultDataSeeder
 - the free-cap count;
 - widget people, counts and birthdays;
 - the App Group birthday cache;
-- fresh-start math.
+- fresh-start math;
+- exports, JSON and CSV (#573; before, they were included and an import made them real).
 
-They do appear in Home and Contacts, and they are scheduled for notifications and included in export. [CHECK: sample people can trigger real reminders.]
+They do appear in Home and Contacts, and they are scheduled for notifications. [CHECK: sample people can trigger real reminders.]
 Source: `Data/CoreData/Repositories/CoreDataPersonRepository.swift:175-181`, `Shared/WidgetDataProvider.swift:399-442`, `UseCases/BirthdayCacheRefresher.swift:49`, `UI/ViewModels/HomeViewModel.swift:331-332`, `Notifications/NotificationScheduler.swift:247`.
 
 **I34. Phone numbers and emails are never stored.** They are not on Person, not in export, not in `PersonAppEntity` and not in the App Group. They are read from Contacts by `cnIdentifier` each time a detail screen opens.

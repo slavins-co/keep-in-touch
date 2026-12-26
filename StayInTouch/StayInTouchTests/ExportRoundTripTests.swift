@@ -243,6 +243,40 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(restored.lastTouchNotes, "Talked about the move")
     }
 
+    /// Sample people have no mark in the file, so a restore would make them real.
+    func testRoundTrip_samplePeopleStayOut() async throws {
+        let sample = TestFactory.makePerson(name: "Sample Contact", cadenceId: cadence.id, isDemoData: true)
+        try app.people.batchSave([TestFactory.makePerson(name: "Real Person", cadenceId: cadence.id), sample])
+        try app.touches.save(TestFactory.makeTouchEvent(personId: sample.id, at: days(-1), notes: "Sample note"))
+
+        let csv = app.exporter.exportCSV()
+        defer { csv.forEach { try? FileManager.default.removeItem(at: $0) } }
+        XCTAssertEqual(csv.count, 2)
+        let spreadsheets = try csv.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        XCTAssertTrue(spreadsheets.contains("Real Person"))
+        XCTAssertFalse(spreadsheets.contains("Sample"))
+
+        try await exportEraseImport()
+        XCTAssertEqual(app.people.fetchAll().map(\.displayName), ["Real Person"])
+    }
+
+    /// A sample person is left out of the next backup and deleted with the
+    /// sample data, so nobody real may be merged into one.
+    func testImport_sampleWithTheSameName_isNotTheRealPerson() async throws {
+        let real = TestFactory.makePerson(name: "James Allen", cadenceId: cadence.id)
+        try app.people.save(real)
+        try app.touches.save(TestFactory.makeTouchEvent(personId: real.id, at: days(-3), notes: "Coffee"))
+
+        try await exportEraseImport {
+            let starter = try starterCadence()
+            try app.people.save(TestFactory.makePerson(name: "James Allen", cadenceId: starter.id, isDemoData: true))
+        }
+
+        let restored = app.people.fetchAll().filter { !$0.isDemoData }
+        XCTAssertEqual(restored.map(\.displayName), ["James Allen"])
+        XCTAssertEqual(restored.flatMap { app.touches.fetchAll(for: $0.id) }.map(\.notes), ["Coffee"])
+    }
+
     // MARK: - People already in the app
 
     func testImport_olderFile_clearsNothing() async throws {
