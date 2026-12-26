@@ -78,21 +78,19 @@ final class AgeSignalManager {
         state = range.flatMap { Bracket(lower: $0.lower, upper: $0.upper) }.map(State.resolved) ?? .undetermined
     }
 
-    /// The call's answer, or nil if it throws or outlasts `timeout`. Doesn't wait
-    /// for a call that ignores cancellation, as a task group would.
+    /// The call's answer, or nil if it throws or outlasts `timeout`. A late call
+    /// is left to finish, not cancelled: iOS may still be showing its sheet, and
+    /// the answer it caches is what the next launch gets. This launch ignores it.
     private func firstAnswer<Value: Sendable>(
         _ call: @escaping @Sendable () async throws -> Value
     ) async -> Value? {
         let (answers, continuation) = AsyncStream.makeStream(of: Value?.self)
-        let work = Task { continuation.yield(try? await call()) }
+        Task { continuation.yield(try? await call()) }
         let timer = Task { [timeout] in
             try? await Task.sleep(for: timeout)
             continuation.yield(nil)
         }
-        defer {
-            work.cancel()
-            timer.cancel()
-        }
+        defer { timer.cancel() }
         for await answer in answers { return answer }
         return nil
     }
