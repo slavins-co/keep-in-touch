@@ -39,7 +39,8 @@ struct PersonAppEntity: AppEntity, Identifiable {
     var displayRepresentation: DisplayRepresentation {
         let subtitle: LocalizedStringResource?
         if !showsLastTouch {
-            subtitle = nil
+            // The other name tells two people called Mike apart.
+            subtitle = otherNames.first.map { "\($0)" }
         } else if let lastTouchAt {
             let relative = Self.relativeFormatter.localizedString(for: lastTouchAt, relativeTo: Date())
             subtitle = "Last touch \(relative)"
