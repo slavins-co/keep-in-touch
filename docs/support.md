@@ -8,11 +8,11 @@ Your people, notes and history stay on your phone. There is no account and no sy
 
 ## How do I move to a new iPhone?
 
-Restore the new iPhone from a backup of your old one. You can also save a copy any time in **Settings > Data & privacy > Export contacts**, which is free. Importing a saved copy is part of Pro.
+Restore the new iPhone from a backup of your old one. You can also save a copy any time in **Settings > Data & privacy > Export contacts**, which is free. Choose JSON if you may want to import the copy later: the CSV file is for spreadsheets and can't be imported. Importing is part of Pro.
 
 ## I'm not getting reminders.
 
-In the iPhone's Settings, check that notifications are on for Keep In Touch. Then in the app, open **Settings > Notifications**, turn on **Daily reminders** and check the reminder time. People you've snoozed, paused or muted don't send reminders.
+In the iPhone's Settings, check that notifications are on for Keep In Touch. Then in the app, open **Settings > Notifications**, turn on **Daily reminders** and check the reminder time. People you've snoozed, paused or muted don't get daily reminders. Birthday reminders still come for people you've snoozed or paused, unless you turn off **Include snoozed and paused** on the same screen.
 
 ## How do I change how often I'm reminded about someone?
 
@@ -24,7 +24,7 @@ Open the person and tap the entry under **Correspondence**. You can edit or dele
 
 ## Why does the app ask for my contacts?
 
-To fill in names, birthdays and photos. Phone numbers and emails are looked up only when you reach out, and the app doesn't store them. It never changes your contacts.
+To fill in names, birthdays and photos. Phone numbers and emails are looked up when you open someone's page, so you can call or write from there, and the app doesn't store them. It never changes your contacts.
 
 ## What's free, and what's Pro?
 
