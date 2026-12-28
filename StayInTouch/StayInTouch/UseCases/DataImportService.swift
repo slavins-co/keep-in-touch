@@ -677,20 +677,15 @@ struct DataImportService {
                 for entry in namesakes {
                     let shared = sharedEvents(entry, events)
                     guard shared > 0 || candidates.count <= namesakes.count else { continue }
+                    // "No name" is no evidence, and people added together share
+                    // a date and a first connection. Only a history that holds
+                    // all of the other will do (#574).
+                    if entry.hasStandInName {
+                        guard shared > 0, shared == min(events.count, entry.touchEvents?.count ?? 0) else { continue }
+                    }
                     let missing = (entry.touchEvents?.count ?? 0) - shared
                     pairs.append((entry.id, person.id, (shared, sameDetails(entry, person), -missing)))
                 }
-            }
-        }
-        // Someone restored as "No name" and linked since goes by their card's
-        // name now, so only the date and the history can find them (#574).
-        for entry in entries where entry.hasStandInName {
-            for person in people where person.displayName != entry.displayName
-                && second(person.createdAt) == second(entry.createdAt) {
-                let shared = sharedEvents(entry, history(person.id))
-                guard shared > 0 else { continue }
-                let missing = (entry.touchEvents?.count ?? 0) - shared
-                pairs.append((entry.id, person.id, (shared, sameDetails(entry, person), -missing)))
             }
         }
         var result: [UUID: UUID] = [:]

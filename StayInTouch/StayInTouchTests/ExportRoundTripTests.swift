@@ -352,23 +352,73 @@ final class ExportRoundTripTests: XCTestCase {
         }
     }
 
-    /// Restored, then linked to a card that gave them a name.
-    func testImport_personWithoutAName_isFoundAgainAfterGettingOne() async throws {
-        let nameless = TestFactory.makePerson(name: "", cadenceId: cadence.id)
-        try app.people.save(nameless)
-        try app.touches.save(TestFactory.makeTouchEvent(personId: nameless.id, at: days(-3), notes: "Coffee"))
+    /// Added together, a nameless person and Kate share a creation date and
+    /// their first connection. That never makes them the same person (#574).
+    func testImport_namelessPerson_neverLandsOnSomeoneAddedWithThem() async throws {
+        let together = days(-20)
+        func add(_ name: String, notes: String) throws {
+            var person = TestFactory.makePerson(name: name, cadenceId: cadence.id)
+            person.createdAt = together
+            try app.people.save(person)
+            try app.touches.save(TestFactory.makeTouchEvent(personId: person.id, at: together, method: .other))
+            try app.touches.save(TestFactory.makeTouchEvent(personId: person.id, at: days(-3), notes: notes))
+        }
+        try add("Kate", notes: "Kate's coffee")
+        try add("", notes: "Someone else's lunch")
         let url = try XCTUnwrap(app.exporter.exportJSON().first)
         defer { try? FileManager.default.removeItem(at: url) }
         try app.eraser.eraseAll()
         try await importFile(at: url)
-        var restored = try XCTUnwrap(app.people.fetchAll().first)
-        restored.displayName = "Kate Bell"
-        try app.people.save(restored)
+        // "No name" goes, and Contacts gives Kate her full name.
+        let nameless = try XCTUnwrap(app.people.fetchAll().first { $0.displayName == "No name" })
+        try app.people.delete(id: nameless.id)
+        var kate = try XCTUnwrap(app.people.fetchAll().first)
+        kate.displayName = "Kate Smith"
+        try app.people.save(kate)
 
         try await importFile(at: url)
 
-        XCTAssertEqual(app.people.fetchAll().map(\.displayName), ["Kate Bell"])
-        XCTAssertEqual(app.touches.fetchAll(for: restored.id).map(\.notes), ["Coffee"])
+        let kateNow = try XCTUnwrap(app.people.fetch(id: kate.id))
+        XCTAssertEqual(kateNow.displayName, "Kate Smith")
+        for person in app.people.fetchAll() {
+            let notes = Set(app.touches.fetchAll(for: person.id).compactMap(\.notes))
+            XCTAssertLessThanOrEqual(notes.count, 1, "two people's history on \(person.displayName)")
+        }
+        XCTAssertEqual(app.touches.fetchAll(for: kate.id).compactMap(\.notes), ["Kate's coffee"])
+    }
+
+    /// The same for two people without a name: a backup that holds one of them
+    /// must not put them on the other.
+    func testImport_oneNamelessPerson_neverLandsOnTheOther() async throws {
+        let together = days(-20)
+        func add(notes: String) throws -> Person {
+            var person = TestFactory.makePerson(name: "", cadenceId: cadence.id)
+            person.createdAt = together
+            try app.people.save(person)
+            try app.touches.save(TestFactory.makeTouchEvent(personId: person.id, at: together, method: .other))
+            try app.touches.save(TestFactory.makeTouchEvent(personId: person.id, at: days(-3), notes: notes))
+            return person
+        }
+        func export(as name: String) throws -> URL {
+            let url = try XCTUnwrap(app.exporter.exportJSON().first)
+            let copy = url.deletingLastPathComponent().appendingPathComponent("\(name)-\(UUID().uuidString).json")
+            try FileManager.default.moveItem(at: url, to: copy)
+            addTeardownBlock { try? FileManager.default.removeItem(at: copy) }
+            return copy
+        }
+        let first = try add(notes: "Coffee")
+        let onlyFirst = try export(as: "first")
+        try app.people.delete(id: first.id)
+        _ = try add(notes: "Lunch")
+        let onlySecond = try export(as: "second")
+        try app.eraser.eraseAll()
+
+        try await importFile(at: onlyFirst)
+        try await importFile(at: onlySecond)
+
+        let histories = app.people.fetchAll().map { app.touches.fetchAll(for: $0.id).compactMap(\.notes) }
+        XCTAssertEqual(Set(histories), [["Coffee"], ["Lunch"]])
+        XCTAssertEqual(histories.count, 2)
     }
 
     // MARK: - People already in the app
