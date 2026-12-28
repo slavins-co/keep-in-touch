@@ -682,6 +682,17 @@ struct DataImportService {
                 }
             }
         }
+        // Someone restored as "No name" and linked since goes by their card's
+        // name now, so only the date and the history can find them (#574).
+        for entry in entries where entry.hasStandInName {
+            for person in people where person.displayName != entry.displayName
+                && second(person.createdAt) == second(entry.createdAt) {
+                let shared = sharedEvents(entry, history(person.id))
+                guard shared > 0 else { continue }
+                let missing = (entry.touchEvents?.count ?? 0) - shared
+                pairs.append((entry.id, person.id, (shared, sameDetails(entry, person), -missing)))
+            }
+        }
         var result: [UUID: UUID] = [:]
         var taken: Set<UUID> = []
         for pair in pairs.sorted(by: { $0.fit > $1.fit })
@@ -705,7 +716,8 @@ struct DataImportService {
             return []
         }
 
-        let everyone = personRepository.fetchAll()
+        // Sample people never own a card, so they don't compete for one (#573).
+        let everyone = personRepository.fetchAll().filter { !$0.isDemoData }
         let imported = Set(people.map(\.id))
         let linkedCards = Set(everyone.compactMap(\.cnIdentifier))
         let unlinkedNames = Set(

@@ -124,7 +124,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-xcode-${{ matrix.xcode }}
           path: |
             TestResults.xcresult
             xcodebuild.log

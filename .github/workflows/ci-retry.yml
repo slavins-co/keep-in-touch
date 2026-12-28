@@ -32,12 +32,15 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
+          # Only the check that can block a merge. The Xcode 27.1 job may really
+          # fail in the same run, and must not stop the retry.
+          REQUIRED_JOB: Build & Unit Test
         run: |
           stop() { echo "Not re-running: $1" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
           run="repos/$REPO/actions/runs/$RUN_ID"
 
           failed=$(gh api "$run/attempts/$ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.steps | length)"')
+            --jq '.jobs[] | select(.name == env.REQUIRED_JOB and .conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.steps | length)"')
           [ -n "$failed" ] || stop "no failed job"
           while read -r job steps; do
             [ "$steps" = 0 ] || stop "job $job ran, so its result is real"

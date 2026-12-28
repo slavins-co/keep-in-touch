@@ -352,6 +352,25 @@ final class ExportRoundTripTests: XCTestCase {
         }
     }
 
+    /// Restored, then linked to a card that gave them a name.
+    func testImport_personWithoutAName_isFoundAgainAfterGettingOne() async throws {
+        let nameless = TestFactory.makePerson(name: "", cadenceId: cadence.id)
+        try app.people.save(nameless)
+        try app.touches.save(TestFactory.makeTouchEvent(personId: nameless.id, at: days(-3), notes: "Coffee"))
+        let url = try XCTUnwrap(app.exporter.exportJSON().first)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try app.eraser.eraseAll()
+        try await importFile(at: url)
+        var restored = try XCTUnwrap(app.people.fetchAll().first)
+        restored.displayName = "Kate Bell"
+        try app.people.save(restored)
+
+        try await importFile(at: url)
+
+        XCTAssertEqual(app.people.fetchAll().map(\.displayName), ["Kate Bell"])
+        XCTAssertEqual(app.touches.fetchAll(for: restored.id).map(\.notes), ["Coffee"])
+    }
+
     // MARK: - People already in the app
 
     /// The card had no name at the export and has one now.
