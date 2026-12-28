@@ -8,8 +8,7 @@
 #
 # Output (default ~/Pictures/KIT App Store Screenshots (Mail)):
 #   mail/           the set, in store order, 1320 x 2868
-#   special-issue/  a look not chosen, three frames
-#   letter/         a look not chosen, three frames
+#   options/        other drawings of some frames
 #   plain/          the captures they are drawn from
 #
 # To redraw without retaking: compose.sh <output-dir>/plain <output-dir>
@@ -17,11 +16,10 @@
 # Options, as environment variables:
 #   RUNTIME      simulator runtime          (com.apple.CoreSimulator.SimRuntime.iOS-27-2)
 #   KEEP_SIM=1   leave the simulator running afterwards
-#   DERIVED      derived data folder        (a fresh temporary one; an old one
-#                can miss the Siri metadata, and then slot 7 fails)
+#   DERIVED      derived data folder        (a fresh temporary one)
 #
 # Frames and captions are in compose/. If a system screen moves (the widget
-# gallery, Shortcuts), the failing step's screenshot and element tree are in
+# gallery, the Lock Screen editor), the failing step's screenshot and element tree are in
 # <output-dir>/results.xcresult.
 
 set -euo pipefail
@@ -68,9 +66,6 @@ xcodebuild $project -destination "id=$udid" -derivedDataPath "$derived" -jobs 4 
   build-for-testing > "$out/build.log" 2>&1 || { tail -20 "$out/build.log"; exit 1 }
 
 app="$derived/Build/Products/Debug-iphonesimulator/StayInTouch.app"
-# Incremental Debug builds can drop this, and with it the app's Siri actions.
-[[ -d "$app/Metadata.appintents" ]] || { echo "No App Intents metadata: build into a fresh folder"; exit 1 }
-
 step "Prepare"
 xcrun simctl bootstatus "$udid" -b > /dev/null
 # A 12-hour clock, so the status bar reads 9:41. Read at boot, so restart.
@@ -79,7 +74,7 @@ xcrun simctl shutdown "$udid"
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b > /dev/null
 xcrun simctl ui "$udid" appearance light
-xcrun simctl status_bar "$udid" override --time 9:41 \
+xcrun simctl status_bar "$udid" override --time "$(date +%Y-%m-%d)T09:41:00.000$(date +%z | sed 's/..$/:&/')" \
   --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --operatorName "" \
   --batteryState discharging --batteryLevel 100
@@ -102,37 +97,24 @@ shoot() {
   exit 1
 }
 
-rm -f "$out"/{plain,mail,special-issue,letter}/*.png(N)
+rm -f "$out"/{plain,mail,options}/*.png(N)
 xcrun simctl privacy "$udid" grant contacts $bundle
 step "Choosing people"; shoot testOnboardingPeople
 step "Home, person, log, Stats"; shoot testAppScreens
-step "Widget"; shoot testWidget
+step "Reminder"
+# The app's own reminder, word for word (NotificationScheduler), delivered now
+# rather than at the hour it is scheduled for. In large type, like the app
+# screens.
+xcrun simctl ui "$udid" content_size extra-extra-extra-large
+xcrun simctl push "$udid" $bundle "$here/reminder.json" > /dev/null
+shoot testLockScreenReminder
+xcrun simctl ui "$udid" content_size large
+step "Lock Screen widgets"; shoot testLockScreenWidgets
+step "Home Screen widgets"; shoot testWidgets
 # Taken here, once the test runner's icon is off the Home Screen.
 xcrun simctl uninstall "$udid" slavins.co.KeepInTouchUITests.xctrunner
 sleep 2
-xcrun simctl io "$udid" screenshot "$out/plain/06-widget.png" > /dev/null 2>&1
-step "Reminder"
-# The app's own reminder, word for word (NotificationScheduler), delivered now
-# rather than at the hour it is scheduled for. Over Settings, a plain page: the
-# banner is glass. In large type, like the app screens.
-xcrun simctl ui "$udid" content_size extra-extra-extra-large
-xcrun simctl launch "$udid" com.apple.Preferences > /dev/null
-sleep 5
-probe=$out/probe
-xcrun simctl io "$udid" screenshot "$probe-before.png" > /dev/null 2>&1
-xcrun simctl push "$udid" $bundle "$here/reminder.json" > /dev/null
-# The banner is up once the screen no longer matches.
-for _ in {1..40}; do
-  xcrun simctl io "$udid" screenshot "$probe.png" > /dev/null 2>&1
-  cmp -s "$probe.png" "$probe-before.png" || break
-done
-sleep 1
-xcrun simctl io "$udid" screenshot "$out/plain/05-reminder.png" > /dev/null 2>&1
-cmp -s "$out/plain/05-reminder.png" "$probe-before.png" && { echo "The reminder never showed"; exit 1 }
-rm -f "$probe.png" "$probe-before.png"
-xcrun simctl terminate "$udid" com.apple.Preferences
-xcrun simctl ui "$udid" content_size large
-step "Shortcuts"; shoot testShortcuts
+xcrun simctl io "$udid" screenshot "$out/plain/06-widgets.png" > /dev/null 2>&1
 
 step "Compose"
 "$here/compose.sh" "$out/plain" "$out"

@@ -80,6 +80,10 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pace by frequency"].waitForExistence(timeout: 10), "Stats")
         app.buttons["90 days"].firstMatch.tap()
         try capture("07-stats")
+        // The mix of calls, texts and visits, and the total under it.
+        app.swipeUp(velocity: .slow)
+        Thread.sleep(forTimeInterval: 1)
+        try capture("07-mix")
     }
 
     /// The picker with people chosen, then the steps after it, through to the
@@ -122,8 +126,8 @@ final class StoreScreenshotTests: XCTestCase {
 
     // MARK: - On the Home Screen
 
-    /// Saves the sample people to the App Group store, which the widget and
-    /// Shortcuts read (the other tests use a throwaway store).
+    /// Saves the sample people to the App Group store, which the widgets
+    /// read (the other tests use a throwaway store).
     @MainActor
     private func seedSharedStore() {
         let app = launch(["-storeScreenshots"])
@@ -131,22 +135,35 @@ final class StoreScreenshotTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
     }
 
-    /// 5. The medium widget, added from the gallery the way a person would.
-    /// The script takes the picture afterwards, once this runner's own icon is
-    /// off the Home Screen.
+    /// 6. Three widgets on one Home Screen page, added from the gallery the way
+    /// a person would: past due (medium and small) and birthdays (small). The
+    /// script takes the picture afterwards, once this runner's own icon is off
+    /// the Home Screen.
     @MainActor
-    func testWidget() throws {
+    func testWidgets() throws {
         seedSharedStore()
         XCUIDevice.shared.press(.home)
-        let home = springboard
         Thread.sleep(forTimeInterval: 2)
         // Home returns to the page holding the app; again goes to the first.
-        // The second page has the app's icon and room for the widget.
+        // The second page has the app's icon and room for the widgets.
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 1)
-        home.swipeLeft()
+        springboard.swipeLeft()
         Thread.sleep(forTimeInterval: 1)
-        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 2)
+        // Gallery pages: past due small, medium, then birthdays small, medium.
+        // Each new widget goes in front, so the top one is added last.
+        addWidget(page: 2)
+        addWidget(page: 0)
+        addWidget(page: 1)
+        Thread.sleep(forTimeInterval: 6)
+        record(springboard, "placed")
+        XCTAssertTrue(springboard.staticTexts["Mia"].waitForExistence(timeout: 10), "The birthday widget")
+    }
+
+    @MainActor
+    private func addWidget(page: Int) {
+        let home = springboard
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78)).press(forDuration: 2)
         record(home, "jiggle")
         // The gallery lists a new app only once the system has indexed it, and
         // only on opening, so open it again until it does.
@@ -165,53 +182,80 @@ final class StoreScreenshotTests: XCTestCase {
         }
         result.tap()
         Thread.sleep(forTimeInterval: 2)
+        for _ in 0..<page {
+            home.swipeLeft()
+            Thread.sleep(forTimeInterval: 1)
+        }
         record(home, "sizes")
-        home.swipeLeft()
-        Thread.sleep(forTimeInterval: 1)
         home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
         Thread.sleep(forTimeInterval: 2)
         XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 6)
-        record(home, "placed")
-        // Medium spans the page and has three rows; small shows only two.
-        XCTAssertTrue(home.staticTexts["Liam Carter"].waitForExistence(timeout: 10), "The medium widget's third row")
+        Thread.sleep(forTimeInterval: 2)
     }
 
-    /// 7. The Log Connection action that Siri and Shortcuts share, run from
-    /// the app's page in Shortcuts. Not Siri itself: on the simulator it
-    /// answers "Log a call with Sarah" with "I can't make a phone call".
+    // MARK: - On the Lock Screen
+
+    /// 5. The reminder the script has just delivered, on the Lock Screen.
     @MainActor
-    func testShortcuts() throws {
+    func testLockScreenReminder() throws {
+        showLockScreen()
+        try capture("05-lock")
+        // Opening it takes it off the Lock Screen for the next frame.
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Reach out'")).firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+    }
+
+    /// 6. The two Lock Screen widgets, added in the system's own editor.
+    @MainActor
+    func testLockScreenWidgets() throws {
         seedSharedStore()
-        // Closed, so the status bar has no way back to it.
-        XCUIApplication().terminate()
-        let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
-        shortcuts.launch()
-        let welcome = shortcuts.buttons["Continue"].firstMatch
-        if welcome.waitForExistence(timeout: 5) { welcome.tap() }
-        let back = shortcuts.buttons["BackButton"].firstMatch
-        if back.waitForExistence(timeout: 5) { back.tap() }
-        let page = shortcuts.collectionViews.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS 'Keep In Touch'")).firstMatch
-        let isListed = page.waitForExistence(timeout: 10)
-        record(shortcuts, "library")
-        XCTAssertTrue(isListed, "Keep In Touch in the Shortcuts library")
-        page.tap()
-        let title = shortcuts.staticTexts["Log Connection"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "Log Connection")
+        showLockScreen()
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(forDuration: 1.5)
+        let editor = XCUIApplication(bundleIdentifier: "com.apple.PosterBoard")
+        let customize = editor.buttons["Customize"].firstMatch
+        let isEditing = customize.waitForExistence(timeout: 10)
+        record(editor, "switcher")
+        XCTAssertTrue(isEditing, "Lock Screen switcher")
+        customize.tap()
+        let slot = editor.buttons["Add Widget"].firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: 10), "Lock Screen editor")
+        Thread.sleep(forTimeInterval: 2)
+        slot.tap()
+        let app = editor.cells["Keep In Touch"].firstMatch
+        XCTAssertTrue(app.waitForExistence(timeout: 10), "Lock Screen gallery")
         Thread.sleep(forTimeInterval: 1)
-        // The round button sits above its title, which does nothing.
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
-            .withOffset(CGVector(dx: 0, dy: -35)).tap()
-        let person = springboard.staticTexts["Ava Brooks"].firstMatch
-        XCTAssertTrue(person.waitForExistence(timeout: 15), "Who to log")
+        app.tap()
+        Thread.sleep(forTimeInterval: 2)
+        record(editor, "lock-sizes")
+        for size in ["Circular", "Rectangular"] {
+            let widget = editor.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", size)).firstMatch
+            XCTAssertTrue(widget.waitForExistence(timeout: 5), size)
+            widget.tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        // Closes the app's page, then the gallery, then saves.
+        editor.descendants(matching: .any)["close"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
-        person.tap()
-        let logged = springboard.staticTexts["Logged a text with Ava Brooks."].firstMatch
-        XCTAssertTrue(logged.waitForExistence(timeout: 10), "Confirmation")
-        try capture("08-shortcuts")
-        // Left up, the confirmation covers whatever opens next.
-        springboard.buttons["Done"].firstMatch.tap()
+        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        Thread.sleep(forTimeInterval: 2)
+        record(editor, "lock-placed")
+        editor.buttons["Done"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 2)
+        showLockScreen()
+        try capture("06-lock")
+    }
+
+    /// Locks and wakes, so the Lock Screen is up and settled. The lock button
+    /// has no public name in XCTest.
+    @MainActor
+    private func showLockScreen() {
+        let press = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(press)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.perform(press)
+        Thread.sleep(forTimeInterval: 3)
     }
 
     // MARK: - Helpers

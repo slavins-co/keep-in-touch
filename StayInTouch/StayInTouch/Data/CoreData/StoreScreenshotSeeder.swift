@@ -54,6 +54,8 @@ enum StoreScreenshotSeeder {
         ("Chloe Mitchell", Spec(cadence: "Quarterly", daysSince: 12, method: .text, group: "Friend")),
     ]
 
+    private static let birthdayInDays = ["Mia Nguyen": 3, "Noah Patel": 6]
+
     private static let heroName = "Sarah Collins"
     private static let heroNextNote = "Ask how the new job is going, and if they found a place yet."
     private static let heroHistory: [(daysAgo: Int, method: TouchMethod, time: TimeOfDay?, note: String?)] = [
@@ -127,6 +129,11 @@ enum StoreScreenshotSeeder {
                 person.nextTouchNotes = heroNextNote
                 person.birthday = Birthday(month: 5, day: 12, year: nil)
                 person.cnIdentifier = contactIdentifier(named: entry.name)
+            }
+            // The birthday widget's rows, always a few days ahead.
+            if let days = birthdayInDays[entry.name], let day = Calendar.current.date(byAdding: .day, value: days, to: now) {
+                let parts = Calendar.current.dateComponents([.month, .day], from: day)
+                person.birthday = Birthday(month: parts.month ?? 1, day: parts.day ?? 1, year: nil)
             }
             try deps.personRepository.save(person)
 

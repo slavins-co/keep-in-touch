@@ -15,7 +15,7 @@ try MainActor.assumeIsolated {
     Capture.folder = URL(fileURLWithPath: arguments[1])
     let output = URL(fileURLWithPath: arguments[2]), only = Set(arguments.dropFirst(3))
     let sets: [(String, [(String, AnyView)])] = [
-        ("mail", mailFrames), ("special-issue", issueFrames), ("letter", letterFrames),
+        ("mail", mailFrames), ("options", optionFrames),
     ]
     for (folder, frames) in sets where only.isEmpty || only.contains(folder) {
         for (name, frame) in frames {
