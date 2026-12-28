@@ -14,6 +14,7 @@ final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
     private let lock = NSLock()
     private var _initializeCount = 0
     private var _terminateCount = 0
+    private var _discardCount = 0
     private var _signals: [String] = []
     private var _parameters: [[String: String]] = []
 
@@ -23,11 +24,13 @@ final class SpyAnalyticsClient: AnalyticsClient, @unchecked Sendable {
 
     var initializeCount: Int { lock.withLock { _initializeCount } }
     var terminateCount: Int { lock.withLock { _terminateCount } }
+    var discardCount: Int { lock.withLock { _discardCount } }
     var signals: [String] { lock.withLock { _signals } }
     var parameters: [[String: String]] { lock.withLock { _parameters } }
 
     func initialize(appID: String) { lock.withLock { _initializeCount += 1 } }
     func terminate() { lock.withLock { _terminateCount += 1 } }
+    func discardStoredData() { lock.withLock { _discardCount += 1 } }
     func signal(_ name: String, parameters: [String: String]) {
         lock.withLock {
             _signals.append(name)
@@ -113,6 +116,44 @@ final class AnalyticsServiceTests: XCTestCase {
         XCTAssertEqual(spy.signals, [])
     }
 
+    // MARK: - Signals left on disk (#570)
+
+    func test_launchWhileOff_discardsSignalsLeftByAnEarlierLaunch() {
+        configure(storedEnabled: false)
+        AnalyticsService.initialize()
+        XCTAssertEqual(spy.discardCount, 1, "a later yes must not send them")
+        AnalyticsService.updateEnabled(true)
+        XCTAssertEqual(spy.initializeCount, 1)
+    }
+
+    /// The real store survives a launch; the tests above use one in memory.
+    func test_choiceStore_isKeptInDefaults() {
+        let store = AnalyticsChoiceStore.standard
+        let before = store.get()
+        defer { store.set(before) }
+        store.set(.no)
+        XCTAssertEqual(AnalyticsChoiceStore.standard.get(), .no)
+        store.set(nil)
+        XCTAssertNil(AnalyticsChoiceStore.standard.get())
+    }
+
+    func test_launchWhileOn_keepsSignalsLeftByAnEarlierLaunch() {
+        configure(storedEnabled: true)
+        AnalyticsService.initialize()
+        XCTAssertEqual(spy.discardCount, 0)
+    }
+
+    func test_liveClient_deletesTheSDKsSavedSignalsAndHistory() throws {
+        let url = TelemetryDeckClient.unsentSignalsURL
+        try Data("[]".utf8).write(to: url)
+        XCTAssertEqual(TelemetryDeckClient.historySuiteName, "com.telemetrydeck.a653b5691cfc", "the SDK's name for this app")
+        let history = try XCTUnwrap(UserDefaults(suiteName: TelemetryDeckClient.historySuiteName))
+        history.set("2026-01-01", forKey: "firstSessionDate")
+        TelemetryDeckClient().discardStoredData()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertNil(history.string(forKey: "firstSessionDate"), "sent with every signal after a later yes")
+    }
+
     // MARK: - Opt-out (#398)
 
     func test_uiTestingLaunch_neverStartsSDKOrSends() {
@@ -180,6 +221,24 @@ final class AnalyticsServiceTests: XCTestCase {
         XCTAssertEqual(spy.signals, ["settings.analytics.toggled"])
     }
 
+    /// The settings can't be read, a full disk during an update for example:
+    /// off for this launch, but the history of someone who said yes stays.
+    func test_unreadableSettings_stayOffAndDiscardNothing() {
+        AnalyticsService.configureForTesting(client: spy, storedEnabled: { nil }, allowed: true)
+        AnalyticsService.track("app.launched")
+        XCTAssertEqual(spy.initializeCount, 0)
+        XCTAssertEqual(spy.signals, [])
+        XCTAssertEqual(spy.discardCount, 0)
+    }
+
+    func test_yesAfterUnreadableSettings_sendsNothingSavedBefore() {
+        AnalyticsService.configureForTesting(client: spy, storedEnabled: { nil }, allowed: true)
+        AnalyticsService.initialize()
+        AnalyticsService.updateEnabled(true)
+        XCTAssertEqual(spy.discardCount, 1)
+        XCTAssertEqual(spy.initializeCount, 1)
+    }
+
     func test_updateEnabledTrue_whenAlreadyRunning_doesNotReinitialize() {
         configure(storedEnabled: true)
         AnalyticsService.initialize()
@@ -204,7 +263,7 @@ final class AnalyticsServiceTests: XCTestCase {
         wait(for: [terminated], timeout: 2)
     }
 
-    func test_toggleOffThenOn_insideStartupWindow_keepsSDKRunning() {
+    func test_toggleOffThenOn_insideStartupWindow_stillStopsForThisRun() {
         let slowSpy = SpyAnalyticsClient(minimumRunTimeBeforeTerminate: 0.2)
         AnalyticsService.configureForTesting(client: slowSpy, storedEnabled: { true }, allowed: true)
         AnalyticsService.initialize()
@@ -213,12 +272,12 @@ final class AnalyticsServiceTests: XCTestCase {
 
         let settled = expectation(description: "deferred terminate window passes")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            XCTAssertEqual(slowSpy.terminateCount, 0)
+            XCTAssertEqual(slowSpy.terminateCount, 1)
             XCTAssertEqual(slowSpy.initializeCount, 1)
             settled.fulfill()
         }
         wait(for: [settled], timeout: 2)
         AnalyticsService.track("app.foregrounded")
-        XCTAssertEqual(slowSpy.signals, ["app.foregrounded"])
+        XCTAssertEqual(slowSpy.signals, [])
     }
 }

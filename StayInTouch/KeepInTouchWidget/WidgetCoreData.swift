@@ -16,7 +16,19 @@ private let widgetLog = Logger(subsystem: "slavins.co.KeepInTouch.Widget", categ
 
 enum WidgetCoreData {
 
-    static let shared: NSPersistentContainer? = makeContainer()
+    private static let lock = NSLock()
+    // Guarded by `lock` on every access.
+    nonisolated(unsafe) private static var loaded: NSPersistentContainer?
+
+    /// Only a store that opened is kept. After an update that changes the schema
+    /// the store won't open here until the app has migrated it, and this process
+    /// can outlive that, so a failed load is tried again on the next read.
+    static var shared: NSPersistentContainer? {
+        lock.withLock {
+            if loaded == nil { loaded = makeContainer() }
+            return loaded
+        }
+    }
 
     private static func makeContainer() -> NSPersistentContainer? {
         guard let storeURL = AppGroup.coreDataStoreURL else {

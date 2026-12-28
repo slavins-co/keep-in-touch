@@ -44,7 +44,7 @@ final class AccessibilityLayoutUITests: XCTestCase {
         app.launch()
 
         // Through onboarding with nobody picked: Get started, Continue,
-        // Skip, then the notifications step's Continue.
+        // Skip, Don't share, then the notifications step's Continue.
         XCTAssertTrue(tapStep("Get started", in: app), "Welcome step")
         XCTAssertTrue(tapStep("Continue", leaving: "Choose your people", in: app), "Contacts step")
         guard tapStep("Skip", in: app) else {
@@ -53,6 +53,7 @@ final class AccessibilityLayoutUITests: XCTestCase {
             XCTFail("The picker's Skip button did not appear")
             return
         }
+        XCTAssertTrue(tapStep("Don't share", in: app), "Usage stats step")
         XCTAssertTrue(tapStep("Continue", leaving: "Get a nudge", in: app), "Notifications step")
 
         // The system prompt shows only until it has been answered once on
