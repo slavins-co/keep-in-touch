@@ -1,0 +1,6 @@
+{
+  "aps": {
+    "alert": { "title": "Reach out", "body": "Time to catch up with Sarah Collins." },
+    "category": "PERSON_REMINDER"
+  }
+}

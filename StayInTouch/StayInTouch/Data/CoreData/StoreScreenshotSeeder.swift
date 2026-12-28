@@ -26,9 +26,9 @@ enum StoreScreenshotSeeder {
     /// Sample people by name (`DemoDataSeeder.demoNames`), plus Sarah, whom
     /// the approved Siri caption names.
     private static let specs: [(name: String, spec: Spec)] = [
-        ("Sarah Collins", Spec(cadence: "Bi-Weekly", daysSince: 23, method: .text, group: "Friend")),
-        ("Grace Adams", Spec(cadence: "Monthly", daysSince: 35, method: .call, group: "Family")),
-        ("Liam Carter", Spec(cadence: "Weekly", daysSince: 8, method: .call, group: "Friend")),
+        ("Sarah Collins", Spec(cadence: "Bi-Weekly", daysSince: 16, method: .text, group: "Friend")),
+        ("Grace Adams", Spec(cadence: "Monthly", daysSince: 31, method: .call, group: "Family")),
+        ("Liam Carter", Spec(cadence: "Weekly", daysSince: 7, method: .call, group: "Friend")),
         ("Ethan Rivera", Spec(cadence: "Bi-Weekly", daysSince: 13, method: .irl, group: "Friend")),
         ("Mia Nguyen", Spec(cadence: "Monthly", daysSince: 27, method: .text, group: "Work")),
         ("Jack Nelson", Spec(cadence: "Bi-Weekly", daysSince: 10, method: .facetime, group: "Family")),
@@ -55,13 +55,13 @@ enum StoreScreenshotSeeder {
     ]
 
     private static let heroName = "Sarah Collins"
-    private static let heroNextNote = "Ask how the first week at the new job went, and if they found a place yet."
+    private static let heroNextNote = "Ask how the new job is going, and if they found a place yet."
     private static let heroHistory: [(daysAgo: Int, method: TouchMethod, time: TimeOfDay?, note: String?)] = [
-        (23, .text, .evening, "Got the job! Starts after the holidays."),
-        (38, .call, nil, "Long catch-up about the move."),
-        (52, .irl, .morning, "Coffee and a walk by the water."),
-        (67, .text, nil, "Sent the pasta recipe."),
-        (81, .call, .evening, "Planning a trip for the spring."),
+        (16, .text, .evening, "Got the job! Starts Monday."),
+        (31, .call, nil, "Long catch-up about the move."),
+        (46, .irl, .morning, "Coffee and a walk by the water."),
+        (60, .text, nil, "Sent the pasta recipe."),
+        (75, .call, .evening, "Planning a trip for the spring."),
     ]
 
     /// Reseeds on every launch that asks for it. A store holding anyone but
@@ -144,7 +144,7 @@ enum StoreScreenshotSeeder {
     private static func routineHistory(
         for spec: Spec, index: Int
     ) -> [(daysAgo: Int, method: TouchMethod, time: TimeOfDay?, note: String?)] {
-        let interval = ["Weekly": 9, "Bi-Weekly": 14, "Monthly": 26, "Quarterly": 80][spec.cadence] ?? 30
+        let interval = ["Weekly": 7, "Bi-Weekly": 14, "Monthly": 26, "Quarterly": 80][spec.cadence] ?? 30
         let methods: [TouchMethod] = [.text, .call, .irl, .text, .facetime, .call]
         return stride(from: spec.daysSince, through: 89, by: interval).enumerated().map { step, daysAgo in
             (daysAgo, step == 0 ? spec.method : methods[(index + step) % methods.count], nil, nil)

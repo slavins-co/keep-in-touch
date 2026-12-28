@@ -1,0 +1,97 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Collins;Sarah;;;
+FN:Sarah Collins
+TEL;type=CELL:(555) 010-0142
+EMAIL;type=HOME:sarah.collins@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Scott;Amelia;;;
+FN:Amelia Scott
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Brooks;Ava;;;
+FN:Ava Brooks
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Hall;Aria;;;
+FN:Aria Hall
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Wright;Ben;;;
+FN:Ben Wright
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:King;Charlotte;;;
+FN:Charlotte King
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Mitchell;Chloe;;;
+FN:Chloe Mitchell
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Walker;Elijah;;;
+FN:Elijah Walker
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Rivera;Ethan;;;
+FN:Ethan Rivera
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Lewis;Evelyn;;;
+FN:Evelyn Lewis
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Adams;Grace;;;
+FN:Grace Adams
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Young;Harper;;;
+FN:Harper Young
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Baker;Henry;;;
+FN:Henry Baker
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Moore;Isabella;;;
+FN:Isabella Moore
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Nelson;Jack;;;
+FN:Jack Nelson
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Allen;James;;;
+FN:James Allen
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Carter;Liam;;;
+FN:Liam Carter
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Nguyen;Mia;;;
+FN:Mia Nguyen
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Patel;Noah;;;
+FN:Noah Patel
+END:VCARD

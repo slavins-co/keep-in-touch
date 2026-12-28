@@ -1,7 +1,0 @@
-BEGIN:VCARD
-VERSION:3.0
-N:Collins;Sarah;;;
-FN:Sarah Collins
-TEL;type=CELL:(555) 010-0142
-EMAIL;type=HOME:sarah.collins@example.com
-END:VCARD
