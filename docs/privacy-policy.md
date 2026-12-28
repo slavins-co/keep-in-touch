@@ -29,6 +29,8 @@ The app asks for access to your Contacts only to let you pick people to track. I
 
 You can use limited access or deny access. The app keeps working with the people you already added.
 
+So that Siri and Shortcuts can open someone by name, the app gives iOS, on your phone, the names and nicknames of people you track and when you were last in touch. It gives no phone numbers, email addresses, or notes. What Siri does with these names is covered by Apple's privacy policy.
+
 ## Notifications
 
 Reminders are local notifications made on your device. No push server is involved. You can hide contact names in notifications in Settings.
