@@ -270,6 +270,7 @@ struct HelloSheet: View {
 struct MixCard: View {
     var body: some View {
         Cut("07-mix", 28, 1494, 1264, 1118, scale: 0.76)
+            .padding(.top, 14).padding(.bottom, 26).background(Color(hex: "F2F2F7"))
             .clipShape(.rect(cornerRadius: 40, style: .continuous)).lying(1.2)
     }
 }
@@ -329,9 +330,15 @@ struct NamedWidget: View {
     let cut: Cut
     let radius: CGFloat
     let name: String
+    /// The Home Screen casts the label's shadow over a widget's empty bottom
+    /// edge; with the label gone, that strip goes back to the widget's paper.
+    var clearsLabelShadow = true
     var body: some View {
         VStack(spacing: 22) {
-            cut.clipShape(.rect(cornerRadius: radius, style: .continuous)).lying(0.8)
+            cut.overlay(alignment: .bottom) {
+                if clearsLabelShadow { Tone.paper.frame(height: 68) }
+            }
+            .clipShape(.rect(cornerRadius: radius, style: .continuous)).lying(0.8)
             Text(name).font(.system(size: 46, weight: .semibold)).foregroundStyle(Tone.initials("amber")).fixedSize()
         }
     }
@@ -352,7 +359,7 @@ struct NamedWidget: View {
     AnyView(ZStack {
         Tone.ink
         AddressBook {
-            Cut("03-picker", 0, 536, 1320, 2036, scale: 0.88).offset(x: -14)
+            Cut("03-picker", 0, 536, 1320, 2024, scale: 0.88).offset(x: -14)
         }
         .at(660, 2138)
         Headline(text: caption, size: size).headlinePlace()
@@ -395,7 +402,7 @@ struct NamedWidget: View {
         NamedWidget(cut: Cut("06-widgets", 95, 287, 1130, 523), radius: 100, name: "Who to reach out to").at(660, 1290)
         NamedWidget(cut: Cut("06-widgets", 97, 939, 526, 520), radius: 100, name: "The short list").at(358, 1950)
         NamedWidget(cut: Cut("06-widgets", 699, 939, 526, 520), radius: 100, name: "Birthdays, with Pro").at(962, 1950)
-        NamedWidget(cut: Cut("06-lock", 95, 2215, 1130, 300), radius: 70, name: "On your Lock Screen, with Pro").at(660, 2510)
+        NamedWidget(cut: Cut("06-lock", 95, 2215, 1130, 300), radius: 70, name: "On your Lock Screen, with Pro", clearsLabelShadow: false).at(660, 2510)
     })),
     ("07-stats", AnyView(ZStack {
         Tone.ink
