@@ -80,10 +80,10 @@ final class ContactsSyncServiceTests: XCTestCase {
         XCTAssertEqual(flags(), ["Present": false, "Gone": true])
     }
 
-    /// Someone restored as "No name" and linked to their own card, which holds
-    /// only a phone number, must not turn blank (#574).
+    /// Someone linked by hand to a card with only a phone number keeps the
+    /// name the app had, instead of turning blank.
     func testCardWithoutAName_keepsTheNameInTheApp() async throws {
-        try repo.save(makePerson(name: "No name", cnIdentifier: "cn-1", unavailable: true))
+        try repo.save(makePerson(name: "Sample One", cnIdentifier: "cn-1", unavailable: true))
 
         await ContactsSyncService.syncExistingContacts(
             isAuthorized: true,
@@ -91,7 +91,7 @@ final class ContactsSyncServiceTests: XCTestCase {
             context: context
         )
 
-        XCTAssertEqual(flags(), ["No name": false])
+        XCTAssertEqual(flags(), ["Sample One": false])
     }
 
     /// "Erase all data" waits for a sync, so it must report itself (#536).
