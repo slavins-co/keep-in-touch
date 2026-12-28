@@ -353,12 +353,24 @@ final class AnalyticsConsentTests: XCTestCase {
         XCTAssertFalse(makeSettingsViewModel().settings.analyticsEnabled, "the switch says so too")
     }
 
-    /// A yes that couldn't be stored starts nothing, here as elsewhere.
-    func testYes_inSetupWithoutReadableSettings_startsNothing() {
+    /// A yes that couldn't be stored starts nothing, here as elsewhere, but it
+    /// isn't a no either: the yes given earlier still stands.
+    func testYes_inSetupWithoutReadableSettings_startsNothingAndIsNotANo() {
+        var earlier = AppSettingsDefaults.defaultSettings()
+        earlier.analyticsEnabled = true
+        earlier.analyticsAnswered = true
         settingsRepo.settings = nil
         makeViewModel()
+        AnalyticsService.initialize()
+
         sut.answerAnalytics(share: true)
+
         XCTAssertEqual(spy.initializeCount, 0)
         XCTAssertEqual(sut.step, .notificationsPermission)
+        settingsRepo.settings = earlier
+        AnalyticsService.relaunchForTesting()
+        AnalyticsService.initialize()
+        XCTAssertEqual(spy.initializeCount, 1)
+        XCTAssertTrue(makeSettingsViewModel().settings.analyticsEnabled)
     }
 }

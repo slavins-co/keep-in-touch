@@ -1,6 +1,6 @@
 # Privacy Policy for Keep In Touch
 
-**Last updated:** December 26, 2026
+**Last updated:** December 28, 2026
 
 Keep In Touch is a personal relationship reminder app. Your contacts, notes, and history stay on your device. There are no accounts, no ads, and no tracking. If you say yes, the app also sends anonymous usage analytics, which you can turn off again.
 
@@ -12,7 +12,7 @@ The app stores this in a database on your device:
 - your frequencies, groups, and settings
 - your touch history: dates, how you got in touch, and any notes you write
 
-Phone numbers and email addresses are not stored. When you tap to call, message, or email someone, the app looks the number or address up in your Contacts at that moment.
+Phone numbers and email addresses are not stored. When you open someone's page, the app looks up their numbers and addresses in your Contacts, so you can call, message, or email from there.
 
 The data is kept with iOS file protection (available once you have unlocked your device after a restart). Apart from the anonymous usage data described below, which can include a setting you changed or how you got in touch (such as "call"), the app does not send it to us or to any server. The app has no cloud sync. If you use iCloud Backup, iOS may include the app's data in your device backup, which Apple manages.
 
@@ -24,7 +24,7 @@ The app asks for access to your Contacts only to let you pick people to track. I
 
 - name, nickname, and organization
 - birthday
-- phone numbers and email addresses, only when you tap to contact someone, and never saved
+- phone numbers and email addresses, looked up when you open someone's page, and never stored
 - a small contact photo, loaded when shown and never saved
 
 You can use limited access or deny access. The app keeps working with the people you already added.

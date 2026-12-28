@@ -24,6 +24,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     @Published private(set) var authorizationStatus: UNAuthorizationStatus?
     /// True while a toggle is waiting on the system permission prompt.
     @Published private var isRequestingAuthorization = false
+    private var notificationToggleTaps: [PartialKeyPath<AppSettings>: Int] = [:]
     @Published var pendingNewContacts: [ContactSummary] = []
     @Published var contactAccessDenied = false
     @Published var contactAccessLimited = false
@@ -222,6 +223,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         _ enabled: Bool,
         _ toggle: WritableKeyPath<AppSettings, Bool>
     ) async {
+        notificationToggleTaps[toggle, default: 0] += 1
+        let tap = notificationToggleTaps[toggle]
         guard enabled else {
             settings[keyPath: toggle] = false
             save()
@@ -234,7 +237,10 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         isRequestingAuthorization = true
         defer { isRequestingAuthorization = false }
         settings[keyPath: toggle] = true
-        if await ensureAuthorized() {
+        let allowed = await ensureAuthorized()
+        // Tapped again meanwhile: the last tap decides.
+        guard notificationToggleTaps[toggle] == tap else { return }
+        if allowed {
             // Again: a save or reload during the prompt may have put the
             // stored value back, such as people still being added.
             settings[keyPath: toggle] = true
