@@ -7,10 +7,12 @@
 #   scripts/store-screenshots/shoot.sh [output-dir]
 #
 # Output (default ~/Pictures/KIT App Store Screenshots):
-#   framed/      the set to upload, slots 1 to 7, 1320 x 2868
-#   plain/       every capture with no caption
-#   alternates/  other candidates for slots 3 and 7
-#   stamp/       the other look, slots 1 to 3
+#   mail/           the set, in store order, 1320 x 2868
+#   special-issue/  a look not chosen, three frames
+#   letter/         a look not chosen, three frames
+#   plain/          the captures they are drawn from
+#
+# To redraw without retaking: compose.sh <output-dir>/plain <output-dir>
 #
 # Options, as environment variables:
 #   RUNTIME      simulator runtime          (com.apple.CoreSimulator.SimRuntime.iOS-27-2)
@@ -18,7 +20,7 @@
 #   DERIVED      derived data folder        (a fresh temporary one; an old one
 #                can miss the Siri metadata, and then slot 7 fails)
 #
-# Captions are in frames.json. If a system screen moves (the widget
+# Frames and captions are in compose/. If a system screen moves (the widget
 # gallery, Shortcuts), the failing step's screenshot and element tree are in
 # <output-dir>/results.xcresult.
 
@@ -31,7 +33,6 @@ runtime=${RUNTIME:-com.apple.CoreSimulator.SimRuntime.iOS-27-2}
 sim_name="KIT Store Shots"
 bundle=slavins.co.KeepInTouch
 project=(-project "$repo/StayInTouch/StayInTouch.xcodeproj" -scheme "KeepInTouch Screenshots")
-size=1320x2868
 
 mkdir -p "$out/plain"
 out=${out:A}
@@ -83,7 +84,7 @@ xcrun simctl status_bar "$udid" override --time 9:41 \
   --cellularMode active --cellularBars 4 --operatorName "" \
   --batteryState discharging --batteryLevel 100
 xcrun simctl install "$udid" "$app"
-xcrun simctl addmedia "$udid" "$here/sarah-collins.vcf"
+xcrun simctl addmedia "$udid" "$here/people.vcf"
 
 # shoot <test>: one UI test, writing into plain/.
 shoot() {
@@ -97,20 +98,24 @@ shoot() {
     || { grep -E "error:" "$out/test.log" | head -5; exit 1 }
 }
 
-rm -f "$out"/{plain,framed,alternates,stamp}/*.png(N)
-xcrun simctl privacy "$udid" revoke contacts $bundle
-step "Onboarding"; shoot testOnboardingContacts
+rm -f "$out"/{plain,mail,special-issue,letter}/*.png(N)
 xcrun simctl privacy "$udid" grant contacts $bundle
-step "Home, person, log, Stats, Data & privacy"; shoot testAppScreens
+step "Choosing people"; shoot testOnboardingPeople
+step "Home, person, log, Stats"; shoot testAppScreens
 step "Widget"; shoot testWidget
 # Taken here, once the test runner's icon is off the Home Screen.
 xcrun simctl uninstall "$udid" slavins.co.KeepInTouchUITests.xctrunner
 sleep 2
-xcrun simctl io "$udid" screenshot "$out/plain/05-widget.png" > /dev/null 2>&1
+xcrun simctl io "$udid" screenshot "$out/plain/06-widget.png" > /dev/null 2>&1
+# The app's own reminder, word for word (NotificationScheduler), delivered now
+# rather than at the hour it is scheduled for.
+xcrun simctl push "$udid" $bundle "$here/reminder.json" > /dev/null
+sleep 1.5
+xcrun simctl io "$udid" screenshot "$out/plain/05-reminder.png" > /dev/null 2>&1
 step "Shortcuts"; shoot testShortcuts
 
 step "Compose"
-xcrun swift "$here/compose.swift" "$out/plain" "$out" $size
+"$here/compose.sh" "$out/plain" "$out"
 rm -rf "$out/results.xcresult" "$out/build.log" "$out/test.log"
 
 step "Done: $out"

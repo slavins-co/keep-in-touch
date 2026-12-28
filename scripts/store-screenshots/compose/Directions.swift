@@ -52,16 +52,16 @@ struct IssueFrame<Art: View>: View {
 
 @MainActor let issueFrames: [(String, AnyView)] = [
     ("01-home", AnyView(IssueFrame(color: "coral", mark: "Hi", markSize: 1300, markY: 1230, caption: "See who’d love\nto hear from you") {
-        Cut("01-home-xl", 0, 1070, 1320, 760, scale: 0.80)
+        Cut("01-home", 0, 1070, 1320, 760, scale: 0.80)
             .clipShape(.rect(cornerRadius: 26)).lying(0.6).at(660, 2210)
     })),
     ("02-person", AnyView(IssueFrame(color: "teal", mark: "P.S.", markSize: 930, markY: 1220, caption: "Remember every\nconversation") {
-        Cut("02-person-xl", 0, 1650, 1320, 390, scale: 0.80)
+        Cut("02-person", 0, 1650, 1320, 390, scale: 0.80)
             .clipShape(.rect(cornerRadius: 26)).lying(0.6).at(660, 2010)
-        PostmarkView(method: "TEXT", date: "DEC 12", size: 420, color: Tone.initials("teal")).at(850, 2420)
+        PostmarkView(method: "TEXT", date: Day.ago(14), size: 420, color: Tone.initials("teal")).at(850, 2420)
     })),
     ("03-people", AnyView(IssueFrame(color: "sky", mark: "0", markSize: 1350, markY: 1330, caption: "No account.\nNo sign-in.\nNothing to sync.") {
-        Cut("03d-picker-xl", 0, 1100, 1320, 700, scale: 0.80)
+        Cut("03-picker", 0, 1100, 1320, 700, scale: 0.80)
             .clipShape(.rect(cornerRadius: 26)).lying(0.6).at(660, 2270)
     })),
 ]
@@ -98,12 +98,12 @@ struct LetterFrame<Art: View>: View {
 @MainActor let letterFrames: [(String, AnyView)] = [
     ("01-home", AnyView(LetterFrame(line: "Sarah,\nhow’s the\nnew job?", note: "Know who to write to, and what to ask.") {
         Stamp(initials: "SC", color: "coral", width: 330, angle: 4).at(1100, 290)
-        Cut("01-home-xl", 0, 1070, 1320, 1160).lying(0.7).at(660, 2330)
+        Cut("01-home", 0, 1070, 1320, 1160).lying(0.7).at(660, 2330)
     })),
     ("02-person", AnyView(LetterFrame(line: "P.S. Did\nyou find\na place?", note: "Every note is there the next time you talk.") {
-        Cut("02-person-xl", 0, 1650, 1320, 900).lying(0.7).at(660, 2230)
+        Cut("02-person", 0, 1650, 1320, 900).lying(0.7).at(660, 2230)
     })),
     ("03-people", AnyView(LetterFrame(line: "This stays\nbetween\nus.", note: "No account. No sign-in. Nothing to sync.") {
-        Cut("03d-picker-xl", 0, 540, 1320, 1180).lying(0.7).at(660, 2340)
+        Cut("03-picker", 0, 540, 1320, 1180).lying(0.7).at(660, 2340)
     })),
 ]

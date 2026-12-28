@@ -26,8 +26,8 @@ enum StoreScreenshotSeeder {
     /// Sample people by name (`DemoDataSeeder.demoNames`), plus Sarah, whom
     /// the approved Siri caption names.
     private static let specs: [(name: String, spec: Spec)] = [
-        ("Sarah Collins", Spec(cadence: "Bi-Weekly", daysSince: 16, method: .text, group: "Friend")),
-        ("Grace Adams", Spec(cadence: "Monthly", daysSince: 31, method: .call, group: "Family")),
+        ("Sarah Collins", Spec(cadence: "Bi-Weekly", daysSince: 14, method: .text, group: "Friend")),
+        ("Grace Adams", Spec(cadence: "Monthly", daysSince: 30, method: .call, group: "Family")),
         ("Liam Carter", Spec(cadence: "Weekly", daysSince: 7, method: .call, group: "Friend")),
         ("Ethan Rivera", Spec(cadence: "Bi-Weekly", daysSince: 13, method: .irl, group: "Friend")),
         ("Mia Nguyen", Spec(cadence: "Monthly", daysSince: 27, method: .text, group: "Work")),
@@ -57,7 +57,7 @@ enum StoreScreenshotSeeder {
     private static let heroName = "Sarah Collins"
     private static let heroNextNote = "Ask how the new job is going, and if they found a place yet."
     private static let heroHistory: [(daysAgo: Int, method: TouchMethod, time: TimeOfDay?, note: String?)] = [
-        (16, .text, .evening, "Got the job! Starts Monday."),
+        (14, .text, .evening, "Got the job! Starts Monday."),
         (31, .call, nil, "Long catch-up about the move."),
         (46, .irl, .morning, "Coffee and a walk by the water."),
         (60, .text, nil, "Sent the pasta recipe."),

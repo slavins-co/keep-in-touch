@@ -54,6 +54,18 @@ enum Capture {
     }
 }
 
+/// Postmark dates, counted back from the day the screens were captured, so a
+/// later redraw still matches what they show.
+@MainActor
+enum Day {
+    static func ago(_ days: Int) -> String {
+        let file = Capture.folder.appendingPathComponent("01-home.png").path
+        let taken = (try? FileManager.default.attributesOfItem(atPath: file))?[.modificationDate] as? Date ?? Date()
+        let day = Calendar.current.date(byAdding: .day, value: -days, to: taken) ?? taken
+        return day.formatted(.dateTime.month(.abbreviated).day()).uppercased()
+    }
+}
+
 /// Part of a real screen, cut out of its capture. `rect` is in capture pixels;
 /// `scale` 1 is the capture's own size.
 struct Cut: View {

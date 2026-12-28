@@ -24,33 +24,23 @@ final class StoreScreenshotTests: XCTestCase {
 
     // MARK: - In the app
 
-    @MainActor
-    func testAppScreens() throws {
-        try appScreens(suffix: "", arguments: [])
-    }
-
-    /// The same screens at a larger Dynamic Type size, for frames that crop in
-    /// close: the app's own type drawn bigger, so nothing is scaled up.
-    @MainActor
-    func testAppScreensLargeType() throws {
-        try appScreens(suffix: "-xl", arguments: Self.largeType)
-    }
-
+    /// Every app screen is taken at a larger Dynamic Type size: the frames crop
+    /// in close, so the app draws its own type bigger and nothing is scaled up.
     private static let largeType = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
 
     @MainActor
-    private func appScreens(suffix: String, arguments: [String]) throws {
-        let app = launch(["-uiTesting", "-storeScreenshots"] + arguments)
+    func testAppScreens() throws {
+        let app = launch(["-uiTesting", "-storeScreenshots"] + Self.largeType)
 
         // 1. Home, "Reach out" populated.
         let hero = row("Sarah Collins", in: app)
         XCTAssertTrue(hero.waitForExistence(timeout: 20), "Home")
-        try capture("01-home\(suffix)")
+        try capture("01-home")
 
         // 2. Person detail: status, "For next time", the ledger.
         hero.tap()
         XCTAssertTrue(app.buttons["Log connection with Sarah Collins"].waitForExistence(timeout: 10), "Person detail")
-        try capture("02-person\(suffix)")
+        try capture("02-person")
 
         // 4b. The same person just after logging a call: the new postmark.
         app.buttons["Log connection with Sarah Collins"].tap()
@@ -64,7 +54,7 @@ final class StoreScreenshotTests: XCTestCase {
         done.tap()
         XCTAssertTrue(app.navigationBars["Log a connection"].waitForNonExistence(timeout: 10), "Logged")
         Thread.sleep(forTimeInterval: 5)
-        try capture("04b-logged\(suffix)")
+        try capture("04-logged")
 
         // 4. The log sheet, by the row's swipe: one gesture, then Done.
         app.terminate()
@@ -77,45 +67,19 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(sheetBar.waitForExistence(timeout: 10), "Log sheet")
         Thread.sleep(forTimeInterval: 1)
         app.buttons["Call"].firstMatch.tap()
-        try capture("04-log\(suffix)")
+        // At full height the sheet is opaque, so its rows read cleanly.
+        sheetBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        try capture("04-log")
 
-        // 6. Stats. 3b. Data & privacy.
+        // 6. Stats.
         app.terminate()
         app.launch()
         app.tabBars.buttons["Settings"].tap()
         open("Stats & insights", in: app)
         XCTAssertTrue(app.staticTexts["Pace by frequency"].waitForExistence(timeout: 10), "Stats")
         app.buttons["90 days"].firstMatch.tap()
-        try capture("06-stats\(suffix)")
-        app.navigationBars.buttons.firstMatch.tap()
-        open("Data & privacy", in: app)
-        XCTAssertTrue(app.staticTexts["Privacy"].waitForExistence(timeout: 10), "Data & privacy")
-        try capture("03b-data-privacy\(suffix)")
-    }
-
-    /// 3. The Contacts step with its two ways on. Contacts access must be
-    /// denied first (`simctl privacy <udid> revoke contacts`).
-    @MainActor
-    func testOnboardingContacts() throws {
-        let app = launch(["-uiTesting"])
-        let start = app.buttons["Get started"]
-        XCTAssertTrue(start.waitForExistence(timeout: 20), "Welcome")
-        // A tap while the step slides in is lost, so try again.
-        for _ in 0..<5 where start.exists {
-            start.tap()
-            if start.waitForNonExistence(timeout: 3) { break }
-        }
-        // The step before it, a third option for the slot.
-        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 5), "Choose your people")
-        try capture("03c-choose-people")
-        let title = app.staticTexts["Keep In Touch starts with Contacts"]
-        for _ in 0..<5 where !title.exists {
-            app.buttons["Continue"].firstMatch.tap()
-            if title.waitForExistence(timeout: 3) { break }
-        }
-        XCTAssertTrue(app.buttons["Try with sample data"].waitForExistence(timeout: 5), "Contacts step")
-        XCTAssertTrue(app.buttons["Continue without contacts"].exists)
-        try capture("03a-contacts")
+        try capture("07-stats")
     }
 
     /// The picker with people chosen, then the steps after it, through to the
@@ -123,20 +87,9 @@ final class StoreScreenshotTests: XCTestCase {
     /// Contacts access must be granted and the sample cards added first.
     @MainActor
     func testOnboardingPeople() throws {
-        try onboarding(suffix: "", arguments: [])
-    }
-
-    @MainActor
-    func testOnboardingPeopleLargeType() throws {
-        try onboarding(suffix: "-xl", arguments: Self.largeType)
-    }
-
-    @MainActor
-    private func onboarding(suffix: String, arguments: [String]) throws {
-        let app = launch(["-uiTesting"] + arguments)
+        let app = launch(["-uiTesting"] + Self.largeType)
         let start = app.buttons["Get started"]
         XCTAssertTrue(start.waitForExistence(timeout: 20), "Welcome")
-        try capture("00-welcome\(suffix)")
         for _ in 0..<5 where start.exists {
             start.tap()
             if start.waitForNonExistence(timeout: 3) { break }
@@ -151,18 +104,20 @@ final class StoreScreenshotTests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5), name)
             row.tap()
         }
-        try capture("03d-picker\(suffix)")
+        try capture("03-picker")
         let prompt = springboard.buttons["Allow"].firstMatch
-        for step in 1...8 {
+        for _ in 1...8 {
             let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Continue' OR label BEGINSWITH 'Add ' OR label == 'Skip' OR label LIKE 'Don?t share'")).firstMatch
             guard next.waitForExistence(timeout: 5) else { break }
+            // Wait for the prompt here: left alone, XCTest answers Don't Allow.
+            let isLast = app.staticTexts["Get a nudge when it's time"].exists
             next.tap()
-            if prompt.waitForExistence(timeout: 2) {
+            if prompt.waitForExistence(timeout: isLast ? 15 : 1) {
                 prompt.tap()
-                break
+                return
             }
-            try capture("03e-step\(step)\(suffix)")
         }
+        XCTFail("No notification prompt")
     }
 
     // MARK: - On the Home Screen
@@ -254,7 +209,7 @@ final class StoreScreenshotTests: XCTestCase {
         person.tap()
         let logged = springboard.staticTexts["Logged a text with Ava Brooks."].firstMatch
         XCTAssertTrue(logged.waitForExistence(timeout: 10), "Confirmation")
-        try capture("07-shortcuts")
+        try capture("08-shortcuts")
         // Left up, the confirmation covers whatever opens next.
         springboard.buttons["Done"].firstMatch.tap()
     }
