@@ -12,7 +12,9 @@ Restore the new iPhone from a backup of your old one. You can also save a copy a
 
 ## I'm not getting reminders.
 
-In the iPhone's Settings, check that notifications are on for Keep In Touch. Then in the app, open **Settings > Notifications**, turn on **Daily reminders** and check the reminder time. People you've snoozed, paused or muted don't get daily reminders. Birthday reminders still come for people you've snoozed or paused, unless you turn off **Include snoozed and paused** on the same screen.
+In the iPhone's Settings, check that notifications are on for Keep In Touch. Then in the app, open **Settings > Notifications**, turn on **Daily reminders** and check the reminder time. Birthday reminders have their own switch on the same screen, and it starts off.
+
+People you've muted don't send any reminders. People you've snoozed or paused don't send daily ones, but their birthdays still do, unless you turn off **Include snoozed and paused** under Birthday reminders.
 
 ## How do I change how often I'm reminded about someone?
 
