@@ -139,7 +139,7 @@ Apple frameworks: SwiftUI, Core Data, Contacts (CNContactStore), UserNotificatio
 ## Privacy
 
 - All user data local in Core Data (App Group container, `completeUntilFirstUserAuthentication` file protection). No cloud sync, no crash reporting.
-- Only network egress: **TelemetryDeck** anonymous analytics (signal names + enum/count parameters, no PII). Opt-out via `AppSettings.analyticsEnabled` (default on); declared in `PrivacyInfo.xcprivacy` (ProductInteraction / Analytics / not linked / no tracking).
+- Only network egress: **TelemetryDeck** anonymous analytics (signal names + enum/count parameters, no PII). Opt-out via `AppSettings.analyticsEnabled` (default on); held until `AgeSignalManager` says no age signal is required or the person is 18 or over, and the age range is never stored or sent (#554); declared in `PrivacyInfo.xcprivacy` (ProductInteraction / Analytics / not linked / no tracking).
 - Contacts/Notifications: request once, graceful degradation if denied. Phone/email never persisted - fetched on demand via `cnIdentifier`.
 - Demo mode isolates fake data per-row via `isDemoData` flag (same store)
 
