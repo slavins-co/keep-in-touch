@@ -43,7 +43,7 @@ final class AnalyticsConsentTests: XCTestCase {
         let repo = settingsRepo!
         AnalyticsService.configureForTesting(
             client: spy,
-            storedEnabled: { repo.settings?.analyticsEnabled ?? false },
+            storedEnabled: { repo.settings.map(AnalyticsService.hasConsent) },
             allowed: allowed
         )
     }
@@ -244,5 +244,91 @@ final class AnalyticsConsentTests: XCTestCase {
         XCTAssertEqual(settingsRepo.settings?.analyticsEnabled, false)
         XCTAssertEqual(spy.terminateCount, 1)
         XCTAssertEqual(spy.signals, ["settings.analytics.toggled"], "only the yes is sent")
+    }
+
+    // MARK: - A no stays a no
+
+    /// Home and Contacts each hold their own copy of the settings, from before
+    /// the person turned analytics off (#588).
+    func testAddingSomeoneFromHome_doesNotBringBackAnOldYes() async throws {
+        settingsRepo.settings?.analyticsEnabled = true
+        settingsRepo.settings?.analyticsAnswered = true
+        let home = makeSettingsViewModel()
+        makeSettingsViewModel().setAnalyticsEnabled(false)
+
+        await home.importSelectedContacts([ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")])
+
+        XCTAssertEqual(settingsRepo.settings?.analyticsEnabled, false)
+        AnalyticsService.relaunchForTesting()
+        AnalyticsService.initialize()
+        XCTAssertEqual(spy.initializeCount, 0)
+    }
+
+    func testAddingSomeoneFromHome_doesNotLoseANewYes() async throws {
+        let home = makeSettingsViewModel()
+        makeSettingsViewModel().setAnalyticsEnabled(true)
+
+        await home.importSelectedContacts([ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")])
+
+        XCTAssertEqual(settingsRepo.settings?.analyticsEnabled, true)
+        XCTAssertEqual(settingsRepo.settings?.analyticsAnswered, true)
+    }
+
+    /// The phone is full: the stored settings still say yes.
+    func testNo_thatCannotBeSaved_isStillANoAfterARelaunch() throws {
+        settingsRepo.settings?.analyticsEnabled = true
+        settingsRepo.settings?.analyticsAnswered = true
+        AnalyticsService.initialize()
+        XCTAssertEqual(spy.initializeCount, 1)
+        settingsRepo.saveError = NSError(domain: "test", code: 1)
+        makeSettingsViewModel().setAnalyticsEnabled(false)
+
+        AnalyticsService.relaunchForTesting()
+        AnalyticsService.track("app.launched")
+
+        XCTAssertEqual(spy.initializeCount, 1, "not started again")
+        XCTAssertEqual(spy.signals, [])
+        XCTAssertEqual(spy.discardCount, 1)
+        settingsRepo.saveError = nil
+        let settings = makeSettingsViewModel()
+        XCTAssertFalse(settings.settings.analyticsEnabled, "the switch shows what happens")
+        settings.setTheme(.dark)
+        XCTAssertEqual(settingsRepo.settings?.analyticsEnabled, false, "stored with the next save that works")
+    }
+
+    func testYes_thatCannotBeSaved_leavesTheSwitchOff() {
+        settingsRepo.saveError = NSError(domain: "test", code: 1)
+        let settings = makeSettingsViewModel()
+        settings.setAnalyticsEnabled(true)
+        XCTAssertFalse(settings.settings.analyticsEnabled)
+        XCTAssertEqual(spy.initializeCount, 0)
+    }
+
+    /// The SDK keeps its history in memory for as long as the app runs, so a
+    /// yes after a no waits for the next launch, which clears it first.
+    func testOffThenOn_sendsNoneOfTheEarlierHistory() {
+        settingsRepo.settings?.analyticsEnabled = true
+        settingsRepo.settings?.analyticsAnswered = true
+        AnalyticsService.initialize()
+        let settings = makeSettingsViewModel()
+
+        settings.setAnalyticsEnabled(false)
+        settings.setAnalyticsEnabled(true)
+        AnalyticsService.track("person.viewed")
+
+        XCTAssertEqual(spy.terminateCount, 1)
+        XCTAssertEqual(spy.initializeCount, 1, "not started again in this run")
+        XCTAssertEqual(spy.signals, [])
+
+        AnalyticsService.relaunchForTesting()
+        AnalyticsService.track("app.launched")
+        XCTAssertEqual(spy.discardCount, 1, "cleared before it starts")
+        XCTAssertEqual(spy.initializeCount, 2)
+        XCTAssertEqual(spy.signals, ["app.launched"])
+
+        AnalyticsService.relaunchForTesting()
+        AnalyticsService.initialize()
+        XCTAssertEqual(spy.discardCount, 1, "once is enough")
+        XCTAssertEqual(spy.initializeCount, 3)
     }
 }

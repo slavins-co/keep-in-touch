@@ -103,7 +103,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             coreDataStack: coreDataStack
         )
 
-        self.settings = settingsRepository.fetch() ?? AppSettingsDefaults.defaultSettings()
+        self.settings = Self.stored(in: settingsRepository) ?? AppSettingsDefaults.defaultSettings()
         load()
         eraseObserver = NotificationCenter.default.publisher(for: .dataDidErase).sink { [weak self] _ in
             self?.isErased = true
@@ -123,7 +123,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     // MARK: - Settings Management
 
     func load() {
-        settings = settingsRepository.fetch() ?? AppSettingsDefaults.defaultSettings()
+        settings = Self.stored(in: settingsRepository) ?? AppSettingsDefaults.defaultSettings()
         // `allCadences` is needed downstream (Settings passes it into the
         // cadence manager), so we still materialize the list. `cadencesCount`
         // is derived from it for free.
@@ -294,10 +294,13 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func setAnalyticsEnabled(_ enabled: Bool) {
+        let previous = settings
         settings.analyticsEnabled = enabled
         settings.analyticsAnswered = true
         // As in onboarding, only a yes that was saved starts analytics (#570).
+        // A no counts either way: `AnalyticsService` remembers it on its own.
         let saved = save()
+        if enabled, !saved { settings = previous }
         AnalyticsService.updateEnabled(enabled && saved)
         AnalyticsService.track("settings.analytics.toggled", parameters: ["enabled": String(enabled)])
     }
@@ -571,6 +574,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             !summaries.contains(where: { $0.identifier == existing.identifier })
         }
 
+        // Home, Contacts and Settings each hold their own copy, and this one
+        // may predate a change made on another screen (#588).
+        if let fresh = Self.stored(in: settingsRepository) { settings = fresh }
         settings.lastContactsSyncAt = Date()
         save()
         load()
@@ -578,6 +584,14 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     // MARK: - Private
+
+    /// The stored settings, except that a no to analytics which couldn't be
+    /// saved still shows as off, and is stored with the next save.
+    private static func stored(in repository: AppSettingsRepository) -> AppSettings? {
+        guard var settings = repository.fetch() else { return nil }
+        if AnalyticsService.isOptedOut { settings.analyticsEnabled = false }
+        return settings
+    }
 
     /// False when nothing was stored.
     @discardableResult

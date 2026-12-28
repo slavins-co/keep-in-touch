@@ -22,6 +22,34 @@ extension AnalyticsClient {
     var minimumRunTimeBeforeTerminate: TimeInterval { 0 }
 }
 
+/// The person's last word on analytics, kept apart from the database so a full
+/// phone or an old copy of the settings can't turn a no back into a yes (#570).
+struct AnalyticsChoiceStore {
+    enum Choice: String {
+        /// Off, whatever the stored settings say.
+        case no
+        /// On again after a no. The next launch clears the SDK's history first.
+        case yesAfterNo
+    }
+
+    var get: () -> Choice?
+    var set: (Choice?) -> Void
+
+    private static let key = "analyticsLastChoice"
+
+    static var standard: AnalyticsChoiceStore {
+        AnalyticsChoiceStore(
+            get: { UserDefaults.standard.string(forKey: key).flatMap(Choice.init) },
+            set: { UserDefaults.standard.set($0?.rawValue, forKey: key) }
+        )
+    }
+
+    static func inMemory() -> AnalyticsChoiceStore {
+        var choice: Choice?
+        return AnalyticsChoiceStore(get: { choice }, set: { choice = $0 })
+    }
+}
+
 struct TelemetryDeckClient: AnalyticsClient {
     /// TelemetryDeck 2.x schedules `generateNewSession()` ~0.5 s after
     /// `initialize`. If `terminate` runs first, that call reaches
@@ -77,9 +105,11 @@ enum AnalyticsService {
         ProcessInfo.processInfo.arguments.contains(CoreDataStack.uiTestingArgument)
     nonisolated(unsafe) private static var _isInitialized = false
     nonisolated(unsafe) private static var _isEnabled = true
-    /// The settings couldn't be read at launch, so what the SDK left on disk may
-    /// predate any yes.
-    nonisolated(unsafe) private static var _discardsBeforeStart = false
+    nonisolated(unsafe) private static var choices = AnalyticsChoiceStore.standard
+    /// The SDK keeps its history in memory until the app ends, and goes on adding
+    /// to it after `terminate`. So once it has run and been turned off, it stays
+    /// off until the next launch, even after a new yes.
+    nonisolated(unsafe) private static var _isStoppedForThisRun = false
     /// Whether the age signal lets analytics run (#554). Nil until it is known:
     /// signals wait in `_waiting`, in memory only, and the SDK stays off.
     nonisolated(unsafe) private static var _isAllowed: Bool?
@@ -104,15 +134,25 @@ enum AnalyticsService {
     /// and allowed. When it is off, what the SDK left on disk goes too: a version
     /// that never asked may have saved it, and a later yes must not send it (#570).
     /// Settings that can't be read count as off, but may hold a yes, so that data
-    /// is kept until a yes is given again.
+    /// is kept until a yes is given again. A no counts even when it couldn't be
+    /// saved with the settings.
     static func initialize() {
         lock.withLock {
             guard !_isInitialized else { return }
-            let stored = storedEnabled()
-            _isEnabled = stored ?? false
             _isInitialized = true
-            if stored == false, !isSuppressed { client.discardStoredData() }
-            _discardsBeforeStart = stored == nil
+            let stored = storedEnabled()
+            guard !isSuppressed else {
+                _isEnabled = stored ?? false
+                return
+            }
+            let choice = choices.get()
+            _isEnabled = stored == true && choice != .no
+            if stored == false || choice == .no {
+                client.discardStoredData()
+            } else if stored == true, choice == .yesAfterNo {
+                client.discardStoredData()
+                choices.set(nil)
+            }
             startSDKIfNeeded()
         }
     }
@@ -125,7 +165,7 @@ enum AnalyticsService {
             if _isAllowed == nil, _isEnabled, !isSuppressed {
                 _waiting = _waiting.suffix(maxWaiting - 1) + [(signal, parameters)]
             }
-            guard _isAllowed == true, _isEnabled, _sdkRunning else { return }
+            guard _isAllowed == true, _isEnabled, _sdkRunning, !_isStoppedForThisRun else { return }
             client.signal(signal, parameters: parameters)
         }
     }
@@ -141,19 +181,32 @@ enum AnalyticsService {
         }
     }
 
-    /// Toggle-off stops the SDK entirely; toggle-on starts it if needed.
+    /// A no stops the SDK for good in this run. A yes starts it, or, after a no
+    /// that stopped it, waits for the next launch.
     static func updateEnabled(_ enabled: Bool) {
         lock.withLock {
+            let wasEnabled = _isEnabled
             _isEnabled = enabled
-            if enabled {
-                if _discardsBeforeStart, !isSuppressed { client.discardStoredData() }
-                _discardsBeforeStart = false
-                startSDKIfNeeded()
-            } else {
+            guard !isSuppressed else { return }
+            if !enabled {
+                choices.set(.no)
                 _waiting = []
+                if _sdkRunning { _isStoppedForThisRun = true }
                 stopSDKIfNeeded()
+            } else if _isStoppedForThisRun {
+                choices.set(.yesAfterNo)
+            } else {
+                // Whatever is on disk was saved before this yes.
+                if !wasEnabled { client.discardStoredData() }
+                choices.set(nil)
+                startSDKIfNeeded()
             }
         }
+    }
+
+    /// The person said no, whatever the stored settings say.
+    static var isOptedOut: Bool {
+        lock.withLock { !isSuppressed && choices.get() == .no }
     }
 
     // MARK: - Test support
@@ -168,10 +221,23 @@ enum AnalyticsService {
             self.client = client
             self.storedEnabled = storedEnabled
             isSuppressed = launchArguments.contains(CoreDataStack.uiTestingArgument)
+            choices = .inMemory()
             _isAllowed = allowed
             _waiting = []
             _isInitialized = false
-            _discardsBeforeStart = false
+            _isStoppedForThisRun = false
+            _isEnabled = true
+            _sdkRunning = false
+            _sdkStartedAt = nil
+        }
+    }
+
+    /// A new process: everything held in memory is gone, what was stored stays.
+    static func relaunchForTesting() {
+        lock.withLock {
+            _waiting = []
+            _isInitialized = false
+            _isStoppedForThisRun = false
             _isEnabled = true
             _sdkRunning = false
             _sdkStartedAt = nil
@@ -182,13 +248,14 @@ enum AnalyticsService {
         lock.withLock {
             client = TelemetryDeckClient()
             isSuppressed = ProcessInfo.processInfo.arguments.contains(CoreDataStack.uiTestingArgument)
+            choices = .standard
             _isAllowed = nil
             _waiting = []
             storedEnabled = {
                 AppDependencies.shared.settingsRepository.fetch().map(hasConsent)
             }
             _isInitialized = false
-            _discardsBeforeStart = false
+            _isStoppedForThisRun = false
             _isEnabled = true
             _sdkRunning = false
             _sdkStartedAt = nil
@@ -199,16 +266,16 @@ enum AnalyticsService {
 
     // Caller must hold `lock`.
     private static func startSDKIfNeeded() {
-        guard _isAllowed == true, _isEnabled, !isSuppressed, !_sdkRunning else { return }
+        guard _isAllowed == true, _isEnabled, !isSuppressed, !_sdkRunning, !_isStoppedForThisRun else { return }
         client.initialize(appID: appID)
         _sdkRunning = true
         _sdkStartedAt = ContinuousClock.now
     }
 
-    // Caller must hold `lock`. While a deferred stop is pending, `_isEnabled`
-    // is already false, so `track` sends nothing.
+    // Caller must hold `lock`. While a deferred stop is pending,
+    // `_isStoppedForThisRun` is already set, so `track` sends nothing.
     private static func stopSDKIfNeeded() {
-        guard !_isEnabled, _sdkRunning else { return }
+        guard _isStoppedForThisRun, _sdkRunning else { return }
         let elapsed = _sdkStartedAt.map { $0.duration(to: ContinuousClock.now) } ?? .seconds(Int.max)
         let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
         let remaining = client.minimumRunTimeBeforeTerminate - elapsedSeconds

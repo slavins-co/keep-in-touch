@@ -424,12 +424,14 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     /// about it, and analytics start only on a yes that was saved.
     func answerAnalytics(share: Bool) {
         if var settings {
+            let previous = settings
             settings.analyticsEnabled = share
             settings.analyticsAnswered = true
             let saved: Void? = handleWrite("OnboardingViewModel.answerAnalytics", fallback: .saveFailed("Onboarding")) {
                 try settingsRepository.save(settings)
             }
-            self.settings = settings
+            // A yes that wasn't saved must not be stored later by another save.
+            self.settings = share && saved == nil ? previous : settings
             AnalyticsService.updateEnabled(share && saved != nil)
         }
         pushAndNavigate(to: .notificationsPermission)
