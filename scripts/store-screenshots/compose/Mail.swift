@@ -141,6 +141,7 @@ struct AddressBook<Page: View>: View {
                 .frame(width: 1118, height: 2300, alignment: .topLeading)
                 .background(Tone.paper)
                 .clipped()
+                .compositingGroup()
                 .shadow(color: .black.opacity(0.16), radius: 8, x: 3)
                 .offset(y: 46)
         }
@@ -336,7 +337,7 @@ struct NamedWidget: View {
     var body: some View {
         VStack(spacing: 22) {
             cut.overlay(alignment: .bottom) {
-                if clearsLabelShadow { Tone.paper.frame(height: 68) }
+                if clearsLabelShadow { Tone.paper.frame(height: 54) }
             }
             .clipShape(.rect(cornerRadius: radius, style: .continuous)).lying(0.8)
             Text(name).font(.system(size: 46, weight: .semibold)).foregroundStyle(Tone.initials("amber")).fixedSize()
