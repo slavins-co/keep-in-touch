@@ -333,7 +333,7 @@ struct PersonDetailView: View {
         case .customDueDate:
             datePickerScreen("Due date", selection: $pickedCustomDueDate, minDate: Date()) { viewModel.setCustomDueDate(pickedCustomDueDate) }
         case .resumeDate:
-            datePickerScreen("Last connection", selection: $pickedResumeDate) { viewModel.resumeAndUpdateLastTouch(date: pickedResumeDate) }
+            datePickerScreen("Last connection", selection: $pickedResumeDate, maxDate: Date()) { viewModel.resumeAndUpdateLastTouch(date: pickedResumeDate) }
         }
     }
 
@@ -368,7 +368,7 @@ struct PersonDetailView: View {
             GroupManagerSheet(groups: viewModel.groups, selectedIds: Set(viewModel.person.groupIds),
                             onAdd: { viewModel.addGroup($0) }, onRemove: { viewModel.removeGroup($0) }).presentationDetents([.medium])
         case .resumeDatePicker:
-            datePickerSheet("Last connection", selection: $pickedResumeDate) { viewModel.resumeAndUpdateLastTouch(date: pickedResumeDate) }
+            datePickerSheet("Last connection", selection: $pickedResumeDate, maxDate: Date()) { viewModel.resumeAndUpdateLastTouch(date: pickedResumeDate) }
         case .reminderTimePicker:
             datePickerSheet("Reminder time", selection: $workingReminderTime, components: .hourAndMinute, useWheel: true) {
                 viewModel.setCustomBreachTime(LocalTime.from(date: workingReminderTime))
@@ -514,7 +514,8 @@ struct PersonDetailView: View {
         selection: Binding<Date>,
         components: DatePickerComponents,
         useWheel: Bool,
-        minDate: Date?
+        minDate: Date?,
+        maxDate: Date?
     ) -> some View {
         if useWheel {
             DatePicker(title, selection: selection, displayedComponents: components)
@@ -522,6 +523,9 @@ struct PersonDetailView: View {
                 .labelsHidden()
         } else if let minDate {
             DatePicker(title, selection: selection, in: minDate..., displayedComponents: components)
+                .datePickerStyle(.graphical)
+        } else if let maxDate {
+            DatePicker(title, selection: selection, in: ...maxDate, displayedComponents: components)
                 .datePickerStyle(.graphical)
         } else {
             DatePicker(title, selection: selection, displayedComponents: components)
@@ -535,10 +539,11 @@ struct PersonDetailView: View {
         components: DatePickerComponents = .date,
         useWheel: Bool = false,
         minDate: Date? = nil,
+        maxDate: Date? = nil,
         onSave: @escaping () -> Void
     ) -> some View {
         NavigationStack {
-            datePicker(title, selection: selection, components: components, useWheel: useWheel, minDate: minDate)
+            datePicker(title, selection: selection, components: components, useWheel: useWheel, minDate: minDate, maxDate: maxDate)
                 .padding(useWheel ? 0 : DS.Spacing.lg)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
@@ -565,10 +570,11 @@ struct PersonDetailView: View {
         components: DatePickerComponents = .date,
         useWheel: Bool = false,
         minDate: Date? = nil,
+        maxDate: Date? = nil,
         onSave: @escaping () -> Void
     ) -> some View {
         Form {
-            datePicker(title, selection: selection, components: components, useWheel: useWheel, minDate: minDate)
+            datePicker(title, selection: selection, components: components, useWheel: useWheel, minDate: minDate, maxDate: maxDate)
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

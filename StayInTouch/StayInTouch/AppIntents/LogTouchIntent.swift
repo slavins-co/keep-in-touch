@@ -51,7 +51,13 @@ struct LogTouchIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let when = date ?? Date()
+        let now = Date()
+        // A future connection would keep real ones from counting (#578).
+        if let date, Calendar.current.startOfDay(for: date) > now {
+            throw $date.needsValueError("That date is in the future. When did you connect?")
+        }
+        // Later today, such as a calendar event's start time, is now.
+        let when = min(date ?? now, now)
         do {
             let updated = try IntentActions().logTouch(
                 personId: person.id,
