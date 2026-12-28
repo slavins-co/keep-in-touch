@@ -331,4 +331,34 @@ final class AnalyticsConsentTests: XCTestCase {
         XCTAssertEqual(spy.discardCount, 1, "once is enough")
         XCTAssertEqual(spy.initializeCount, 3)
     }
+
+    /// The database didn't open, so setup shows again to someone who had said
+    /// yes. Their new no counts at the next launch, when it opens.
+    func testNo_inSetupWithoutReadableSettings_beatsTheEarlierYes() {
+        var earlier = AppSettingsDefaults.defaultSettings()
+        earlier.analyticsEnabled = true
+        earlier.analyticsAnswered = true
+        settingsRepo.settings = nil
+        makeViewModel()
+        AnalyticsService.initialize()
+
+        sut.answerAnalytics(share: false)
+
+        XCTAssertEqual(sut.step, .notificationsPermission)
+        settingsRepo.settings = earlier
+        AnalyticsService.relaunchForTesting()
+        AnalyticsService.track("app.launched")
+        XCTAssertEqual(spy.initializeCount, 0)
+        XCTAssertEqual(spy.signals, [])
+        XCTAssertFalse(makeSettingsViewModel().settings.analyticsEnabled, "the switch says so too")
+    }
+
+    /// A yes that couldn't be stored starts nothing, here as elsewhere.
+    func testYes_inSetupWithoutReadableSettings_startsNothing() {
+        settingsRepo.settings = nil
+        makeViewModel()
+        sut.answerAnalytics(share: true)
+        XCTAssertEqual(spy.initializeCount, 0)
+        XCTAssertEqual(sut.step, .notificationsPermission)
+    }
 }
