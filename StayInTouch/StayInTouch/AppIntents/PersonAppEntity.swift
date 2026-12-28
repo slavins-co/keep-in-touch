@@ -104,11 +104,10 @@ struct PersonAppEntityQuery: EntityQuery, EntityStringQuery {
         return matches.map { PersonAppEntity(person: $0) }
     }
 
-    /// Siri renders the top suggestions inline in its parameter picker, so
-    /// cap the response at a small number of most-recently-touched contacts.
-    /// Sorting all tracked people (potentially hundreds) just to discard most
-    /// of them is wasted work on a Siri-cold-launch path.
-    private static let suggestedEntitiesLimit = 12
+    /// These are the only people Siri recognizes in a phrase, so the list has
+    /// to be everyone. Apple allows 1,000 phrases per app, names filled in, and
+    /// three of ours carry a name: 300 people leaves room for the rest.
+    static let suggestedEntitiesLimit = 300
 
     func suggestedEntities() async throws -> [PersonAppEntity] {
         let repository = IntentContainer.current.dependencies.personRepository

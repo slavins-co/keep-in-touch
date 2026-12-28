@@ -80,6 +80,16 @@ final class PersonAppEntityQueryTests: XCTestCase {
         XCTAssertEqual(results.map(\.displayName), ["Recent", "Stale", "Never"])
     }
 
+    /// Siri only knows the names this returns.
+    func testSuggestedEntities_coverEveryoneNotJustTheMostRecent() async throws {
+        let people = (1...40).map { TestFactory.makePerson(name: "Person \($0)") }
+        harness = IntentTestHarness(people: people)
+
+        let results = try await PersonAppEntityQuery().suggestedEntities()
+        XCTAssertEqual(Set(results.map(\.id)), Set(people.map(\.id)))
+    }
+
+
     func testEntityShownNameFollowsSettingButDisplayNameStaysFull() {
         var mom = TestFactory.makePerson(name: "Margaret Slavin")
         mom.nickname = "Mom"
