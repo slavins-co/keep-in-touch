@@ -212,6 +212,34 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(after, expected)
     }
 
+    /// Two of a kind on one day, without notes: the log sheet's defaults, twice.
+    func testRoundTrip_twoOfAKindOnOneDay_bothComeBack() async throws {
+        let person = TestFactory.makePerson(name: "Sample Person", cadenceId: cadence.id)
+        try app.people.save(person)
+        let morning = Calendar.current.startOfDay(for: days(-2)).addingTimeInterval(9 * 3_600)
+        try app.touches.batchSave([
+            TestFactory.makeTouchEvent(personId: person.id, at: morning, method: .text, timeOfDay: .morning),
+            TestFactory.makeTouchEvent(
+                personId: person.id, at: morning.addingTimeInterval(10 * 3_600), method: .text, timeOfDay: .evening
+            )
+        ])
+        let url = try XCTUnwrap(app.exporter.exportJSON().first)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try app.eraser.eraseAll()
+
+        let first = await app.importer.parseImportFile(url: url)
+        XCTAssertEqual(first?.newTouchEventCount, 2, "The preview promises both")
+        _ = await app.importer.executeImport(try XCTUnwrap(first))
+
+        let restored = try XCTUnwrap(app.people.fetchAll().first)
+        XCTAssertEqual(app.touches.fetchAll(for: restored.id).map(\.timeOfDay), [.evening, .morning])
+
+        let second = await app.importer.parseImportFile(url: url)
+        XCTAssertEqual(second?.newTouchEventCount, 0, "The same file again brings nothing new")
+        _ = await app.importer.executeImport(try XCTUnwrap(second))
+        XCTAssertEqual(app.touches.fetchAll(for: restored.id).count, 2)
+    }
+
     func testRoundTrip_nothingLogged_keepsTheDueDate() async throws {
         var original = fullPerson()
         original.lastTouchAt = nil
@@ -389,7 +417,91 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(after.cadenceAddedAt, days(-5))
     }
 
+    /// What an import before #566 left: the later of two texts. Importing the
+    /// file again brings back the other one, not a copy of the one that's there.
+    func testImport_oneOfTwoOnADayIsHere_bringsTheOther() async throws {
+        let stored = try saveBarePerson()
+        let morning = Calendar.current.startOfDay(for: days(-2)).addingTimeInterval(9 * 3_600)
+        let evening = morning.addingTimeInterval(10 * 3_600)
+        try app.touches.save(
+            TestFactory.makeTouchEvent(personId: stored.id, at: evening.addingTimeInterval(0.5), method: .text)
+        )
+
+        try await importPerson(id: stored.id, ["touchEvents": [
+            ["id": UUID().uuidString, "at": text(evening), "method": "Text"],
+            ["id": UUID().uuidString, "at": text(morning), "method": "Text"]
+        ]])
+
+        XCTAssertEqual(app.touches.fetchAll(for: stored.id).map(\.at), [evening.addingTimeInterval(0.5), morning])
+    }
+
+    /// Two texts on one day, then a note and another method added here. The file
+    /// still has both as they were; a note only the file has does come in.
+    func testImport_connectionsEditedSinceTheExport_areNotCopied() async throws {
+        let stored = try saveBarePerson()
+        let morning = Calendar.current.startOfDay(for: days(-2)).addingTimeInterval(9 * 3_600)
+        let noon = morning.addingTimeInterval(3 * 3_600)
+        let evening = morning.addingTimeInterval(10 * 3_600)
+        var noted = TestFactory.makeTouchEvent(personId: stored.id, at: morning, method: .text, notes: "Lunch plans")
+        var changed = TestFactory.makeTouchEvent(personId: stored.id, at: noon, method: .call)
+        noted.modifiedAt = days(-1)
+        changed.modifiedAt = days(-1)
+        try app.touches.batchSave([
+            noted, changed, TestFactory.makeTouchEvent(personId: stored.id, at: evening, method: .text)
+        ])
+        func inFile(_ at: Date, note: String? = nil) -> [String: Any] {
+            var event: [String: Any] = ["id": UUID().uuidString, "at": text(at), "method": "Text"]
+            event["notes"] = note
+            return event
+        }
+
+        try await importPerson(id: stored.id, ["touchEvents": [inFile(morning), inFile(noon), inFile(evening)]])
+        XCTAssertEqual(app.touches.fetchAll(for: stored.id).count, 3, "Nothing new")
+
+        try await importPerson(id: stored.id, ["touchEvents": [inFile(evening, note: "Only in the file")]])
+        XCTAssertEqual(
+            app.touches.fetchAll(for: stored.id).compactMap(\.notes).sorted(), ["Lunch plans", "Only in the file"]
+        )
+    }
+
+    /// A shortcut can log two connections for the same moment. The one here was
+    /// never edited, so the file's isn't an older version of it.
+    func testImport_anotherConnectionAtTheSameMoment_comesIn() async throws {
+        let stored = try saveBarePerson()
+        let midnight = Calendar.current.startOfDay(for: days(-2))
+        try app.touches.save(TestFactory.makeTouchEvent(personId: stored.id, at: midnight, method: .call))
+
+        let event = ["id": UUID().uuidString, "at": text(midnight), "method": "Text"]
+        try await importPerson(id: stored.id, ["touchEvents": [event]])
+
+        XCTAssertEqual(Set(app.touches.fetchAll(for: stored.id).map(\.method)), [.call, .text])
+    }
+
     // MARK: - The file
+
+    /// The oldest exports: a bare list of people, with the names from before #241.
+    func testImport_oldestFormat_bringsBothConnectionsOfOneDay() async throws {
+        let morning = Calendar.current.startOfDay(for: days(-2)).addingTimeInterval(9 * 3_600)
+        let stamp = text(days(-90))
+        let file: [[String: Any]] = [[
+            "id": UUID().uuidString, "displayName": "Sample Person", "groupId": UUID().uuidString,
+            "groupName": "Weekly", "tagIds": [String](), "tagNames": [String](), "isPaused": false,
+            "createdAt": stamp, "modifiedAt": stamp,
+            "touchEvents": [
+                ["id": UUID().uuidString, "at": text(morning.addingTimeInterval(3_600)), "method": "Text"],
+                ["id": UUID().uuidString, "at": text(morning), "method": "Text"]
+            ]
+        ]]
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("oldest-\(UUID().uuidString).json")
+        try JSONSerialization.data(withJSONObject: file).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        try await importFile(at: url)
+
+        let person = try XCTUnwrap(app.people.fetchAll().first)
+        XCTAssertEqual(person.displayName, "Sample Person")
+        XCTAssertEqual(app.touches.fetchAll(for: person.id).count, 2)
+    }
 
     func testImport_unusableValues_areIgnored() async throws {
         try await importPerson(id: UUID(), [
