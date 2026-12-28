@@ -83,7 +83,7 @@ final class LayoutOverflowTests: XCTestCase {
         for size in DynamicTypeSize.allCases {
             for (state, message) in states {
                 let height = pinnedPaywallHeight(purchase: state, message: message, at: size)
-                XCTAssertLessThanOrEqual(height, 600, "\(message) at \(size)")
+                XCTAssertLessThanOrEqual(height, 560, "\(message) at \(size)")
             }
         }
     }
