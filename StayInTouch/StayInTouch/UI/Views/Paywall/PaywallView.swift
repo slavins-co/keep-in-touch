@@ -8,9 +8,11 @@
 //  the environment; dismisses itself once Pro is unlocked.
 //
 //  The purchase block (one status slot, the buy button at the StoreKit price,
-//  the one-time line and Restore) is pinned in `safeAreaBar` at every size,
-//  accessibility sizes included, so Ask to Buy's pending note is always in
-//  view (P24, I54). What it shows comes from `PaywallFooterContent`.
+//  the license line, the one-time line and Restore) is pinned in `safeAreaBar`.
+//  At accessibility sizes the last two scroll with the pitch, so the rest fits
+//  a small phone with nothing cut off, and Ask to Buy's pending note and the
+//  license are always in view (P24, I54, #563). What it shows comes from
+//  `PaywallFooterContent`.
 //
 
 import SwiftUI
@@ -85,14 +87,17 @@ struct PaywallView: View {
 
     private var scrollContent: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xxl) {
-            if dynamicTypeSize.isAccessibilitySize {
-                PaywallLicenseLink()
-            }
             header
             features
             Text("No ads, no account, no cloud.")
                 .font(DS.Typography.meta)
                 .foregroundStyle(DS.Colors.secondaryText)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    PaywallOneTimeLine()
+                    PaywallRestoreButton(isEnabled: footerContent.restoreEnabled)
+                }
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -157,13 +162,19 @@ private struct PaywallLicenseLink: View {
 
 // MARK: - Purchase block
 
-/// The pinned bottom block: status slot, primary button, the one-time line and
-/// Restore. Every action goes straight to `PurchaseManager`.
-private struct PaywallPurchaseBlock: View {
+/// The pinned bottom block: status slot, primary button and the license line,
+/// then the one-time line and Restore below accessibility sizes. Every action
+/// goes straight to `PurchaseManager`. It can't scroll, so it must fit a small
+/// phone at every text size (`LayoutOverflowTests`).
+struct PaywallPurchaseBlock: View {
     let content: PaywallFooterContent
 
     @EnvironmentObject private var purchaseManager: PurchaseManager
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Where the pinned sentences stop growing. Larger, they push each other
+    /// off a small phone; the price has no limit.
+    private let largestSentenceSize: DynamicTypeSize = .accessibility2
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
@@ -173,24 +184,22 @@ private struct PaywallPurchaseBlock: View {
                     .foregroundStyle(DS.Colors.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .dynamicTypeSize(...largestSentenceSize)
                     .accessibilitySortPriority(2)
             }
 
             primaryButton
 
-            // At accessibility sizes the line leads the scrolling content
-            // instead: pinned, it would fill the screen.
+            // Pinned at every size, so it's in view whenever Buy is.
             // VoiceOver reads it before the button, so it's heard before buying.
+            PaywallLicenseLink()
+                .dynamicTypeSize(...largestSentenceSize)
+                .accessibilitySortPriority(1)
+
             if !dynamicTypeSize.isAccessibilitySize {
-                PaywallLicenseLink()
-                    .accessibilitySortPriority(1)
+                PaywallOneTimeLine()
+                PaywallRestoreButton(isEnabled: content.restoreEnabled)
             }
-
-            Text("One-time purchase. No subscription.")
-                .font(.footnote)
-                .foregroundStyle(DS.Colors.secondaryText)
-
-            restoreButton
         }
         .accessibilityElement(children: .contain)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -256,8 +265,22 @@ private struct PaywallPurchaseBlock: View {
             .accessibilityLabel("Try again to load the price")
         }
     }
+}
 
-    private var restoreButton: some View {
+private struct PaywallOneTimeLine: View {
+    var body: some View {
+        Text("One-time purchase. No subscription.")
+            .font(.footnote)
+            .foregroundStyle(DS.Colors.secondaryText)
+    }
+}
+
+private struct PaywallRestoreButton: View {
+    let isEnabled: Bool
+
+    @EnvironmentObject private var purchaseManager: PurchaseManager
+
+    var body: some View {
         Button {
             Task { await purchaseManager.restore() }
         } label: {
@@ -268,7 +291,7 @@ private struct PaywallPurchaseBlock: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.borderless)
-        .disabled(!content.restoreEnabled)
+        .disabled(!isEnabled)
     }
 }
 
