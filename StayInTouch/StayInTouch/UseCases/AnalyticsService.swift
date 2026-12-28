@@ -55,6 +55,11 @@ enum AnalyticsService {
         ProcessInfo.processInfo.arguments.contains(CoreDataStack.uiTestingArgument)
     nonisolated(unsafe) private static var _isInitialized = false
     nonisolated(unsafe) private static var _isEnabled = true
+    /// Whether the age signal lets analytics run (#554). Nil until it is known:
+    /// signals wait in `_waiting`, in memory only, and the SDK stays off.
+    nonisolated(unsafe) private static var _isAllowed: Bool?
+    nonisolated(unsafe) private static var _waiting: [(name: String, parameters: [String: String])] = []
+    private static let maxWaiting = 50
     /// True only while the SDK is running. When analytics is off, the SDK is
     /// never started, so no signal (not even a session-start) leaves the device.
     nonisolated(unsafe) private static var _sdkRunning = false
@@ -63,7 +68,8 @@ enum AnalyticsService {
     /// API, unlike `ProcessInfo.systemUptime`.
     nonisolated(unsafe) private static var _sdkStartedAt: ContinuousClock.Instant?
 
-    /// Reads the stored setting first; starts the SDK only when analytics is on.
+    /// Reads the stored setting first; starts the SDK only when analytics is on
+    /// and allowed.
     static func initialize() {
         lock.withLock {
             guard !_isInitialized else { return }
@@ -78,8 +84,22 @@ enum AnalyticsService {
         // Signal under the lock so a concurrent toggle-off can't terminate the
         // SDK between the enabled check and the send.
         lock.withLock {
-            guard _isEnabled, _sdkRunning else { return }
+            if _isAllowed == nil, _isEnabled, !isSuppressed {
+                _waiting = _waiting.suffix(maxWaiting - 1) + [(signal, parameters)]
+            }
+            guard _isAllowed == true, _isEnabled, _sdkRunning else { return }
             client.signal(signal, parameters: parameters)
+        }
+    }
+
+    /// The age signal's verdict for this launch: send what waited, or drop it.
+    static func setAllowed(_ allowed: Bool) {
+        initialize()
+        lock.withLock {
+            _isAllowed = allowed
+            startSDKIfNeeded()
+            if _sdkRunning { _waiting.forEach { client.signal($0.name, parameters: $0.parameters) } }
+            _waiting = []
         }
     }
 
@@ -90,6 +110,7 @@ enum AnalyticsService {
             if enabled {
                 startSDKIfNeeded()
             } else {
+                _waiting = []
                 stopSDKIfNeeded()
             }
         }
@@ -100,12 +121,15 @@ enum AnalyticsService {
     static func configureForTesting(
         client: AnalyticsClient,
         storedEnabled: @escaping () -> Bool,
+        allowed: Bool?,
         launchArguments: [String] = []
     ) {
         lock.withLock {
             self.client = client
             self.storedEnabled = storedEnabled
             isSuppressed = launchArguments.contains(CoreDataStack.uiTestingArgument)
+            _isAllowed = allowed
+            _waiting = []
             _isInitialized = false
             _isEnabled = true
             _sdkRunning = false
@@ -117,6 +141,8 @@ enum AnalyticsService {
         lock.withLock {
             client = TelemetryDeckClient()
             isSuppressed = ProcessInfo.processInfo.arguments.contains(CoreDataStack.uiTestingArgument)
+            _isAllowed = nil
+            _waiting = []
             storedEnabled = {
                 AppDependencies.shared.settingsRepository.fetch()?.analyticsEnabled ?? true
             }
@@ -131,7 +157,7 @@ enum AnalyticsService {
 
     // Caller must hold `lock`.
     private static func startSDKIfNeeded() {
-        guard _isEnabled, !isSuppressed, !_sdkRunning else { return }
+        guard _isAllowed == true, _isEnabled, !isSuppressed, !_sdkRunning else { return }
         client.initialize(appID: appID)
         _sdkRunning = true
         _sdkStartedAt = ContinuousClock.now
