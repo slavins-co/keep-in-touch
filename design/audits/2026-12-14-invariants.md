@@ -145,7 +145,7 @@ Source: `UseCases/ContactImportService.swift:69-189`, `Domain/ValueObjects/LastT
 - For each linked person it updates name, nickname and initials, fills a missing birthday, and clears `contactUnavailable`.
 - A missing contact sets `contactUnavailable = true`. Sync never deletes a person or clears `cnIdentifier`.
 - A failed or empty fetch while people are linked changes nothing.
-- Opening a person re-checks the link, and Relink stores a new `cnIdentifier`.
+- Opening a person re-checks the link, and Link to Contact stores a new `cnIdentifier`, unless another tracked person has that card (#571). Someone with no link gets the button too, except sample people.
 
 Source: `Utilities/Helpers/ContactsSyncService.swift:18-127`, `Utilities/Helpers/ContactsChangeObserver.swift:20-56`, `UI/ViewModels/HomeViewModel.swift:135-148`, `UI/ViewModels/PersonDetailViewModel.swift:129-179,423-431`.
 
