@@ -22,6 +22,13 @@ struct PaywallFooterContent: Equatable {
         case retry
     }
 
+    /// The license statement and terms link under the buy button, required
+    /// before a purchase (Cal. B&P 17500.6). KIT has no terms of its own, so
+    /// Apple's standard license governs.
+    static let licenseStatement = "Buying Pro gives you a license to use it."
+    static let licenseLinkTitle = "License terms"
+    static let licenseTermsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+
     /// Shown in the status slot when the price couldn't be loaded.
     static let loadFailedMessage = "Couldn't reach the App Store."
 
