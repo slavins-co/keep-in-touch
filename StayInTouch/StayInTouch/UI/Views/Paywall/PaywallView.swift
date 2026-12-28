@@ -55,13 +55,18 @@ struct PaywallView: View {
             .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close, action: close)
+                    Button(role: .close) { dismiss() }
                 }
             }
         }
         .onAppear {
             purchaseManager.paywallAppeared()
             AnalyticsService.track("pro.paywall_shown", parameters: ["source": source])
+        }
+        // Here, not on the close button, so a swipe down counts too (#604).
+        .onDisappear {
+            guard !purchaseManager.isPro else { return }
+            AnalyticsService.track("pro.paywall_dismissed", parameters: ["source": source])
         }
         .sensoryFeedback(.success, trigger: purchaseManager.isPro) { _, isPro in isPro }
         .onChange(of: purchaseManager.isPro) { _, isPro in
@@ -136,10 +141,6 @@ struct PaywallView: View {
         }
     }
 
-    private func close() {
-        AnalyticsService.track("pro.paywall_dismissed", parameters: ["source": source])
-        dismiss()
-    }
 }
 
 // MARK: - License line

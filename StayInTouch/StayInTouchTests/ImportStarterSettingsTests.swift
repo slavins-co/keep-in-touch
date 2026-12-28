@@ -86,6 +86,29 @@ final class ImportStarterSettingsTests: XCTestCase {
         return preview
     }
 
+    /// Into a store where one kind of save fails, as with no free storage.
+    private func importFile(
+        _ url: URL, people: PersonRepository, cadences: CadenceRepository, touches: TouchEventRepository
+    ) async throws -> ImportResult {
+        let sut = DataImportService(
+            personRepository: people, cadenceRepository: cadences,
+            groupRepository: groups, touchEventRepository: touches,
+            backgroundWorkScheduler: FixedScopeScheduler(scope: BackgroundRepositoryScope(
+                personRepository: people, cadenceRepository: cadences,
+                groupRepository: groups, touchEventRepository: touches
+            ))
+        )
+        let parsed = await sut.parseImportFile(url: url)
+        return await sut.executeImport(try XCTUnwrap(parsed))
+    }
+
+    private func exportOnePersonThenErase() throws -> URL {
+        let person = TestFactory.makePerson(name: "Sample Person", cadenceId: try cadence("Monthly").id)
+        try people.save(person)
+        try touches.save(TestFactory.makeTouchEvent(personId: person.id, at: Date(timeIntervalSinceNow: -86_400)))
+        return try exportThenErase()
+    }
+
     private func importCadences(_ cadences: [[String: Any]]) async throws {
         let file: [String: Any] = [
             "version": 3, "exportedAt": "2026-03-01T12:00:00Z", "groups": [Any](), "people": [Any](),
@@ -246,21 +269,40 @@ final class ImportStarterSettingsTests: XCTestCase {
         let failing = MockCadenceRepository()
         failing.cadences = cadences.fetchAll()
         failing.batchSaveError = CocoaError(.fileWriteOutOfSpace)
-        let sut = DataImportService(
-            personRepository: people, cadenceRepository: failing,
-            groupRepository: groups, touchEventRepository: touches,
-            backgroundWorkScheduler: FixedScopeScheduler(scope: BackgroundRepositoryScope(
-                personRepository: people, cadenceRepository: failing,
-                groupRepository: groups, touchEventRepository: touches
-            ))
-        )
 
-        let parsed = await sut.parseImportFile(url: url)
-        let result = await sut.executeImport(try XCTUnwrap(parsed))
+        let result = try await importFile(url, people: people, cadences: failing, touches: touches)
 
+        XCTAssertTrue(result.saveFailed)
         XCTAssertEqual(result.cadencesCreated, 0)
         XCTAssertEqual(result.groupsCreated, 1)
         XCTAssertEqual(try group("Work").colorHex, "#112233")
+    }
+
+    /// The import said "Import complete" with nobody saved (#575).
+    func testFailedPeopleSave_reportsNobody_andSavesNoHistory() async throws {
+        let url = try exportOnePersonThenErase()
+        let failing = MockPersonRepository()
+        failing.batchSaveError = CocoaError(.fileWriteOutOfSpace)
+
+        let result = try await importFile(url, people: failing, cadences: cadences, touches: touches)
+
+        XCTAssertTrue(result.saveFailed)
+        XCTAssertTrue(result.importedPeople.isEmpty)
+        XCTAssertEqual(result.totalPeople, 0)
+        XCTAssertTrue(touches.fetchAll(since: nil).isEmpty)
+    }
+
+    func testFailedHistorySave_isReported_andLeavesLastTouchAlone() async throws {
+        let url = try exportOnePersonThenErase()
+        let failing = MockTouchEventRepository()
+        failing.saveError = CocoaError(.fileWriteOutOfSpace)
+
+        let result = try await importFile(url, people: people, cadences: cadences, touches: failing)
+
+        XCTAssertTrue(result.saveFailed)
+        XCTAssertEqual(result.importedPeople.map(\.displayName), ["Sample Person"])
+        XCTAssertEqual(people.fetchAll().count, 1)
+        XCTAssertNil(people.fetchAll().first?.lastTouchAt, "Nothing in the history backs it")
     }
 
     func testDefaultWithValuesTheAppDoesNotAllow_isNotChosen() async throws {

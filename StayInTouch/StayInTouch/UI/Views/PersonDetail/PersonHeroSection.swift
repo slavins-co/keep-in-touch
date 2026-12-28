@@ -9,7 +9,7 @@ import SwiftUI
 /// detail): the shown name, "Friend. Bi-Weekly.", the full name (when a nickname is shown) and the birthday
 /// line on the leading edge, the cancelled stamp trailing (above the title
 /// at accessibility sizes); then the status headline and body, Resume when
-/// paused, and the contact-unavailable block.
+/// paused, and the contact-unavailable or not-linked block.
 struct PersonHeroSection: View {
     @ObservedObject var viewModel: PersonDetailViewModel
     var onBirthdayEdit: () -> Void
@@ -38,6 +38,8 @@ struct PersonHeroSection: View {
             )
             if viewModel.person.contactUnavailable {
                 PersonUnavailableBlock(onLinkContact: onLinkContact, onRemove: onRemoveConfirm)
+            } else if viewModel.needsContactLink {
+                PersonUnlinkedBlock(onLinkContact: onLinkContact)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

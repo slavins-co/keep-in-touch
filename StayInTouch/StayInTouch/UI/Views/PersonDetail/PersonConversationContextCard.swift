@@ -24,16 +24,10 @@ struct PersonConversationContextCard: View {
         })
     }
 
-    /// What the field should hold after an edit. `loaded` is the text the
-    /// field opened with: it must stay fixed while editing, because autosave
-    /// shrinks the stored note as the user deletes. Older notes can be longer
-    /// than the limit, and no edit may cut their text, so over the limit only
-    /// the end of what was just appended is trimmed; anything else is refused
-    /// (a prefix would push the tail off).
+    /// `loaded` must stay fixed while editing, because autosave shrinks the
+    /// stored note as the user deletes.
     static func normalizedEdit(_ newValue: String, previous: String, loaded: String) -> String {
-        let limit = max(maxLength, loaded.count)
-        guard newValue != loaded, newValue.count > limit else { return newValue }
-        return newValue.hasPrefix(previous) ? String(newValue.prefix(limit)) : previous
+        TouchNotes.normalizedEdit(newValue, previous: previous, loaded: loaded, limit: maxLength)
     }
 
     /// Saves only real changes, so loading the stored text into the field

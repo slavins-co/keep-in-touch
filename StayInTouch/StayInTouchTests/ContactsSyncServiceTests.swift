@@ -80,6 +80,20 @@ final class ContactsSyncServiceTests: XCTestCase {
         XCTAssertEqual(flags(), ["Present": false, "Gone": true])
     }
 
+    /// Someone linked by hand to a card with only a phone number keeps the
+    /// name the app had, instead of turning blank.
+    func testCardWithoutAName_keepsTheNameInTheApp() async throws {
+        try repo.save(makePerson(name: "Sample One", cnIdentifier: "cn-1", unavailable: true))
+
+        await ContactsSyncService.syncExistingContacts(
+            isAuthorized: true,
+            fetch: { [ContactSummary(identifier: "cn-1", displayName: "", initials: "")] },
+            context: context
+        )
+
+        XCTAssertEqual(flags(), ["Sample One": false])
+    }
+
     /// "Erase all data" waits for a sync, so it must report itself (#536).
     @MainActor
     func testSyncReportsItselfWhileItRuns() async throws {

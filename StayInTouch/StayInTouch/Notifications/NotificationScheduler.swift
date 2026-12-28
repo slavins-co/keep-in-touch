@@ -316,7 +316,8 @@ final class NotificationScheduler {
                         AppLogger.logError(
                             error,
                             category: AppLogger.notifications,
-                            context: "NotificationScheduler.addAll(\(identifier))"
+                            context: "NotificationScheduler.addAll",
+                            privateDetail: identifier
                         )
                     }
                 }

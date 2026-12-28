@@ -17,7 +17,7 @@ Source: `UseCases/BulkLogTouchUseCase.swift:244-256`; callers `UI/ViewModels/Per
 
 **I2. Logging a touch.** A touch records:
 - a method from exactly six: Text, Call, IRL (shown as "In person"), Email, FaceTime, Other;
-- optional notes, capped at 500 characters in the UI;
+- optional notes, capped at 500 characters in the UI. A longer note from a shortcut or a file stays whole when it is edited (#580);
 - a date of today or earlier (no future dates);
 - an optional time of day: Morning, Afternoon or Evening.
 
@@ -25,9 +25,9 @@ The single-log sheet defaults to Text and today; the bulk sheet defaults to IRL.
 Source: `Domain/ValueObjects/TouchMethod.swift:10-24`, `Domain/ValueObjects/TimeOfDay.swift:10-22`, `UI/Views/PersonDetail/LogTouchModal.swift:13-16,29,44-53`, `UI/Views/Bulk/BulkLogTouchModal.swift:75,86,105-111`, `UI/Views/PersonDetail/TouchEditorForm.swift:25`, `UI/Views/MainTabView.swift:189,381-393`, `UI/Views/Home/HomeView.swift:388-395`.
 
 **I3. Editing and deleting touches.**
-- Editing can change method, notes and time of day, never the date. If the edited event is the newest in history, the headline method and notes follow.
-- Deleting needs a confirmation ("This can't be undone"). Afterwards the headline is recomputed from the remaining events: the newest wins, or all three fields go to nil.
-- A delete never restores a snooze or a custom due date.
+- Editing can change method, notes and time of day, never the date. If the edited event has the latest date and time, the headline method and notes follow (#582).
+- Deleting needs a confirmation ("This can't be undone"). Afterwards the headline is recomputed from the remaining events: the newest wins, or all three fields go to nil. When the deleted event isn't the one that set `lastTouchAt`, `lastTouchAt` stays, so a fresh start survives (#576); the method and notes still go if they were the deleted event's.
+- A delete never restores a snooze or a custom due date. Undo (I4) and "Forgot someone?" (I7) do.
 - History is ordered by calendar day (newest first), then time of day (Evening, Afternoon, Morning, none).
 
 Source: `UI/ViewModels/PersonDetailViewModel.swift:382-421,647-655`, `UseCases/BulkLogTouchUseCase.swift:269-282`, `UI/Views/PersonDetail/EditTouchModal.swift:22`, `UI/Views/PersonDetail/PersonDetailView.swift:351-353,365`.
@@ -35,7 +35,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:382-421,647-655`, `UseCases/B
 **I4. Quick actions log automatically, with Undo.**
 - Message, Call, FaceTime and Email open the system URL. Only when iOS accepts the URL does the app log a touch, dated now.
 - Method mapping: Call → Call, FaceTime → FaceTime, Email → Email, and iMessage, WhatsApp or Signal → Text.
-- The log arms an Undo that deletes exactly that touch.
+- The log arms an Undo that deletes exactly that touch and puts back the last touch, snooze and custom due date it replaced; a snooze or date chosen since wins (#576).
 - Several numbers or addresses bring up a picker.
 - An explicitly chosen messenger is remembered (iMessage is stored as nil). A remembered messenger that fails to open resets to iMessage.
 - Quick actions are disabled while the contact is unavailable.
@@ -62,8 +62,8 @@ Source: `UI/Views/MainTabView.swift:215-237`, `UseCases/BulkLogTouchUseCase.swif
 
 **I7. "Forgot someone?" edits the batch rather than adding to it.**
 - After a bulk commit, the toast offers "Forgot someone?". It re-enters select mode with the final people pre-selected and the form pre-filled.
-- The next commit deletes every event from the prior pass and writes fresh events for the final selection. It then recomputes the headline for everyone in prior ∪ final, without touching snooze or due date.
-- A failed write restores the deleted events from a snapshot.
+- The next commit deletes every event from the prior pass and writes fresh events for the final selection. Everyone in the prior pass first goes back to how they were before it, snooze and due date included. The final selection is then logged as in I1, so someone added loses their snooze and due date like anyone else (#576). A snooze or date chosen since the prior pass stays.
+- A failed write, of the events or of the people, restores the deleted events from a snapshot.
 - Leaving select mode by any route drops the batch context.
 - Recent groups store the final set, not the union.
 
@@ -71,7 +71,7 @@ Source: `UI/Views/MainTabView.swift:215-237`, `UseCases/BulkLogTouchUseCase.swif
 Source: `UI/Views/MainTabView.swift:71-79,273-394`, `UseCases/BulkLogTouchUseCase.swift:141-233`.
 
 **I8. Each person has exactly one cadence.**
-- A cadence is `frequencyDays` (1-365) plus `warningDays` (0 to frequency − 1).
+- A cadence is `frequencyDays` (1-365) plus `warningDays` (0 to frequency − 1). Shortening the frequency in its form lowers the warning to fit (#594).
 - The seeded defaults are Weekly 7/2, Bi-Weekly 14/3, Monthly 30/5 and Quarterly 90/10.
 - Moving a person to a different cadence resets `cadenceAddedAt` to now. Re-assigning the same cadence only fills a missing anchor.
 
@@ -82,11 +82,12 @@ Source: `Data/CoreData/DefaultDataSeeder.swift:46-67`, `UI/Views/Settings/Cadenc
 - A cadence marked `isDefault` cannot be deleted.
 - Deleting a cadence first moves its people to the default cadence (or to the first remaining one) and resets their `cadenceAddedAt`.
 - "Make default" clears `isDefault` on every other cadence.
+- Saving or deleting one updates Home, the reminders and the widgets right away. If its people can't be moved, it isn't deleted (#579).
 
 Source: `UI/ViewModels/ManageCadencesViewModel.swift:51-100`, `UI/Views/Settings/ManageCadencesView.swift:49-57,73-80`.
 
 **I10. Groups (labels) are many-to-many.**
-- Groups are seeded as Work, Family, Friend and Mentor.
+- Groups are seeded as Work, Family, Friend and Mentor, only when there are no frequencies either: a new install, or after "Erase all data". Deleted ones stay deleted (#589).
 - Deleting a group first removes its id from every person, then deletes it.
 - Groups drive the Home group filter and the Home search.
 
@@ -103,9 +104,9 @@ Source: `UI/Views/PersonDetail/PersonSettingsSection.swift:131-138,202-231`, `UI
 - Pausing is Pro; resuming is free.
 - Paused people are left out of Home, reminder notifications, widgets and the Overdue/Due-Soon intents.
 - They still count toward the free cap and still appear in the Contacts tab as "Paused".
-- Resuming asks "When did you last connect?" with Today, Pick Date or Skip. Today and Pick Date write a touch (method Other, notes "Resumed tracking") and set the headline directly, bypassing newest-wins.
+- Resuming asks "When did you last connect?" with Today, Pick Date or Skip. Today and Pick Date write a touch (method Other, notes "Resumed tracking") and set the headline directly, bypassing newest-wins. Resume on the person's page and in Settings > Paused do the same (#577). An answer at least as recent as the last touch also clears the snooze and custom due date.
 
-Source: `UI/ViewModels/PersonDetailViewModel.swift:210-217,294-322`, `UI/Views/PersonDetail/PersonDetailView.swift:346-350,364,391-392`, `UseCases/PersonStatusService.swift:66`, `UI/Views/Home/ContactRowStatus.swift:34-36`, `Shared/ProConfig.swift:16-20`.
+Source: `UI/ViewModels/PersonDetailViewModel.swift:210-217,294-322`, `UI/Views/PersonDetail/PersonDetailView.swift:346-350,364,391-392`, `UI/ViewModels/PausedContactsViewModel.swift`, `UseCases/ResumeTracking.swift`, `UseCases/PersonStatusService.swift:66`, `UI/Views/Home/ContactRowStatus.swift:34-36`, `Shared/ProConfig.swift:16-20`.
 
 **I13. Custom due date.**
 - Setting one is Pro, with a date of today or later. Clearing is free.
@@ -115,7 +116,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:210-217,294-322`, `UI/Views/P
 Source: `Shared/FrequencyCalculator.swift:119-127`, `UI/ViewModels/PersonDetailViewModel.swift:272-283`, `UI/Views/PersonDetail/PersonDetailView.swift:330-331,389-390`.
 
 **I14. Birthdays.**
-- A birthday set in the app overrides the one in Contacts. Contacts sync fills `Person.birthday` only when it is nil.
+- A birthday set in the app overrides the one in Contacts. Contacts sync fills `Person.birthday` only when it is nil. The editor offers "Use Contacts birthday" when the two differ, "Remove birthday" when Contacts has none, and neither when there is nothing to clear (#581).
 - Each person has a birthday-notification toggle (default on).
 - A Feb 29 birthday is observed on Feb 28 in non-leap years.
 
@@ -124,6 +125,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:181-201`, `Utilities/Helpers/
 **I15. Adding people from Contacts.**
 - Entry points: onboarding, Settings "Add from Contacts", the Home empty state, and the Contacts tab empty state (#458).
 - A contact that is already imported (same `cnIdentifier`) never becomes a second person.
+- A contact with no name isn't offered (#574).
 - Each new person gets a cadence (onboarding preselects Monthly; otherwise the default cadence) and a "last talked" seed:
 
   | Seed | Recorded as |
@@ -137,6 +139,7 @@ Source: `UI/ViewModels/PersonDetailViewModel.swift:181-201`, `Utilities/Helpers/
 
 - A seed writes a touch with method Other at that date.
 - "Can't remember" people get first due dates spread across one cadence period starting tomorrow, so nobody is overdue on day 0.
+- If nobody could be saved, "Couldn't save changes. Please try again." shows; the "Imported N contacts" toast, the "Last synced" date and the list stay as they were (#575).
 
 Source: `UseCases/ContactImportService.swift:69-189`, `Domain/ValueObjects/LastTouchOption.swift:8-32`, `UI/ViewModels/OnboardingViewModel.swift:467-473`.
 
@@ -145,7 +148,7 @@ Source: `UseCases/ContactImportService.swift:69-189`, `Domain/ValueObjects/LastT
 - For each linked person it updates name, nickname and initials, fills a missing birthday, and clears `contactUnavailable`.
 - A missing contact sets `contactUnavailable = true`. Sync never deletes a person or clears `cnIdentifier`.
 - A failed or empty fetch while people are linked changes nothing.
-- Opening a person re-checks the link, and Relink stores a new `cnIdentifier`.
+- Opening a person re-checks the link, and Link to Contact stores a new `cnIdentifier`, unless another tracked person has that card (#571). Someone with no link gets the button too, except sample people.
 
 Source: `Utilities/Helpers/ContactsSyncService.swift:18-127`, `Utilities/Helpers/ContactsChangeObserver.swift:20-56`, `UI/ViewModels/HomeViewModel.swift:135-148`, `UI/ViewModels/PersonDetailViewModel.swift:129-179,423-431`.
 
@@ -156,9 +159,9 @@ Source: `Utilities/Helpers/ContactsSyncService.swift:18-127`, `Utilities/Helpers
 Source: `UseCases/PersonRemovalUseCase.swift:15-28`, `Data/CoreData/Repositories/CoreDataPersonRemovalStore.swift:21-85`, `UI/Views/PersonDetail/PersonDetailView.swift:355,366,604-628`. [UI-ADJACENT]
 
 **I18. Search and filter.**
-- Home search is debounced 300 ms and capped at 100 characters. It matches display name, nickname or any group name (case-insensitive contains).
-- Home filters by one frequency and/or one group. "Clear filters" resets both.
-- Contacts tab search matches name and nickname only. That list is alphabetical with A-Z sections ("#" for non-letters) and includes paused people.
+- Home search is debounced 300 ms (clearing it applies at once, #593) and capped at 100 characters. It matches display name, nickname or any group name (case-insensitive contains).
+- Home filters by one frequency and/or one group. "Clear filters" resets both, and a filter goes when its group or frequency is deleted (#579).
+- Contacts tab search matches name and nickname only. That list is alphabetical with A-Z sections (accents ignored, "#" for non-letters and last) and includes paused people.
 
 Source: `UI/ViewModels/HomeViewModel.swift:120-133,174-207`, `UI/Views/Home/HomeView.swift:36,113-118,337-367`, `UI/ViewModels/ContactsListViewModel.swift:69-95`.
 
@@ -167,7 +170,7 @@ Source: `UI/ViewModels/HomeViewModel.swift:120-133,174-207`, `UI/Views/Home/Home
   - the overdue share is at least 80%, 70% or 60% (for fewer than 10, fewer than 20, or 20+ people), or
   - the app hasn't been opened for 14 days or more.
 - A dismissal holds the prompt off for 30 days.
-- Accepting, or "reset all frequencies" in Settings, sets `lastTouchAt` = now for every tracked person, paused included, without writing touch events.
+- Accepting, or "reset all frequencies" in Settings, sets `lastTouchAt` = now for every tracked person, paused included, without writing touch events. It clears a custom due date of today or earlier and keeps a later one (#576).
 
 Source: `UseCases/FreshStartDetector.swift:39-85`, `UI/ViewModels/HomeViewModel.swift:309-349`, `UI/ViewModels/SettingsViewModel.swift:327-352`.
 
@@ -182,11 +185,13 @@ Source: `UI/ViewModels/SettingsViewModel.swift:257-261,293-304`, `Data/CoreData/
 - Export writes JSON version 3 (cadences, groups, and people with everything they have, including touch events), or two CSVs (contacts, history). What stays out of the JSON, and why: `tasks/plans/2026-12-23-546-spec.md` (#546).
 - JSON import:
   - merges cadences and groups by name; on a match the file's settings win only if the app's one was never edited (`modifiedAt == createdAt`), and a default chosen in the file comes back only if none was chosen here (#547);
-  - gives new people fresh UUIDs, and matches existing people only by internal UUID or the user's resolution;
+  - gives new people fresh UUIDs, and matches each existing person to one entry in the file at most: by internal UUID, then as someone an earlier import restored (same name and creation date), then by a Contacts card or name only they have, or the user's resolution; afterwards links a new person to the one Contacts card with their name only when nobody else has it or matches it (#567);
   - never trusts a `cnIdentifier` from the file;
-  - de-duplicates events by person + day + method + notes, with fresh event UUIDs;
+  - skips events the app already has, by person + day + method + notes, one for one, so two of a kind on one day both come back (#566), and never adds a second copy of one without a note that was edited here since; the rest get fresh event UUIDs;
   - for someone already in the app, never clears a value, keeps the newer last contact, and fills in notes, snooze, due date and reminder settings only where they are empty (#546);
-  - still reads the legacy keys `groupId`, `groupName`, `tagIds` and `tagNames`.
+  - still reads the legacy keys `groupId`, `groupName`, `tagIds` and `tagNames`;
+  - counts only what was saved, and after any failed save shows "Import failed", never "Import complete" or the success toast and haptic; without the people it saves no history (#575).
+- An export that can't be written in full (both files, for CSV) shows an error toast and no share sheet, and leaves no file behind (#575).
 
 Source: `UseCases/DataExportService.swift:31-139`, `UseCases/ExportModels.swift:127-176`, `UseCases/DataImportService.swift:23-28,107-114,309-460`, `UI/Views/Settings/DataSettingsView.swift:166-174`.
 
@@ -195,6 +200,7 @@ Source: `UseCases/DataExportService.swift:31-139`, `UseCases/ExportModels.swift:
 - Denying Contacts access leads to a "Contacts required" path that can still finish with zero people, or with sample data. Limited Contacts access counts as access.
 - Granted notifications turn on `notificationsEnabled`.
 - Every way to the notifications step first asks about anonymous usage stats, once: two equal answers, nothing pre-selected, and neither holds up onboarding (#570).
+- Quitting after the picked people are saved but before finishing reopens onboarding at the notifications step, or at the usage stats question if it hasn't been answered (#587). Sample people don't count.
 
 [UI-ADJACENT]
 Source: `UI/ViewModels/OnboardingViewModel.swift:255-321,420-440,511-518,551-573`, `UI/Views/ContentView.swift:20-28`.
@@ -302,9 +308,10 @@ Source: `Domain/Entities/AppSettings.swift:11`, `Data/CoreData/DefaultDataSeeder
 - the free-cap count;
 - widget people, counts and birthdays;
 - the App Group birthday cache;
-- fresh-start math.
+- fresh-start math;
+- exports, JSON and CSV (#573; before, they were included and an import made them real).
 
-They do appear in Home and Contacts, and they are scheduled for notifications and included in export. [CHECK: sample people can trigger real reminders.]
+They do appear in Home and Contacts, and they are scheduled for notifications. [CHECK: sample people can trigger real reminders.]
 Source: `Data/CoreData/Repositories/CoreDataPersonRepository.swift:175-181`, `Shared/WidgetDataProvider.swift:399-442`, `UseCases/BirthdayCacheRefresher.swift:49`, `UI/ViewModels/HomeViewModel.swift:331-332`, `Notifications/NotificationScheduler.swift:247`.
 
 **I34. Phone numbers and emails are never stored.** They are not on Person, not in export, not in `PersonAppEntity` and not in the App Group. They are read from Contacts by `cnIdentifier` each time a detail screen opens.
@@ -380,7 +387,7 @@ Source: `Notifications/NotificationScheduler.swift:108-127`, `App/AppDelegate.sw
   - Contact: required
   - Method: default Text
   - Notes: optional, trimmed (blank → nil)
-  - Date: optional, defaults to now
+  - Date: optional, defaults to now. A later day is refused and asked for again; a later time today counts as now (#578)
 - Runs without opening the app and requires the device to be unlocked.
 - Same newest-wins rule as I1.
 - Replies "Logged \<phrase\> with \<name\>."

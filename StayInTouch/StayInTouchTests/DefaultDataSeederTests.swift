@@ -31,4 +31,29 @@ final class DefaultDataSeederTests: XCTestCase {
         XCTAssertNotNil(settings)
         XCTAssertEqual(settings?.id, AppSettings.singletonId)
     }
+
+    /// Seeding runs at every launch, and an emptied list looked like a new
+    /// install (#589).
+    func testDeletedStarterGroups_stayDeletedAtTheNextLaunch() throws {
+        let context = CoreDataTestStack().container.viewContext
+        try DefaultDataSeeder(context: context).seedIfNeeded()
+        let groups = CoreDataGroupRepository(context: context)
+        for group in groups.fetchAll() { try groups.delete(id: group.id) }
+
+        try DefaultDataSeeder(context: context).seedIfNeeded()
+
+        XCTAssertEqual(groups.fetchAll().map(\.name), [])
+    }
+
+    /// The first launch couldn't save the starters, but a later settings
+    /// change did save.
+    func testAStoreWithOnlySettings_getsAllTheStarters() throws {
+        let context = CoreDataTestStack().container.viewContext
+        try CoreDataAppSettingsRepository(context: context).save(AppSettingsDefaults.defaultSettings())
+
+        try DefaultDataSeeder(context: context).seedIfNeeded()
+
+        XCTAssertEqual(CoreDataCadenceRepository(context: context).fetchAll().count, 4)
+        XCTAssertEqual(CoreDataGroupRepository(context: context).fetchAll().count, 4)
+    }
 }
