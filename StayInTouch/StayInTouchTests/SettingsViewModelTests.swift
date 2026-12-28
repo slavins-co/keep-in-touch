@@ -1058,6 +1058,27 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
         }
     }
 
+    /// Off again before iOS has answered: the last tap wins.
+    func testReminderTurnedOnAndOffBeforeTheAnswer_staysOff() async {
+        let toggles: [(String, @MainActor (SettingsViewModel, Bool) async -> Void, KeyPath<AppSettings, Bool>)] = [
+            ("daily", { await $0.setNotificationsEnabled($1) }, \.notificationsEnabled),
+            ("digest", { await $0.setDigestEnabled($1) }, \.digestEnabled),
+            ("birthdays", { await $0.setBirthdayNotificationsEnabled($1) }, \.birthdayNotificationsEnabled),
+        ]
+        for (name, set, field) in toggles {
+            for allowed in [true, false] {
+                center.status = .notDetermined
+                center.grantOnRequest = allowed
+                let settings = sut!
+                center.duringRequest = { await set(settings, false) }
+
+                await set(settings, true)
+
+                XCTAssertFalse(settings.settings[keyPath: field], "\(name), allowed \(allowed)")
+            }
+        }
+    }
+
     func testEnsureAuthorizedRequestsWhenNotDetermined() async {
         center.status = .notDetermined
         center.grantOnRequest = true

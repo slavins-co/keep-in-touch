@@ -435,8 +435,9 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
             self.settings = share && saved == nil ? previous : settings
             savedYes = share && saved != nil
         }
-        // Even when the settings can't be read: a no still counts (#570).
-        AnalyticsService.updateEnabled(savedYes)
+        // When the settings can't be read a no still counts, but a yes says
+        // nothing: it isn't stored, and an earlier yes must not become a no.
+        if settings != nil || !share { AnalyticsService.updateEnabled(savedYes) }
         pushAndNavigate(to: .notificationsPermission)
     }
 
