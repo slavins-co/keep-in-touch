@@ -161,9 +161,9 @@ struct Mailbox<Mail: View>: View {
         ZStack(alignment: .topTrailing) {
             Rectangle().fill(Tone.stock)
             Triangle(down: true).stroke(Tone.ink.opacity(0.18), lineWidth: 4).frame(height: 230)
-            Stamp(initials: initials, color: color, width: 104).padding(20)
+            Stamp(initials: initials, color: color, width: 150).padding(24)
         }
-        .frame(width: 560, height: 420)
+        .frame(width: 620, height: 450)
         .lying(0.5)
         .rotationEffect(.degrees(angle))
         .at(x, y)
@@ -174,26 +174,25 @@ struct Mailbox<Mail: View>: View {
             Ellipse().fill(Tone.deepInk).frame(width: 2100, height: 720).at(660, 2900)
             // The post, then the flag on its arm.
             Rectangle().fill(LinearGradient(colors: [Color(hex: "C9A27A"), Color(hex: "9C7750")], startPoint: .leading, endPoint: .trailing))
-                .frame(width: 210, height: 640).at(660, 2560)
+                .frame(width: 210, height: 640).at(600, 2560)
             UnevenRoundedRectangle(bottomTrailingRadius: 14, topTrailingRadius: 14).fill(Color(hex: "D9705C"))
-                .frame(width: 190, height: 130).at(1215, 905)
-            RoundedRectangle(cornerRadius: 10).fill(Color(hex: "B95442")).frame(width: 34, height: 560).at(1118, 1120)
-            Circle().fill(shade).frame(width: 62, height: 62).at(1118, 1370)
+                .frame(width: 160, height: 120).at(1165, 900)
+            RoundedRectangle(cornerRadius: 10).fill(Color(hex: "B95442")).frame(width: 34, height: 560).at(1090, 1120)
+            Circle().fill(shade).frame(width: 62, height: 62).at(1090, 1370)
             // The box: shell, rim, inside.
-            arch(960, 1290).fill(steel).frame(width: 960, height: 1290).lying(1.2).at(640, 1455)
-            arch(860, 1200).fill(shade).frame(width: 860, height: 1200).at(640, 1470)
-            arch(820, 1170).fill(dark).frame(width: 820, height: 1170).at(640, 1475)
+            arch(960, 1290).fill(steel).frame(width: 960, height: 1290).lying(1.2).at(600, 1455)
+            arch(860, 1200).fill(shade).frame(width: 860, height: 1200).at(600, 1470)
+            arch(820, 1170).fill(dark).frame(width: 820, height: 1170).at(600, 1475)
             ZStack {
-                letter("teal", "GA", 560, 1330, -9)
-                letter("amber", "AB", 760, 1420, 7)
-                letter("sky", "LC", 610, 1560, -4)
+                letter("teal", "GA", 720, 1360, 8)
+                letter("coral", "SC", 590, 1530, -5)
             }
-            .mask(arch(820, 1170).frame(width: 820, height: 1170).at(640, 1475))
+            .mask(arch(820, 1170).frame(width: 820, height: 1170).at(600, 1475))
             // The door, folded down toward you.
             UnevenRoundedRectangle(bottomLeadingRadius: 300, bottomTrailingRadius: 300).fill(steel)
                 .overlay { UnevenRoundedRectangle(bottomLeadingRadius: 270, bottomTrailingRadius: 270).stroke(shade, lineWidth: 7).padding(30) }
-                .frame(width: 980, height: 330).lying(0.9).at(640, 2245)
-            RoundedRectangle(cornerRadius: 12).fill(shade).frame(width: 960, height: 26).at(640, 2086)
+                .frame(width: 980, height: 330).lying(0.9).at(600, 2245)
+            RoundedRectangle(cornerRadius: 12).fill(shade).frame(width: 960, height: 26).at(600, 2086)
             mail
         }
     }
@@ -230,27 +229,35 @@ struct Mix: Identifiable {
     ]
 }
 
-/// One small stamp for every hello, sorted by how it was said.
+/// The sample people and how often each was reached in 90 days, by the same
+/// sum as `StoreScreenshotSeeder.routineHistory`.
+enum Friends {
+    private static let colors = ["coral", "teal", "sky", "rose", "lilac", "pink", "amber", "green"]
+    private static let people: [(String, Int, Int)] = [
+        ("SC", 0, 0), ("GA", 26, 30), ("LC", 7, 7), ("ER", 14, 13), ("MN", 26, 27), ("JN", 14, 10), ("AB", 7, 2),
+        ("LR", 14, 8), ("EL", 14, 6), ("NP", 14, 4), ("LG", 14, 2), ("AS", 7, 1), ("CK", 7, 1), ("HB", 26, 21),
+        ("LC", 26, 18), ("JA", 26, 15), ("SK", 26, 12), ("ML", 26, 9), ("OT", 26, 6), ("EW", 26, 3), ("PH", 80, 70),
+        ("AH", 80, 61), ("IM", 80, 40), ("BW", 80, 33), ("HY", 80, 22), ("CM", 80, 12),
+    ]
+    /// One entry per hello, in the order they happened, newest first.
+    static let hellos: [(initials: String, color: String)] = people.enumerated().flatMap { index, person in
+        let days = person.1 == 0 ? [14, 31, 46, 60, 75] : Array(stride(from: person.2, through: 89, by: person.1))
+        return days.map { (day: $0, initials: person.0, color: colors[index % colors.count], index: index) }
+    }
+    .sorted { ($0.day, $0.index) < ($1.day, $1.index) }
+    .map { ($0.initials, $0.color) }
+}
+
+/// One stamp for every hello in the last 90 days: whose it was.
 struct HelloSheet: View {
     var body: some View {
-        let hellos = Mix.all.flatMap { mix in Array(repeating: mix, count: mix.count) }
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
             ForEach(0..<10, id: \.self) { row in
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     ForEach(0..<13, id: \.self) { column in
                         let index = row * 13 + column
-                        if index < hellos.count {
-                            ZStack {
-                                PerforatedEdge(notchRadius: 5.5, pitch: 14.4).fill(Tone.stock)
-                                Image(systemName: hellos[index].symbol)
-                                    .font(.system(size: 36, weight: .semibold))
-                                    .foregroundStyle(Tone.initials(hellos[index].color))
-                                    .frame(width: 68, height: 82)
-                                    .background(Tone.field(hellos[index].color))
-                            }
-                            .frame(width: 86, height: 100)
-                        } else {
-                            Color.clear.frame(width: 86, height: 100)
+                        if index < Friends.hellos.count {
+                            Stamp(initials: Friends.hellos[index].initials, color: Friends.hellos[index].color, width: 87)
                         }
                     }
                 }
@@ -262,30 +269,60 @@ struct HelloSheet: View {
 /// The app's own breakdown, which the drawing above it pictures.
 struct MixCard: View {
     var body: some View {
-        Cut("07-mix", 28, 1516, 1264, 1096, scale: 0.80)
+        Cut("07-mix", 28, 1494, 1264, 1118, scale: 0.76)
             .clipShape(.rect(cornerRadius: 40, style: .continuous)).lying(1.2)
     }
 }
 
-/// Mail in five piles, as high as the share of hellos each stands for.
+/// Mail in five piles, as high as the share of hellos each stands for. The
+/// top letter of each is addressed to one of the sample people.
 struct MailPiles: View {
+    private let friends = [("SC", "coral"), ("GA", "teal"), ("MN", "lilac"), ("JN", "pink"), ("NP", "teal")]
+
     var body: some View {
-        HStack(alignment: .bottom, spacing: 22) {
-            ForEach(Mix.all) { mix in
-                VStack(spacing: 20) {
-                    VStack(spacing: 3) {
-                        ForEach(0..<max(1, Int((Double(mix.percent) / 1.5).rounded())), id: \.self) { i in
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(i.isMultiple(of: 3) ? Tone.stock : Tone.field(mix.color))
-                                .frame(width: 206, height: 27)
-                                .shadow(color: .black.opacity(0.25), radius: 2, y: 2)
-                                .offset(x: CGFloat([0, 7, -5, 3, -8, 5, -2][i % 7]))
-                        }
-                    }
+        HStack(alignment: .bottom, spacing: 16) {
+            ForEach(Array(Mix.all.enumerated()), id: \.element.id) { index, mix in
+                VStack(spacing: 18) {
+                    Text("\(mix.percent)%").font(.newYork(70)).foregroundStyle(.white)
+                    pile(mix, friend: friends[index])
                     Text(mix.method).font(.system(size: 44, weight: .semibold)).foregroundStyle(Tone.field(mix.color)).fixedSize()
                 }
-                .frame(width: 222)
+                .frame(width: 228)
             }
+        }
+    }
+
+    private func pile(_ mix: Mix, friend: (String, String)) -> some View {
+        let count = max(1, Int((Double(mix.percent) / 2.5).rounded()))
+        return ZStack(alignment: .bottom) {
+            ForEach(0..<count, id: \.self) { i in
+                ZStack {
+                    Rectangle().fill(Tone.field(mix.color))
+                    Triangle(down: true).stroke(Tone.initials(mix.color).opacity(0.35), lineWidth: 3).frame(height: 76).frame(maxHeight: .infinity, alignment: .top)
+                    if i == count - 1 {
+                        Stamp(initials: friend.0, color: friend.1, width: 62).offset(x: 66, y: 22)
+                    }
+                }
+                .frame(width: 216, height: 144)
+                .shadow(color: .black.opacity(0.35), radius: 5, y: -2)
+                .rotationEffect(.degrees([0.8, -1.2, 0.4, 1.4, -0.6][i % 5]))
+                .offset(x: CGFloat([0, 5, -4, 3, -5][i % 5]), y: -CGFloat(count - 1 - i) * 46)
+            }
+        }
+        .frame(width: 228, height: 144 + CGFloat(count - 1) * 46, alignment: .bottom)
+    }
+}
+
+/// Where a finger goes, and in what order.
+struct Tap: View {
+    let number: Int
+    var body: some View {
+        ZStack {
+            Circle().fill(Tone.initials("teal").opacity(0.16)).frame(width: 210, height: 210)
+            Circle().stroke(Tone.initials("teal"), lineWidth: 9).frame(width: 210, height: 210)
+            Text("\(number)").font(.newYork(60)).foregroundStyle(.white)
+                .frame(width: 88, height: 88).background(Tone.initials("teal"), in: .circle)
+                .offset(x: -96, y: -58)
         }
     }
 }
@@ -329,7 +366,7 @@ struct NamedWidget: View {
     AnyView(ZStack {
         Tone.ink
         AddressBook {
-            Cut("03-picker", 0, 560, 1320, 2012, scale: 0.90).offset(x: -20)
+            Cut("03-picker", 0, 536, 1320, 2036, scale: 0.88).offset(x: -14)
         }
         .at(660, 2138)
         Headline(text: caption, size: size).headlinePlace()
@@ -347,36 +384,44 @@ struct NamedWidget: View {
         Cut("02-person", 0, 1610, 1320, 910, scale: 0.90).lying(1.1).rotationEffect(.degrees(1)).at(660, 1370)
         onField("coral", "Pick up\nright where\nyou left off", size: 184)
     })),
-    ("03-people", people("No account.\nNo sign-in.\nJust your people.", size: 156)),
+    ("03-people", people("No account.\nNo sign-in.\nJust your people.", size: 150)),
     ("04-log", AnyView(ZStack {
         Tone.field("teal")
-        Cut("04-log", 0, 196, 1320, 1856, scale: 0.92)
-            .clipShape(.rect(cornerRadius: 115, style: .continuous)).lying(1.1).at(660, 1470)
-        // What logging leaves behind: the same person's page, a moment later.
-        Cut("04-logged", 40, 440, 1250, 860, scale: 0.62)
-            .clipShape(.rect(cornerRadius: 34, style: .continuous)).lying(1.2)
-            .rotationEffect(.degrees(-2)).at(850, 2500)
+        Cut("04-log", 0, 196, 1320, 1330, scale: 0.94)
+            .clipShape(.rect(cornerRadius: 115, style: .continuous)).lying(1.1).at(660, 1395)
+        Tap(number: 1).at(481, 1484)
+        Tap(number: 2).at(1096, 892)
+        // What logging leaves behind, from the same person's page.
+        Cut("04-logged", 40, 1060, 1180, 220, scale: 0.94).padding(.vertical, 34).padding(.leading, 30)
+            .background(Tone.paper).lying(0.9).at(660, 2440)
+        Cancelled(initials: "SC", color: "coral", method: "CALL", date: Day.ago(0), width: 170).at(1125, 2340)
         onField("teal", "Log a hello\nin two taps", size: 184)
     })),
     ("05-reminder", AnyView(ZStack {
         Tone.ink
-        Phone(name: "05-lock", width: 1130).at(660, 1960)
+        Mailbox {
+            Cut("05-reminder", 24, 177, 1272, 224).clipShape(.rect(cornerRadius: 96, style: .continuous)).lying(1.4).at(660, 1890)
+        }
         Headline(text: "A nudge when\nit’s time", size: 184).headlinePlace()
     })),
     ("06-widgets", AnyView(ZStack {
         Tone.field("amber")
+        Phone(name: "06-widgets", width: 1190).at(660, 2240)
+        Tone.field("amber").frame(width: 1320, height: 460).at(660, 2660)
+        // The other two sit on the Lock Screen.
+        Cut("06-lock", 70, 2215, 1180, 300, scale: 1.06).clipShape(.rect(cornerRadius: 82, style: .continuous)).lying(1.4).at(660, 2440)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("And on your Lock Screen.").font(.newYork(66)).foregroundStyle(Tone.initials("amber"))
+            Text("Birthday and Lock Screen widgets come with Pro").font(.newYork(48, .medium)).foregroundStyle(Tone.initials("amber").opacity(0.85))
+        }
+        .fixedSize().headlinePlace(top: 2640)
         onField("amber", "Your circle,\nright on your\nhome screen", size: 176)
-        Subline(text: "Widgets, in the size and place you like", color: Tone.initials("amber"), size: 60)
-            .headlinePlace(top: 790)
-        NamedWidget(cut: Cut("06-widgets", 95, 287, 1130, 523), radius: 100, name: "Who to reach out to").at(660, 1250)
-        NamedWidget(cut: Cut("06-widgets", 97, 939, 526, 520), radius: 100, name: "The small one").at(358, 1910)
-        NamedWidget(cut: Cut("06-widgets", 699, 939, 526, 520), radius: 100, name: "Birthdays, with Pro").at(962, 1910)
-        NamedWidget(cut: Cut("06-lock", 95, 2215, 1130, 300), radius: 70, name: "On your Lock Screen, with Pro").at(660, 2480)
+        Subline(text: "Widgets, big and small", color: Tone.initials("amber"), size: 66).headlinePlace(top: 800)
     })),
     ("07-stats", AnyView(ZStack {
         Tone.ink
-        HelloSheet().scaleEffect(0.87).at(660, 1220)
-        MixCard().at(660, 2190)
+        MailPiles().at(660, 1240)
+        MixCard().at(660, 2215)
         Subline(text: "Stats are part of Pro", size: 58).at(660, 2760)
         Headline(text: "See how you’re\ndoing across all\nyour friends", size: 160).headlinePlace()
     })),
@@ -386,29 +431,26 @@ struct NamedWidget: View {
 @MainActor let optionFrames: [(String, AnyView)] = [
     ("01-home-small-stamp", home(stamp: 250)),
     ("03-people-family", people("No account.\nNo sign-in.\nOnly friends\nand family.", size: 142)),
-    ("05-reminder-mailbox", AnyView(ZStack {
+    ("05-reminder-lock", AnyView(ZStack {
         Tone.ink
-        Mailbox {
-            Cut("05-reminder", 24, 177, 1272, 224).clipShape(.rect(cornerRadius: 96, style: .continuous)).lying(1.4).at(660, 1890)
-        }
+        // From below the date down: the simulator prints the wrong weekday.
+        Cut("05-lock", 0, 330, 1320, 2538, scale: 0.90).clipShape(UnevenRoundedRectangle(topLeadingRadius: 120, topTrailingRadius: 120, style: .continuous)).lying(1.2).at(660, 1802)
+        Cut("05-lock", 42, 2234, 1236, 226, scale: 1.04).clipShape(.rect(cornerRadius: 100, style: .continuous)).lying(1.8).at(660, 2476)
         Headline(text: "A nudge when\nit’s time", size: 184).headlinePlace()
     })),
-    ("06-widgets-phones", AnyView(ZStack {
+    ("06-widgets-cards", AnyView(ZStack {
         Tone.field("amber")
-        Phone(name: "06-widgets", width: 600).at(344, 1700)
-        Phone(name: "06-lock", width: 600).at(976, 1700)
-        ForEach([("Home Screen", 344.0), ("Lock Screen", 976.0)], id: \.0) { name, x in
-            Text(name).font(.system(size: 50, weight: .semibold)).foregroundStyle(Tone.initials("amber")).at(x, 2440)
-        }
-        Subline(text: "Lock Screen and birthday widgets are part of Pro", color: Tone.initials("amber"), size: 50).at(660, 2700)
         onField("amber", "Your circle,\nright on your\nhome screen", size: 176)
-        Subline(text: "Widgets, in the size and place you like", color: Tone.initials("amber"), size: 60)
-            .headlinePlace(top: 790)
+        Subline(text: "Widgets, big and small", color: Tone.initials("amber"), size: 66).headlinePlace(top: 800)
+        NamedWidget(cut: Cut("06-widgets", 95, 287, 1130, 523), radius: 100, name: "Who to reach out to").at(660, 1290)
+        NamedWidget(cut: Cut("06-widgets", 97, 939, 526, 520), radius: 100, name: "The short list").at(358, 1950)
+        NamedWidget(cut: Cut("06-widgets", 699, 939, 526, 520), radius: 100, name: "Birthdays, with Pro").at(962, 1950)
+        NamedWidget(cut: Cut("06-lock", 95, 2215, 1130, 300), radius: 70, name: "On your Lock Screen, with Pro").at(660, 2510)
     })),
-    ("07-stats-piles", AnyView(ZStack {
+    ("07-stats-hellos", AnyView(ZStack {
         Tone.ink
-        MailPiles().at(660, 1240)
-        MixCard().at(660, 2190)
+        HelloSheet().scaleEffect(0.93).at(660, 1255)
+        MixCard().at(660, 2215)
         Subline(text: "Stats are part of Pro", size: 58).at(660, 2760)
         Headline(text: "See how you’re\ndoing across all\nyour friends", size: 160).headlinePlace()
     })),

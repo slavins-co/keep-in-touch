@@ -116,6 +116,26 @@ xcrun simctl uninstall "$udid" slavins.co.KeepInTouchUITests.xctrunner
 sleep 2
 xcrun simctl io "$udid" screenshot "$out/plain/06-widgets.png" > /dev/null 2>&1
 
+step "Reminder banner"
+# The same reminder again as a banner. Over Settings, a plain page: it is glass.
+xcrun simctl ui "$udid" content_size extra-extra-extra-large
+xcrun simctl launch "$udid" com.apple.Preferences > /dev/null
+sleep 5
+probe=$out/probe
+xcrun simctl io "$udid" screenshot "$probe-before.png" > /dev/null 2>&1
+xcrun simctl push "$udid" $bundle "$here/reminder.json" > /dev/null
+# The banner is up once the screen no longer matches.
+for _ in {1..40}; do
+  xcrun simctl io "$udid" screenshot "$probe.png" > /dev/null 2>&1
+  cmp -s "$probe.png" "$probe-before.png" || break
+done
+sleep 1
+xcrun simctl io "$udid" screenshot "$out/plain/05-reminder.png" > /dev/null 2>&1
+cmp -s "$out/plain/05-reminder.png" "$probe-before.png" && { echo "The reminder never showed"; exit 1 }
+rm -f "$probe.png" "$probe-before.png"
+xcrun simctl terminate "$udid" com.apple.Preferences
+xcrun simctl ui "$udid" content_size large
+
 step "Compose"
 "$here/compose.sh" "$out/plain" "$out"
 rm -rf "$out/results.xcresult" "$out/build.log" "$out/test.log"
