@@ -313,20 +313,6 @@ struct MailPiles: View {
     }
 }
 
-/// Where a finger goes, and in what order.
-struct Tap: View {
-    let number: Int
-    var body: some View {
-        ZStack {
-            Circle().fill(Tone.initials("teal").opacity(0.16)).frame(width: 210, height: 210)
-            Circle().stroke(Tone.initials("teal"), lineWidth: 9).frame(width: 210, height: 210)
-            Text("\(number)").font(.newYork(60)).foregroundStyle(.white)
-                .frame(width: 88, height: 88).background(Tone.initials("teal"), in: .circle)
-                .offset(x: -96, y: -58)
-        }
-    }
-}
-
 struct Subline: View {
     let text: String
     var color: Color = .white.opacity(0.86)
@@ -389,8 +375,6 @@ struct NamedWidget: View {
         Tone.field("teal")
         Cut("04-log", 0, 196, 1320, 1330, scale: 0.94)
             .clipShape(.rect(cornerRadius: 115, style: .continuous)).lying(1.1).at(660, 1395)
-        Tap(number: 1).at(481, 1484)
-        Tap(number: 2).at(1096, 892)
         // What logging leaves behind, from the same person's page.
         Cut("04-logged", 40, 1060, 1180, 220, scale: 0.94).padding(.vertical, 34).padding(.leading, 6).padding(.trailing, 24)
             .background(Tone.paper).lying(0.9).at(660, 2440)
@@ -406,6 +390,35 @@ struct NamedWidget: View {
     })),
     ("06-widgets", AnyView(ZStack {
         Tone.field("amber")
+        onField("amber", "Your circle,\nright on your\nhome screen", size: 176)
+        Subline(text: "Widgets, big and small", color: Tone.initials("amber"), size: 66).headlinePlace(top: 800)
+        NamedWidget(cut: Cut("06-widgets", 95, 287, 1130, 523), radius: 100, name: "Who to reach out to").at(660, 1290)
+        NamedWidget(cut: Cut("06-widgets", 97, 939, 526, 520), radius: 100, name: "The short list").at(358, 1950)
+        NamedWidget(cut: Cut("06-widgets", 699, 939, 526, 520), radius: 100, name: "Birthdays, with Pro").at(962, 1950)
+        NamedWidget(cut: Cut("06-lock", 95, 2215, 1130, 300), radius: 70, name: "On your Lock Screen, with Pro").at(660, 2510)
+    })),
+    ("07-stats", AnyView(ZStack {
+        Tone.ink
+        MailPiles().at(660, 1240)
+        MixCard().at(660, 2215)
+        Subline(text: "Stats are part of Pro", size: 58).at(660, 2760)
+        Headline(text: "See how you’re\ndoing across all\nyour friends", size: 160).headlinePlace()
+    })),
+]
+
+/// Drawings of the same frames that were not chosen.
+@MainActor let optionFrames: [(String, AnyView)] = [
+    ("01-home-small-stamp", home(stamp: 250)),
+    ("03-people-family", people("No account.\nNo sign-in.\nOnly friends\nand family.", size: 142)),
+    ("05-reminder-lock", AnyView(ZStack {
+        Tone.ink
+        // From below the date down: the simulator prints the wrong weekday.
+        Cut("05-lock", 0, 330, 1320, 2538, scale: 0.90).clipShape(UnevenRoundedRectangle(topLeadingRadius: 120, topTrailingRadius: 120, style: .continuous)).lying(1.2).at(660, 1802)
+        Cut("05-lock", 42, 2234, 1236, 226, scale: 1.04).clipShape(.rect(cornerRadius: 100, style: .continuous)).lying(1.8).at(660, 2476)
+        Headline(text: "A nudge when\nit’s time", size: 184).headlinePlace()
+    })),
+    ("06-widgets-phone", AnyView(ZStack {
+        Tone.field("amber")
         Phone(name: "06-widgets", width: 1190).at(660, 2240)
         Tone.field("amber").frame(width: 1320, height: 460).at(660, 2660)
         // The other two sit on the Lock Screen.
@@ -417,35 +430,6 @@ struct NamedWidget: View {
         .fixedSize().headlinePlace(top: 2640)
         onField("amber", "Your circle,\nright on your\nhome screen", size: 176)
         Subline(text: "Widgets, big and small", color: Tone.initials("amber"), size: 66).headlinePlace(top: 800)
-    })),
-    ("07-stats", AnyView(ZStack {
-        Tone.ink
-        MailPiles().at(660, 1240)
-        MixCard().at(660, 2215)
-        Subline(text: "Stats are part of Pro", size: 58).at(660, 2760)
-        Headline(text: "See how you’re\ndoing across all\nyour friends", size: 160).headlinePlace()
-    })),
-]
-
-/// Other drawings of the same frames, for choosing between.
-@MainActor let optionFrames: [(String, AnyView)] = [
-    ("01-home-small-stamp", home(stamp: 250)),
-    ("03-people-family", people("No account.\nNo sign-in.\nOnly friends\nand family.", size: 142)),
-    ("05-reminder-lock", AnyView(ZStack {
-        Tone.ink
-        // From below the date down: the simulator prints the wrong weekday.
-        Cut("05-lock", 0, 330, 1320, 2538, scale: 0.90).clipShape(UnevenRoundedRectangle(topLeadingRadius: 120, topTrailingRadius: 120, style: .continuous)).lying(1.2).at(660, 1802)
-        Cut("05-lock", 42, 2234, 1236, 226, scale: 1.04).clipShape(.rect(cornerRadius: 100, style: .continuous)).lying(1.8).at(660, 2476)
-        Headline(text: "A nudge when\nit’s time", size: 184).headlinePlace()
-    })),
-    ("06-widgets-cards", AnyView(ZStack {
-        Tone.field("amber")
-        onField("amber", "Your circle,\nright on your\nhome screen", size: 176)
-        Subline(text: "Widgets, big and small", color: Tone.initials("amber"), size: 66).headlinePlace(top: 800)
-        NamedWidget(cut: Cut("06-widgets", 95, 287, 1130, 523), radius: 100, name: "Who to reach out to").at(660, 1290)
-        NamedWidget(cut: Cut("06-widgets", 97, 939, 526, 520), radius: 100, name: "The short list").at(358, 1950)
-        NamedWidget(cut: Cut("06-widgets", 699, 939, 526, 520), radius: 100, name: "Birthdays, with Pro").at(962, 1950)
-        NamedWidget(cut: Cut("06-lock", 95, 2215, 1130, 300), radius: 70, name: "On your Lock Screen, with Pro").at(660, 2510)
     })),
     ("07-stats-hellos", AnyView(ZStack {
         Tone.ink
