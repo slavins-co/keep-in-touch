@@ -9,9 +9,8 @@
 //
 //  - All access occurs inside `context.performAndWait` for thread safety.
 //  - `WidgetRefresher.reloadAllTimelines()` fires on every successful save /
-//    batchSave / delete by default. Callers that must not refresh widgets
-//    (e.g. CadenceRepository, whose mutations do not affect widget content)
-//    pass `refreshWidgets: false`.
+//    batchSave / delete by default. Callers whose changes can't show in a
+//    widget may pass `refreshWidgets: false`; none do today.
 //  - Errors are wrapped in `RepositoryError.saveFailed` / `.deleteFailed`
 //    with the entity label supplied by the caller.
 //
