@@ -281,8 +281,9 @@ struct DataImportService {
                     updatedPeople.append(person)
                     remappedIds[person.id] = match.id
                     takenIds.insert(match.id)
-                } else if uniqueMatches.count > 1, !freeMatches.isEmpty {
-                    // Multiple tracked matches → user must disambiguate
+                } else if freeMatches.count > 1 {
+                    // Multiple tracked matches → user must disambiguate. One
+                    // left over is no choice: rule 3 asks for shared history.
                     ambiguousPeople.append((export: person, candidates: freeMatches))
                 } else if let namesakes = existingTrackedByName[normalizedName],
                           case let free = namesakes.filter({ !takenIds.contains($0.id) }),
