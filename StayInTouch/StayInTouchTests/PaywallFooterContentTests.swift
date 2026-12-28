@@ -105,6 +105,12 @@ final class PaywallFooterContentTests: XCTestCase {
         XCTAssertNil(content(product: .loading).status)
     }
 
+    func testOnlyTheMessageThatNamesRestoreAsksForIt() {
+        XCTAssertTrue(content(message: "Your purchase went through, but Pro hasn't unlocked yet. Tap Restore purchases in a moment.").statusAsksForRestore)
+        XCTAssertFalse(content(message: "No previous purchase found.").statusAsksForRestore)
+        XCTAssertFalse(content().statusAsksForRestore)
+    }
+
     // MARK: - License statement (Cal. B&P 17500.6)
 
     func testLicenseStatementSaysBuyingIsALicense() {

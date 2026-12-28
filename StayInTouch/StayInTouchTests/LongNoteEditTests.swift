@@ -27,7 +27,9 @@ final class LongNoteEditTests: XCTestCase {
     private func edited(_ start: String, _ edit: (String) -> String) async throws -> String {
         let note = Note()
         note.text = start
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
         window.rootViewController = UIHostingController(rootView: Host(note: note))
         window.isHidden = false
         window.layoutIfNeeded()
