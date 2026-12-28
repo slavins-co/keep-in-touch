@@ -406,7 +406,7 @@ Source: `AppIntents/GetOverdueContactsIntent.swift:19-42`, `AppIntents/IntentAct
 - It exposes only id, display name, nickname and last touch, with no phone or email.
 - A deleted contact's id resolves to a placeholder named "(no longer in Keep In Touch)" instead of an empty result.
 - Name search uses a parameterised contains match and includes paused people.
-- Suggestions are the 150 most recently touched, since Siri recognizes only these people in a phrase, by the shown name or the other one (nickname or full name). The app hands them over at launch and after people, names or the nickname setting change (`SiriPeopleObserver`).
+- Suggestions are the 150 most recently touched, since Siri recognizes only these people in a phrase, by the shown name or the other one (nickname or full name). They carry names only: iOS keeps them, so a "Last touch" time would go stale. The app hands them over at launch and after people, names or the nickname setting change (`SiriPeopleObserver`).
 
 Source: `AppIntents/PersonAppEntity.swift:16-116`.
 

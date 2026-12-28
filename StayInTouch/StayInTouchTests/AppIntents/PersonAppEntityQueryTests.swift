@@ -91,6 +91,18 @@ final class PersonAppEntityQueryTests: XCTestCase {
     }
 
 
+    /// iOS keeps what it is handed for Siri, so a time in it would go stale.
+    func testSuggestedEntities_giveNamesOnly() async throws {
+        let mom = TestFactory.makePerson(name: "Mom", lastTouchAt: Date())
+        harness = IntentTestHarness(people: [mom])
+
+        let suggested = try await PersonAppEntityQuery().suggestedEntities()
+        let lookedUp = try await PersonAppEntityQuery().entities(for: [mom.id])
+
+        XCTAssertNil(try XCTUnwrap(suggested.first).displayRepresentation.subtitle)
+        XCTAssertNotNil(try XCTUnwrap(lookedUp.first).displayRepresentation.subtitle)
+    }
+
     func testEntityShownNameFollowsSettingButDisplayNameStaysFull() {
         var mom = TestFactory.makePerson(name: "Margaret Slavin")
         mom.nickname = "Mom"

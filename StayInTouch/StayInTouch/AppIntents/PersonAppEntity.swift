@@ -26,6 +26,9 @@ struct PersonAppEntity: AppEntity, Identifiable {
     let lastTouchAt: Date?
     /// Title shown in Siri/Shortcuts. Resolved at init so `displayRepresentation` never reads defaults.
     let shownName: String
+    /// Off for the names iOS keeps: "Last touch 1 minute ago" would still say so
+    /// a week later. On where the person is looked up at that moment.
+    var showsLastTouch = true
 
     nonisolated(unsafe) private static let relativeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
@@ -35,7 +38,9 @@ struct PersonAppEntity: AppEntity, Identifiable {
 
     var displayRepresentation: DisplayRepresentation {
         let subtitle: LocalizedStringResource?
-        if let lastTouchAt {
+        if !showsLastTouch {
+            subtitle = nil
+        } else if let lastTouchAt {
             let relative = Self.relativeFormatter.localizedString(for: lastTouchAt, relativeTo: Date())
             subtitle = "Last touch \(relative)"
         } else {
@@ -123,6 +128,10 @@ struct PersonAppEntityQuery: EntityQuery, EntityStringQuery {
         let topRecent = tracked
             .sorted { ($0.lastTouchAt ?? .distantPast) > ($1.lastTouchAt ?? .distantPast) }
             .prefix(Self.suggestedEntitiesLimit)
-        return topRecent.map { PersonAppEntity(person: $0) }
+        return topRecent.map { person in
+            var entity = PersonAppEntity(person: person)
+            entity.showsLastTouch = false
+            return entity
+        }
     }
 }
