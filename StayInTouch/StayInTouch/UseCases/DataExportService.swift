@@ -50,7 +50,7 @@ struct DataExportService {
     }
 
     func exportCSV() -> [URL] {
-        let rawPeople = personRepository.fetchAll()
+        let rawPeople = fetchRealPeople()
         let cadences = cadenceRepository.fetchAll()
         let groups = groupRepository.fetchAll()
 
@@ -140,8 +140,14 @@ struct DataExportService {
 
     // MARK: - Private
 
+    /// Sample people stay out: the file can't mark them, so an import would
+    /// bring them back as real ones (#573).
+    private func fetchRealPeople() -> [Person] {
+        personRepository.fetchAll().filter { !$0.isDemoData }
+    }
+
     private func fetchExportData() -> ([ExportPerson], [Cadence], [Group]) {
-        let people = personRepository.fetchAll()
+        let people = fetchRealPeople()
         let cadences = cadenceRepository.fetchAll()
         let groups = groupRepository.fetchAll()
 
