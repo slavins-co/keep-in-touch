@@ -95,7 +95,7 @@ struct PaywallView: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     PaywallOneTimeLine()
-                    if !footerContent.statusAsksForRestore {
+                    if footerContent.status == nil {
                         PaywallRestoreButton(isEnabled: footerContent.restoreEnabled)
                     }
                 }
@@ -166,7 +166,8 @@ private struct PaywallLicenseLink: View {
 
 /// The pinned bottom block: status slot, primary button and the license line,
 /// then the one-time line and Restore below accessibility sizes. Restore is
-/// pinned at every size while the status message asks for it. Every action
+/// pinned at every size beside a message: most messages are about buying or
+/// restoring, and someone who has paid must not see only Buy. Every action
 /// goes straight to `PurchaseManager`. It can't scroll, so it must fit a small
 /// phone at every text size (`LayoutOverflowTests`).
 struct PaywallPurchaseBlock: View {
@@ -202,7 +203,7 @@ struct PaywallPurchaseBlock: View {
             if !dynamicTypeSize.isAccessibilitySize {
                 PaywallOneTimeLine()
                 PaywallRestoreButton(isEnabled: content.restoreEnabled)
-            } else if content.statusAsksForRestore {
+            } else if content.status != nil {
                 PaywallRestoreButton(isEnabled: content.restoreEnabled)
                     .dynamicTypeSize(...largestSentenceSize)
             }
@@ -290,7 +291,7 @@ private struct PaywallRestoreButton: View {
         Button {
             Task { await purchaseManager.restore() }
         } label: {
-            Text(PaywallFooterContent.restoreTitle)
+            Text("Restore purchases")
                 .font(DS.Typography.button)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, minHeight: DS.Spacing.tapTarget, alignment: .leading)

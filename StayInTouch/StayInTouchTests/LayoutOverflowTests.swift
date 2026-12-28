@@ -78,6 +78,7 @@ final class LayoutOverflowTests: XCTestCase {
         let states: [(PurchaseManager.PurchaseState, String)] = [
             (.pending, "Waiting for approval. Pro unlocks once it's approved."),
             (.idle, "Purchase couldn't be completed. Please try again."),
+            (.idle, "Restore couldn't be completed. Please try again."),
             (.idle, "Your purchase went through, but Pro hasn't unlocked yet. Tap Restore purchases in a moment."),
         ]
         for size in DynamicTypeSize.allCases {
