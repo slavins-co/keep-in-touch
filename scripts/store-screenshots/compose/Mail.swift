@@ -392,9 +392,9 @@ struct NamedWidget: View {
         Tap(number: 1).at(481, 1484)
         Tap(number: 2).at(1096, 892)
         // What logging leaves behind, from the same person's page.
-        Cut("04-logged", 40, 1060, 1180, 220, scale: 0.94).padding(.vertical, 34).padding(.leading, 30)
+        Cut("04-logged", 40, 1060, 1180, 220, scale: 0.94).padding(.vertical, 34).padding(.leading, 6).padding(.trailing, 24)
             .background(Tone.paper).lying(0.9).at(660, 2440)
-        Cancelled(initials: "SC", color: "coral", method: "CALL", date: Day.ago(0), width: 170).at(1125, 2340)
+        Cancelled(initials: "SC", color: "coral", method: "CALL", date: Day.ago(0), width: 170).at(1158, 2325)
         onField("teal", "Log a hello\nin two taps", size: 184)
     })),
     ("05-reminder", AnyView(ZStack {
