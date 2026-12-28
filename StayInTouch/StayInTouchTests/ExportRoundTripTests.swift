@@ -305,7 +305,69 @@ final class ExportRoundTripTests: XCTestCase {
         XCTAssertEqual(restored.flatMap { app.touches.fetchAll(for: $0.id) }.map(\.notes), ["Coffee"])
     }
 
+    /// A Contacts card can hold only a phone number. Someone added from one
+    /// has no name, and their history must still come back, once.
+    func testRoundTrip_personWithoutAName_comesBackWithTheirHistory() async throws {
+        let nameless = TestFactory.makePerson(name: "", cadenceId: cadence.id)
+        try app.people.save(nameless)
+        try app.touches.save(TestFactory.makeTouchEvent(personId: nameless.id, at: days(-3), notes: "Coffee"))
+        let url = try XCTUnwrap(app.exporter.exportJSON().first)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try app.eraser.eraseAll()
+
+        for _ in 1...2 {
+            try await importFile(at: url)
+            XCTAssertEqual(app.people.fetchAll().count, 1)
+            let restored = try XCTUnwrap(app.people.fetchAll().first)
+            XCTAssertEqual(app.touches.fetchAll(for: restored.id).map(\.notes), ["Coffee"])
+        }
+    }
+
+    /// Everyone without a name shares the stand-in one, which must not make
+    /// them the same person, nor add them again on a second import.
+    func testRoundTrip_peopleWithoutANameStayApart() async throws {
+        let first = TestFactory.makePerson(name: "", cadenceId: cadence.id)
+        let second = TestFactory.makePerson(name: "", cadenceId: cadence.id)
+        try app.people.save(first)
+        try app.touches.save(TestFactory.makeTouchEvent(personId: first.id, at: days(-3), notes: "Coffee"))
+        let older = try XCTUnwrap(app.exporter.exportJSON().first)
+        defer { try? FileManager.default.removeItem(at: older) }
+        let olderCopy = older.appendingPathExtension("older")
+        try FileManager.default.moveItem(at: older, to: olderCopy)
+        defer { try? FileManager.default.removeItem(at: olderCopy) }
+
+        try app.people.save(second)
+        try app.touches.save(TestFactory.makeTouchEvent(personId: second.id, at: days(-5), notes: "Lunch"))
+        let newer = try XCTUnwrap(app.exporter.exportJSON().first)
+        defer { try? FileManager.default.removeItem(at: newer) }
+        try app.eraser.eraseAll()
+
+        try await importFile(at: olderCopy)
+        for _ in 1...2 {
+            try await importFile(at: newer)
+            let histories = app.people.fetchAll().map { app.touches.fetchAll(for: $0.id).map(\.notes) }
+            XCTAssertEqual(histories.count, 2)
+            XCTAssertTrue(histories.contains(["Coffee"]))
+            XCTAssertTrue(histories.contains(["Lunch"]))
+        }
+    }
+
     // MARK: - People already in the app
+
+    /// The card had no name at the export and has one now.
+    func testImport_fileWithoutAName_keepsTheNameInTheApp() async throws {
+        let stored = try saveBarePerson()
+
+        try await importPerson(id: stored.id, [
+            "displayName": "",
+            "touchEvents": [["id": UUID().uuidString, "at": text(days(-3)), "method": "Call"]]
+        ])
+
+        let after = try XCTUnwrap(app.people.fetch(id: stored.id))
+        XCTAssertEqual(after.displayName, "Sample Person")
+        XCTAssertEqual(after.initials, "SP")
+        XCTAssertEqual(app.touches.fetchAll(for: stored.id).count, 1)
+    }
 
     func testImport_olderFile_clearsNothing() async throws {
         var stored = fullPerson()

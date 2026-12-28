@@ -87,11 +87,11 @@ struct DataImportService {
         let importedGroups: [ExportGroup]
 
         if let exportData = try? decoder.decode(ExportData.self, from: data) {
-            importedPeople = exportData.people
+            importedPeople = exportData.people.map(\.namedForImport)
             importedCadences = exportData.cadences
             importedGroups = exportData.groups
         } else if let legacyPeople = try? decoder.decode([ExportPerson].self, from: data) {
-            importedPeople = legacyPeople
+            importedPeople = legacyPeople.map(\.namedForImport)
             importedCadences = []
             importedGroups = []
         } else {
@@ -263,6 +263,9 @@ struct DataImportService {
             } else if let restoredId = restoredIds[person.id] {
                 updatedPeople.append(person)
                 remappedIds[person.id] = restoredId
+            } else if person.hasStandInName {
+                // The name says nothing about who this is (#574)
+                newPeople.append(person)
             } else {
                 // 2. CN match: find device contacts with this name, filter to tracked
                 let cnIds = deviceContactsByName[normalizedName] ?? []
@@ -479,8 +482,10 @@ struct DataImportService {
                 guard var person = existingById[lookupId] else { continue }
                 importedIdMap[exportPerson.id] = person.id
 
-                person.displayName = exportPerson.displayName
-                person.initials = InitialsBuilder.initials(for: exportPerson.displayName)
+                if !exportPerson.hasStandInName {
+                    person.displayName = exportPerson.displayName
+                    person.initials = InitialsBuilder.initials(for: exportPerson.displayName)
+                }
                 person.groupIds = exportPerson.groupIds.compactMap { preview.groupIdMap[$0] ?? $0 }
                 person.isPaused = exportPerson.isPaused
                 exportPerson.fillIn(&person)
@@ -705,12 +710,16 @@ struct DataImportService {
         let unlinkedNames = Set(
             everyone.filter { $0.cnIdentifier == nil && !imported.contains($0.id) }.map { Self.normalizedName($0.displayName) }
         )
+        // A card called "No name" isn't theirs: they are left to link by hand.
+        let named = people.filter { $0.displayName != ExportPerson.standInName }
+        let unnamed = people.filter { $0.displayName == ExportPerson.standInName }
+            .map { ContactsFetcher.ContactMatchResult.noMatch(personId: $0.id, displayName: $0.displayName) }
         return await Task.detached { () -> [ContactsFetcher.ContactMatchResult] in
             do {
                 return Self.withoutSharedCards(
-                    try ContactsFetcher.matchByDisplayName(people: people),
+                    try ContactsFetcher.matchByDisplayName(people: named),
                     linked: linkedCards, unlinkedNames: unlinkedNames
-                )
+                ) + unnamed
             } catch {
                 AppLogger.logError(error, category: AppLogger.contacts, context: "fetchContactMatches")
                 return []

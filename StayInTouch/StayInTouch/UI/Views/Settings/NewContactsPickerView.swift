@@ -24,6 +24,8 @@ struct NewContactsPickerView: View {
     @State private var searchText = ""
     @State private var paywallTrigger: PaywallTrigger?
 
+    private var hasPicks: Bool { !selection.isEmpty }
+
     private var groupedContacts: [(String, [ContactSummary])] {
         Self.groupedContacts(contacts, searchText: searchText)
     }
@@ -67,7 +69,7 @@ struct NewContactsPickerView: View {
             .environment(\.editMode, .constant(.active))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") {
+                    DiscardGuardedCancelButton(isDirty: hasPicks) {
                         onCancel()
                         dismiss()
                     }
@@ -98,5 +100,7 @@ struct NewContactsPickerView: View {
                     .environmentObject(purchaseManager)
             }
         }
+        // A swipe never throws the picks away; Cancel asks first (P16).
+        .interactiveDismissDisabled(hasPicks)
     }
 }
