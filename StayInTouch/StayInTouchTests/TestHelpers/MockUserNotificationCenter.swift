@@ -83,7 +83,7 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
     // `@concurrent` (#516), so these methods run off the main actor while
     // tests set the hooks from it.
     private var _duringFirstSetBadge: (@MainActor @Sendable () async -> Void)?
-    private var _duringRequest: (@MainActor @Sendable () -> Void)?
+    private var _duringRequest: (@MainActor @Sendable () async -> Void)?
 
     /// Runs once, inside the first `setBadgeCount`, to hold a run part way.
     var duringFirstSetBadge: (@MainActor @Sendable () async -> Void)? {
@@ -121,7 +121,7 @@ final class MockUserNotificationCenter: UserNotificationCenterProtocol, @uncheck
     }
 
     /// Runs while the "system prompt" is up.
-    var duringRequest: (@MainActor @Sendable () -> Void)? {
+    var duringRequest: (@MainActor @Sendable () async -> Void)? {
         get { lock.withLock { _duringRequest } }
         set { lock.withLock { _duringRequest = newValue } }
     }

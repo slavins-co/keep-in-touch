@@ -233,6 +233,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         defer { isRequestingAuthorization = false }
         settings[keyPath: toggle] = true
         if await ensureAuthorized() {
+            // Again: a save or reload during the prompt may have put the
+            // stored value back, such as people still being added.
+            settings[keyPath: toggle] = true
             save()
         } else {
             // Only this field: other settings may have changed during the prompt.
