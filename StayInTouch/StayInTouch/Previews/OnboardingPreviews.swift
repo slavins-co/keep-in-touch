@@ -107,6 +107,12 @@ private func openRequired(_ model: OnboardingViewModel, _ context: PreviewContex
 
 @MainActor
 private func openNotifications(_ model: OnboardingViewModel, _ context: PreviewContext) async {
+    await openAnalytics(model, context)
+    model.answerAnalytics(share: false)
+}
+
+@MainActor
+private func openAnalytics(_ model: OnboardingViewModel, _ context: PreviewContext) async {
     await openRequired(model, context)
     model.continueWithoutContacts()
 }
@@ -221,6 +227,12 @@ private func openNotifications(_ model: OnboardingViewModel, _ context: PreviewC
             model.continueFromContactPicker()
             model.continueFromGroupAssignment()
         }
+    }
+}
+
+#Preview("Onboarding, usage stats step (#570)") {
+    PreviewHost(specs: []) { context in
+        OnboardingStage(context: context, status: .denied, drive: openAnalytics)
     }
 }
 

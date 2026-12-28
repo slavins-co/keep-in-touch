@@ -54,6 +54,7 @@ final class StoreEraserTests: XCTestCase {
         settings.isGrandfathered = grandfathered
         settings.proStatusEvaluated = true
         settings.analyticsEnabled = analytics
+        settings.analyticsAnswered = true
         try dependencies.settingsRepository.save(settings)
     }
 
@@ -93,17 +94,23 @@ final class StoreEraserTests: XCTestCase {
 
         var expected = AppSettingsDefaults.defaultSettings()
         expected.proStatusEvaluated = true
+        // The answer about analytics is kept.
+        expected.analyticsEnabled = true
+        expected.analyticsAnswered = true
         XCTAssertEqual(try count("AppSettings"), 1)
         XCTAssertEqual(dependencies.settingsRepository.fetch(), expected)
         XCTAssertFalse(expected.onboardingCompleted, "so onboarding shows again")
     }
 
-    func testErase_keepsAnalyticsOff() throws {
-        try fillStore(analytics: false)
+    func testErase_keepsTheAnalyticsChoice_soItIsNotAskedAgain() throws {
+        for choice in [true, false] {
+            try fillStore(analytics: choice)
 
-        try erase()
+            try erase()
 
-        XCTAssertEqual(dependencies.settingsRepository.fetch()?.analyticsEnabled, false)
+            XCTAssertEqual(dependencies.settingsRepository.fetch()?.analyticsEnabled, choice)
+            XCTAssertEqual(dependencies.settingsRepository.fetch()?.analyticsAnswered, true)
+        }
     }
 
     // MARK: - Pro
