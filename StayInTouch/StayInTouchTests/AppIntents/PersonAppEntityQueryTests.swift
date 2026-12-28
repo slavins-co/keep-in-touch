@@ -3,6 +3,7 @@
 //  KeepInTouchTests
 //
 
+import AppIntents
 import XCTest
 @testable import StayInTouch
 
@@ -96,5 +97,10 @@ final class PersonAppEntityQueryTests: XCTestCase {
         XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).shownName, "Mom")
         XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: false).shownName, "Margaret Slavin")
         XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).displayName, "Margaret Slavin")
+        // Siri hears either name, whichever is shown.
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).otherNames, ["Margaret Slavin"])
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: false).otherNames, ["Mom"])
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).displayRepresentation.synonyms.count, 1)
+        XCTAssertEqual(PersonAppEntity(person: TestFactory.makePerson(name: "Bob"), showsNicknames: true).otherNames, [])
     }
 }

@@ -43,8 +43,15 @@ struct PersonAppEntity: AppEntity, Identifiable {
         }
         return DisplayRepresentation(
             title: "\(shownName)",
-            subtitle: subtitle
+            subtitle: subtitle,
+            synonyms: otherNames.map { "\($0)" }
         )
+    }
+
+    /// The name that isn't shown, so Siri knows someone by nickname and by full
+    /// name whichever the app displays.
+    var otherNames: [String] {
+        [displayName, nickname].compactMap { $0 }.filter { !$0.isEmpty && $0 != shownName }
     }
 
     init(id: UUID, displayName: String, nickname: String?, lastTouchAt: Date?, shownName: String? = nil) {
@@ -106,8 +113,9 @@ struct PersonAppEntityQuery: EntityQuery, EntityStringQuery {
 
     /// These are the only people Siri recognizes in a phrase, so the list has
     /// to be everyone. Apple allows 1,000 phrases per app, names filled in, and
-    /// three of ours carry a name: 300 people leaves room for the rest.
-    static let suggestedEntitiesLimit = 300
+    /// three of ours carry a name. It doesn't say whether a second name counts
+    /// too, so this assumes it does: 150 people, two names each, is 900.
+    static let suggestedEntitiesLimit = 150
 
     func suggestedEntities() async throws -> [PersonAppEntity] {
         let repository = IntentContainer.current.dependencies.personRepository
