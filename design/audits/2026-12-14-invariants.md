@@ -187,7 +187,6 @@ Source: `UI/ViewModels/SettingsViewModel.swift:257-261,293-304`, `Data/CoreData/
   - merges cadences and groups by name; on a match the file's settings win only if the app's one was never edited (`modifiedAt == createdAt`), and a default chosen in the file comes back only if none was chosen here (#547);
   - gives new people fresh UUIDs, and matches each existing person to one entry in the file at most: by internal UUID, then as someone an earlier import restored (same name and creation date), then by a Contacts card or name only they have, or the user's resolution; afterwards links a new person to the one Contacts card with their name only when nobody else has it or matches it (#567);
   - never trusts a `cnIdentifier` from the file;
-  - brings back someone without a name as "No name" when they have a history, and skips them when they don't (#574); that name never replaces one in the app or matches a contact, linking them to a card without a name keeps it, and once a card has named them a second import still finds them by their history;
   - skips events the app already has, by person + day + method + notes, one for one, so two of a kind on one day both come back (#566), and never adds a second copy of one without a note that was edited here since; the rest get fresh event UUIDs;
   - for someone already in the app, never clears a value, keeps the newer last contact, and fills in notes, snooze, due date and reminder settings only where they are empty (#546);
   - still reads the legacy keys `groupId`, `groupName`, `tagIds` and `tagNames`;
@@ -252,14 +251,14 @@ Source: `UI/Views/Home/ContactRowStatus.swift:31-90`, `Shared/FrequencyCalculato
 
 ## Data model
 
-**I28. The schema is frozen at v11.** The current model is `StayInTouch_v11` (CLAUDE.md says v10). Entity names, class names, attribute names, types and optionality stay as they are:
+**I28. The schema is frozen at v12.** The current model is `StayInTouch_v12` (since #570). Entity names, class names, attribute names, types and optionality stay as they are:
 - Person (26 attributes)
 - Group (= Cadence)
 - Tag (= Group)
 - TouchEvent
-- AppSettings, including `isGrandfathered` and `proStatusEvaluated`
+- AppSettings, including `isGrandfathered`, `proStatusEvaluated` and `analyticsAnswered`
 
-Model versions v1-v11 stay in the bundle. `usedWithCloudKit="false"`.
+Model versions v1-v12 stay in the bundle. `usedWithCloudKit="false"`.
 Source: `Shared/StayInTouch.xcdatamodeld/.xccurrentversion`, `Shared/StayInTouch.xcdatamodeld/StayInTouch_v11.xcdatamodel/contents:2-86`.
 
 **I29. Stored values keep their spelling.** Display names may change; what is written to disk may not:
@@ -298,7 +297,7 @@ Source: `Data/CoreData/CoreDataStack.swift:86-150`, `KeepInTouchWidget/WidgetCor
   - digest: off, Friday 18:00
   - grouping: `per_type`
   - birthday notifications: off, at 09:00, firing even when paused or snoozed
-  - analytics: on
+  - analytics: off, not answered (#570)
   - hide names: off
   - badge includes due soon: off
   - `dueSoonWindowDays`: 3
@@ -502,7 +501,7 @@ Source: `UseCases/PurchaseManager.swift:205-302`, `UseCases/EntitlementBootstrap
 **I55. Data stays on the device; analytics are off until the person says yes.**
 - No cloud sync and no server.
 - Data lives in the App Group `group.slavins.co.KeepInTouch`, in `StayInTouch.sqlite`. The store, the entitlement cache and the widget's store all use file protection `completeUntilFirstUserAuthentication`.
-- The only network traffic is anonymous TelemetryDeck analytics. The analytics library starts only when analytics is on, which takes a yes in onboarding or in Settings (off by default since #570), and the age signal allows it (#554). Turning it off in Settings stops it, and nothing is sent.
+- The only network traffic is anonymous TelemetryDeck analytics. The analytics library starts only when analytics is on, which takes a yes in onboarding or in Settings (off by default since #570), and the age signal allows it (#554). Turning it off in Settings stops it, and nothing is sent. A no stays a no: it is also kept outside the database, so neither a failed save nor an old copy of the settings undoes it. After a no, a new yes takes effect at the next launch, which first clears what the library had recorded.
 
 Source: `Shared/AppGroup.swift:12-22`, `Data/CoreData/CoreDataStack.swift:136-141`, `Shared/EntitlementCache.swift:46-50`, `KeepInTouchWidget/WidgetCoreData.swift:38-39`, `UseCases/AnalyticsService.swift:43-80`, `UI/ViewModels/SettingsViewModel.swift:250-255`, `PrivacyInfo.xcprivacy`.
 

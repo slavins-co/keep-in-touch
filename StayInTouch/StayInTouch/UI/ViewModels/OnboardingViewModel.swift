@@ -419,15 +419,21 @@ final class OnboardingViewModel: ObservableObject, ViewModelErrorHandling {
     /// The answer to "Share anonymous usage stats?" (#570). Nothing is sent
     /// about it, and analytics start only on a yes that was saved.
     func answerAnalytics(share: Bool) {
+        var savedYes = false
         if var settings {
+            let previous = settings
             settings.analyticsEnabled = share
             settings.analyticsAnswered = true
             let saved: Void? = handleWrite("OnboardingViewModel.answerAnalytics", fallback: .saveFailed("Onboarding")) {
                 try settingsRepository.save(settings)
             }
-            self.settings = settings
-            AnalyticsService.updateEnabled(share && saved != nil)
+            // A yes that wasn't saved must not be stored later by another save.
+            self.settings = share && saved == nil ? previous : settings
+            savedYes = share && saved != nil
         }
+        // When the settings can't be read a no still counts, but a yes says
+        // nothing: it isn't stored, and an earlier yes must not become a no.
+        if settings != nil || !share { AnalyticsService.updateEnabled(savedYes) }
         pushAndNavigate(to: .notificationsPermission)
     }
 

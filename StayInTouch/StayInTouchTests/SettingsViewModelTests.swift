@@ -1088,6 +1088,60 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
         )
     }
 
+    /// People added just before are still being saved when the prompt is up. The
+    /// save puts the stored settings back, which must not undo the Allow.
+    func testReminderTurnedOn_whileAddedPeopleAreStillSaving_staysOn() async throws {
+        let toggles: [(String, (SettingsViewModel) async -> Void, KeyPath<AppSettings, Bool>)] = [
+            ("daily", { await $0.setNotificationsEnabled(true) }, \.notificationsEnabled),
+            ("digest", { await $0.setDigestEnabled(true) }, \.digestEnabled),
+            ("birthdays", { await $0.setBirthdayNotificationsEnabled(true) }, \.birthdayNotificationsEnabled),
+        ]
+        for (name, turnOn, field) in toggles {
+            let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+            let repo = CoreDataAppSettingsRepository(context: stack.viewContext)
+            let prompt = MockUserNotificationCenter()
+            prompt.status = .notDetermined
+            let settings = SettingsViewModel(
+                coreDataStack: stack, settingsRepository: repo,
+                cadenceRepository: CoreDataCadenceRepository(context: stack.viewContext),
+                groupRepository: CoreDataGroupRepository(context: stack.viewContext),
+                personRepository: CoreDataPersonRepository(context: stack.viewContext),
+                touchEventRepository: CoreDataTouchEventRepository(context: stack.viewContext),
+                notificationCenter: prompt, writeActivity: StoreWriteActivity()
+            )
+            prompt.duringRequest = {
+                await settings.importSelectedContacts([ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")])
+            }
+
+            await turnOn(settings)
+
+            XCTAssertEqual(repo.fetch()?[keyPath: field], true, "\(name), stored")
+            XCTAssertTrue(settings.settings[keyPath: field], "\(name), shown")
+            XCTAssertNotNil(repo.fetch()?.lastContactsSyncAt, "the import ran")
+        }
+    }
+
+    /// Off again before iOS has answered: the last tap wins.
+    func testReminderTurnedOnAndOffBeforeTheAnswer_staysOff() async {
+        let toggles: [(String, @MainActor (SettingsViewModel, Bool) async -> Void, KeyPath<AppSettings, Bool>)] = [
+            ("daily", { await $0.setNotificationsEnabled($1) }, \.notificationsEnabled),
+            ("digest", { await $0.setDigestEnabled($1) }, \.digestEnabled),
+            ("birthdays", { await $0.setBirthdayNotificationsEnabled($1) }, \.birthdayNotificationsEnabled),
+        ]
+        for (name, set, field) in toggles {
+            for allowed in [true, false] {
+                center.status = .notDetermined
+                center.grantOnRequest = allowed
+                let settings = sut!
+                center.duringRequest = { await set(settings, false) }
+
+                await set(settings, true)
+
+                XCTAssertFalse(settings.settings[keyPath: field], "\(name), allowed \(allowed)")
+            }
+        }
+    }
+
     func testEnsureAuthorizedRequestsWhenNotDetermined() async {
         center.status = .notDetermined
         center.grantOnRequest = true

@@ -124,7 +124,17 @@ final class AnalyticsServiceTests: XCTestCase {
         XCTAssertEqual(spy.discardCount, 1, "a later yes must not send them")
         AnalyticsService.updateEnabled(true)
         XCTAssertEqual(spy.initializeCount, 1)
-        XCTAssertEqual(spy.discardCount, 1)
+    }
+
+    /// The real store survives a launch; the tests above use one in memory.
+    func test_choiceStore_isKeptInDefaults() {
+        let store = AnalyticsChoiceStore.standard
+        let before = store.get()
+        defer { store.set(before) }
+        store.set(.no)
+        XCTAssertEqual(AnalyticsChoiceStore.standard.get(), .no)
+        store.set(nil)
+        XCTAssertNil(AnalyticsChoiceStore.standard.get())
     }
 
     func test_launchWhileOn_keepsSignalsLeftByAnEarlierLaunch() {
@@ -253,7 +263,7 @@ final class AnalyticsServiceTests: XCTestCase {
         wait(for: [terminated], timeout: 2)
     }
 
-    func test_toggleOffThenOn_insideStartupWindow_keepsSDKRunning() {
+    func test_toggleOffThenOn_insideStartupWindow_stillStopsForThisRun() {
         let slowSpy = SpyAnalyticsClient(minimumRunTimeBeforeTerminate: 0.2)
         AnalyticsService.configureForTesting(client: slowSpy, storedEnabled: { true }, allowed: true)
         AnalyticsService.initialize()
@@ -262,12 +272,12 @@ final class AnalyticsServiceTests: XCTestCase {
 
         let settled = expectation(description: "deferred terminate window passes")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            XCTAssertEqual(slowSpy.terminateCount, 0)
+            XCTAssertEqual(slowSpy.terminateCount, 1)
             XCTAssertEqual(slowSpy.initializeCount, 1)
             settled.fulfill()
         }
         wait(for: [settled], timeout: 2)
         AnalyticsService.track("app.foregrounded")
-        XCTAssertEqual(slowSpy.signals, ["app.foregrounded"])
+        XCTAssertEqual(slowSpy.signals, [])
     }
 }
