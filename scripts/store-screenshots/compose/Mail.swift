@@ -146,19 +146,37 @@ struct AddressBook<Page: View>: View {
     }
 }
 
-/// A front door's letter plate, with something arriving through it.
-struct LetterPlate<Mail: View>: View {
+/// A front door, close up: raised panels, a brass letter plate, and what has
+/// already landed on the mat.
+struct FrontDoor<Mail: View>: View {
     @ViewBuilder let mail: Mail
-    private let brass = LinearGradient(colors: [Color(hex: "E9DEBE"), Color(hex: "B79F66"), Color(hex: "D9C894")], startPoint: .top, endPoint: .bottom)
+    private let brass = LinearGradient(colors: [Color(hex: "EFE4C4"), Color(hex: "BFA669"), Color(hex: "DDCB96")], startPoint: .top, endPoint: .bottom)
+
+    private func panel(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> some View {
+        Rectangle()
+            .fill(Color(hex: "24426E"))
+            .overlay { Rectangle().inset(by: 26).stroke(Tone.deepInk.opacity(0.7), lineWidth: 5) }
+            .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.16)).frame(height: 5) }
+            .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.10)).frame(width: 5) }
+            .frame(width: width, height: height)
+            .shadow(color: .black.opacity(0.35), radius: 12, x: 5, y: 8)
+            .at(x, y)
+    }
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 46).fill(brass).frame(width: 1190, height: 430)
-                .shadow(color: .black.opacity(0.45), radius: 26, y: 16)
-            RoundedRectangle(cornerRadius: 16).fill(Color(hex: "0A1424")).frame(width: 1030, height: 210)
-            ForEach([-552.0, 552.0], id: \.self) { x in
-                Circle().fill(Color(hex: "8F7A45")).frame(width: 34, height: 34).offset(x: x)
-            }
+            Tone.ink
+            panel(345, 1970, 510, 760)
+            panel(975, 1970, 510, 760)
+            // The sill and the mat.
+            Rectangle().fill(Tone.deepInk).frame(width: 1320, height: 370).at(660, 2685)
+            // The plate, its slot, and the mail coming through.
+            RoundedRectangle(cornerRadius: 54).fill(brass)
+                .overlay { RoundedRectangle(cornerRadius: 38).stroke(Color(hex: "8F7A45").opacity(0.55), lineWidth: 5).padding(20) }
+                .frame(width: 1240, height: 560)
+                .shadow(color: .black.opacity(0.5), radius: 30, y: 20)
+                .at(660, 1110)
+            RoundedRectangle(cornerRadius: 20).fill(Color(hex: "0A1424")).frame(width: 1060, height: 250).at(660, 1050)
             mail
         }
     }
@@ -223,40 +241,45 @@ struct Cancelled: View {
     ("03-people", AnyView(ZStack {
         Tone.ink
         AddressBook {
-            Cut("03-picker", 0, 560, 1320, 2010, scale: 0.90).offset(x: -20)
+            Cut("03-picker", 0, 560, 1320, 2012, scale: 0.90).offset(x: -20)
         }
-        .at(660, 2020)
+        .at(660, 2138)
         Headline(text: "No account.\nNo sign-in.\nNothing to sync.", size: 164).headlinePlace()
     })),
     ("04-log", AnyView(ZStack {
         Tone.field("teal")
-        Cancelled(initials: "SC", color: "coral", method: "CALL", date: Day.ago(0), width: 760).at(720, 2170)
-        Cut("04-log", 0, 200, 1320, 900, scale: 0.92).clipShape(.rect(cornerRadius: 60)).lying(1.1).at(660, 1080)
+        Cut("04-log", 0, 196, 1320, 1356, scale: 0.88).clipShape(.rect(cornerRadius: 110, style: .continuous)).lying(1.1).at(660, 1240)
+        Cancelled(initials: "SC", color: "coral", method: "CALL", date: Day.ago(0), width: 640).at(770, 2280)
         onField("teal", "Log a hello\nin two taps", size: 184)
     })),
     ("05-reminder", AnyView(ZStack {
-        Tone.ink
-        LetterPlate { EmptyView() }.at(660, 1240)
-        Cut("05-reminder", 0, 150, 1320, 330).at(660, 1500)
+        FrontDoor {
+            Cut("05-reminder", 24, 177, 1272, 224).clipShape(.rect(cornerRadius: 96, style: .continuous)).lying(1.4).at(660, 1210)
+        }
+        ZStack {
+            Postcard(message: "Thinking\nof you!")
+            Stamp(initials: "GA", color: "teal", width: 300, angle: 4).offset(x: 400, y: -170)
+        }
+        .scaleEffect(0.72).rotationEffect(.degrees(-6)).at(610, 2520)
         Headline(text: "A nudge when\nit’s time", size: 184).headlinePlace()
     })),
     ("06-widget", AnyView(ZStack {
         Tone.field("amber")
         Phone(name: "06-widget", width: 1040).at(660, 2110)
-        Cut("06-widget", 91, 283, 1138, 531, scale: 1.09).clipShape(.rect(cornerRadius: 78, style: .continuous)).lying(1.5).at(660, 1450)
+        Cut("06-widget", 95, 287, 1130, 523, scale: 1.09).clipShape(.rect(cornerRadius: 104, style: .continuous)).lying(1.5).at(660, 1450)
         onField("amber", "Your circle,\nright on your\nhome screen", size: 176)
     })),
     ("07-stats", AnyView(ZStack {
         Tone.ink
         StampBlock().at(660, 1190)
-        Cut("07-stats", 28, 764, 1264, 1330, scale: 0.94).lying(1.3).at(660, 2020)
+        Cut("07-stats", 28, 738, 1264, 1356, scale: 0.94).lying(1.3).at(660, 2010)
         Text("Stats are part of Pro")
             .font(.newYork(58, .medium)).foregroundStyle(.white.opacity(0.85)).at(660, 2745)
         Headline(text: "See how you’re\ndoing across all\nyour friends", size: 160).headlinePlace()
     })),
     ("08-shortcuts", AnyView(ZStack {
         Tone.field("lilac")
-        Cancelled(initials: "AB", color: "amber", method: "TEXT", date: Day.ago(0), width: 760).at(720, 2150)
+        Cancelled(initials: "AB", color: "amber", method: "TEXT", date: Day.ago(0), width: 840).at(740, 2010)
         Cut("08-shortcuts", 26, 190, 1268, 432, scale: 0.94).clipShape(.rect(cornerRadius: 118, style: .continuous)).lying(1.1).at(660, 960)
         onField("lilac", "Log a hello from\nShortcuts, too", size: 160)
     })),

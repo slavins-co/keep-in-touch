@@ -6,7 +6,7 @@
 #
 #   scripts/store-screenshots/shoot.sh [output-dir]
 #
-# Output (default ~/Pictures/KIT App Store Screenshots):
+# Output (default ~/Pictures/KIT App Store Screenshots (Mail)):
 #   mail/           the set, in store order, 1320 x 2868
 #   special-issue/  a look not chosen, three frames
 #   letter/         a look not chosen, three frames
@@ -28,7 +28,7 @@ set -euo pipefail
 
 here=${0:A:h}
 repo=${here:h:h}
-out=${1:-$HOME/Pictures/KIT App Store Screenshots}
+out=${1:-$HOME/Pictures/KIT App Store Screenshots (Mail)}
 runtime=${RUNTIME:-com.apple.CoreSimulator.SimRuntime.iOS-27-2}
 sim_name="KIT Store Shots"
 bundle=slavins.co.KeepInTouch
@@ -86,16 +86,20 @@ xcrun simctl status_bar "$udid" override --time 9:41 \
 xcrun simctl install "$udid" "$app"
 xcrun simctl addmedia "$udid" "$here/people.vcf"
 
-# shoot <test>: one UI test, writing into plain/.
+# shoot <test>: one UI test, writing into plain/. A busy Mac can starve a
+# system prompt past its timeout, so a failed step gets one more try.
 shoot() {
-  local result="$out/results.xcresult"
-  rm -rf "$result"
-  TEST_RUNNER_KIT_SHOTS_DIR="$out/plain" xcodebuild $project \
-    -destination "id=$udid" -derivedDataPath "$derived" -parallel-testing-enabled NO \
-    -resultBundlePath "$result" \
-    -only-testing:"StayInTouchUITests/StoreScreenshotTests/$1" \
-    test-without-building > "$out/test.log" 2>&1 \
-    || { grep -E "error:" "$out/test.log" | head -5; exit 1 }
+  local result="$out/results.xcresult" try
+  for try in 1 2; do
+    rm -rf "$result"
+    TEST_RUNNER_KIT_SHOTS_DIR="$out/plain" xcodebuild $project \
+      -destination "id=$udid" -derivedDataPath "$derived" -parallel-testing-enabled NO \
+      -resultBundlePath "$result" \
+      -only-testing:"StayInTouchUITests/StoreScreenshotTests/$1" \
+      test-without-building > "$out/test.log" 2>&1 && return
+    grep -E "error:" "$out/test.log" | head -5
+  done
+  exit 1
 }
 
 rm -f "$out"/{plain,mail,special-issue,letter}/*.png(N)
@@ -107,11 +111,27 @@ step "Widget"; shoot testWidget
 xcrun simctl uninstall "$udid" slavins.co.KeepInTouchUITests.xctrunner
 sleep 2
 xcrun simctl io "$udid" screenshot "$out/plain/06-widget.png" > /dev/null 2>&1
+step "Reminder"
 # The app's own reminder, word for word (NotificationScheduler), delivered now
-# rather than at the hour it is scheduled for.
+# rather than at the hour it is scheduled for. Over Settings, a plain page: the
+# banner is glass. In large type, like the app screens.
+xcrun simctl ui "$udid" content_size extra-extra-extra-large
+xcrun simctl launch "$udid" com.apple.Preferences > /dev/null
+sleep 5
+probe=$out/probe
+xcrun simctl io "$udid" screenshot "$probe-before.png" > /dev/null 2>&1
 xcrun simctl push "$udid" $bundle "$here/reminder.json" > /dev/null
-sleep 1.5
+# The banner is up once the screen no longer matches.
+for _ in {1..40}; do
+  xcrun simctl io "$udid" screenshot "$probe.png" > /dev/null 2>&1
+  cmp -s "$probe.png" "$probe-before.png" || break
+done
+sleep 1
 xcrun simctl io "$udid" screenshot "$out/plain/05-reminder.png" > /dev/null 2>&1
+cmp -s "$out/plain/05-reminder.png" "$probe-before.png" && { echo "The reminder never showed"; exit 1 }
+rm -f "$probe.png" "$probe-before.png"
+xcrun simctl terminate "$udid" com.apple.Preferences
+xcrun simctl ui "$udid" content_size large
 step "Shortcuts"; shoot testShortcuts
 
 step "Compose"
