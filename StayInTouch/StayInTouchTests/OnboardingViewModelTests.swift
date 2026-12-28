@@ -125,9 +125,24 @@ final class OnboardingViewModelTests: XCTestCase {
 
     // MARK: - Relaunch before finishing (#587)
 
+    func testRelaunchAfterImport_asksAboutStatsWhenNotAnsweredYet() throws {
+        let repo = CoreDataPersonRepository(context: stack.viewContext)
+        try repo.save(TestFactory.makePerson(name: "Person", cadenceId: monthlyGroupId))
+
+        let relaunched = OnboardingViewModel(coreDataStack: stack)
+        relaunched.start()
+
+        XCTAssertEqual(relaunched.step, .analyticsConsent)
+        XCTAssertFalse(relaunched.canGoBack)
+    }
+
     func testRelaunchAfterImportStaysAtNotifications() throws {
         let repo = CoreDataPersonRepository(context: stack.viewContext)
         try repo.batchSave((1...12).map { TestFactory.makePerson(name: "Person \($0)", cadenceId: monthlyGroupId) })
+        let settingsRepo = CoreDataAppSettingsRepository(context: stack.viewContext)
+        var settings = try XCTUnwrap(settingsRepo.fetch())
+        settings.analyticsAnswered = true
+        try settingsRepo.save(settings)
 
         let relaunched = OnboardingViewModel(coreDataStack: stack)
         relaunched.start()
