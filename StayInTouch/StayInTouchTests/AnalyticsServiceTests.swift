@@ -211,6 +211,24 @@ final class AnalyticsServiceTests: XCTestCase {
         XCTAssertEqual(spy.signals, ["settings.analytics.toggled"])
     }
 
+    /// The settings can't be read, a full disk during an update for example:
+    /// off for this launch, but the history of someone who said yes stays.
+    func test_unreadableSettings_stayOffAndDiscardNothing() {
+        AnalyticsService.configureForTesting(client: spy, storedEnabled: { nil }, allowed: true)
+        AnalyticsService.track("app.launched")
+        XCTAssertEqual(spy.initializeCount, 0)
+        XCTAssertEqual(spy.signals, [])
+        XCTAssertEqual(spy.discardCount, 0)
+    }
+
+    func test_yesAfterUnreadableSettings_sendsNothingSavedBefore() {
+        AnalyticsService.configureForTesting(client: spy, storedEnabled: { nil }, allowed: true)
+        AnalyticsService.initialize()
+        AnalyticsService.updateEnabled(true)
+        XCTAssertEqual(spy.discardCount, 1)
+        XCTAssertEqual(spy.initializeCount, 1)
+    }
+
     func test_updateEnabledTrue_whenAlreadyRunning_doesNotReinitialize() {
         configure(storedEnabled: true)
         AnalyticsService.initialize()

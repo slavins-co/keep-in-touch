@@ -68,14 +68,18 @@ enum AnalyticsService {
     // `nonisolated(unsafe)` documents that the synchronization is manual
     // rather than actor-provided.
     nonisolated(unsafe) private static var client: AnalyticsClient = TelemetryDeckClient()
-    nonisolated(unsafe) private static var storedEnabled: () -> Bool = {
-        hasConsent(AppDependencies.shared.settingsRepository.fetch())
+    /// Nil when the settings can't be read.
+    nonisolated(unsafe) private static var storedEnabled: () -> Bool? = {
+        AppDependencies.shared.settingsRepository.fetch().map(hasConsent)
     }
     /// UI-test launches (`-uiTesting`) never start the SDK or send (#478).
     nonisolated(unsafe) private static var isSuppressed =
         ProcessInfo.processInfo.arguments.contains(CoreDataStack.uiTestingArgument)
     nonisolated(unsafe) private static var _isInitialized = false
     nonisolated(unsafe) private static var _isEnabled = true
+    /// The settings couldn't be read at launch, so what the SDK left on disk may
+    /// predate any yes.
+    nonisolated(unsafe) private static var _discardsBeforeStart = false
     /// Whether the age signal lets analytics run (#554). Nil until it is known:
     /// signals wait in `_waiting`, in memory only, and the SDK stays off.
     nonisolated(unsafe) private static var _isAllowed: Bool?
@@ -99,12 +103,16 @@ enum AnalyticsService {
     /// Reads the stored setting first; starts the SDK only when analytics is on
     /// and allowed. When it is off, what the SDK left on disk goes too: a version
     /// that never asked may have saved it, and a later yes must not send it (#570).
+    /// Settings that can't be read count as off, but may hold a yes, so that data
+    /// is kept until a yes is given again.
     static func initialize() {
         lock.withLock {
             guard !_isInitialized else { return }
-            _isEnabled = storedEnabled()
+            let stored = storedEnabled()
+            _isEnabled = stored ?? false
             _isInitialized = true
-            if !_isEnabled, !isSuppressed { client.discardStoredData() }
+            if stored == false, !isSuppressed { client.discardStoredData() }
+            _discardsBeforeStart = stored == nil
             startSDKIfNeeded()
         }
     }
@@ -138,6 +146,8 @@ enum AnalyticsService {
         lock.withLock {
             _isEnabled = enabled
             if enabled {
+                if _discardsBeforeStart, !isSuppressed { client.discardStoredData() }
+                _discardsBeforeStart = false
                 startSDKIfNeeded()
             } else {
                 _waiting = []
@@ -150,7 +160,7 @@ enum AnalyticsService {
 
     static func configureForTesting(
         client: AnalyticsClient,
-        storedEnabled: @escaping () -> Bool,
+        storedEnabled: @escaping () -> Bool?,
         allowed: Bool?,
         launchArguments: [String] = []
     ) {
@@ -161,6 +171,7 @@ enum AnalyticsService {
             _isAllowed = allowed
             _waiting = []
             _isInitialized = false
+            _discardsBeforeStart = false
             _isEnabled = true
             _sdkRunning = false
             _sdkStartedAt = nil
@@ -174,9 +185,10 @@ enum AnalyticsService {
             _isAllowed = nil
             _waiting = []
             storedEnabled = {
-                hasConsent(AppDependencies.shared.settingsRepository.fetch())
+                AppDependencies.shared.settingsRepository.fetch().map(hasConsent)
             }
             _isInitialized = false
+            _discardsBeforeStart = false
             _isEnabled = true
             _sdkRunning = false
             _sdkStartedAt = nil
