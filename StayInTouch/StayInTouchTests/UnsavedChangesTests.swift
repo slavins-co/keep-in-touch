@@ -133,4 +133,36 @@ final class UnsavedChangesTests: XCTestCase {
         XCTAssertEqual(UnsavedChangesCopy.discard, "Discard changes")
         XCTAssertEqual(UnsavedChangesCopy.keepEditing, "Keep editing")
     }
+
+    // MARK: - Add from Contacts: the picks
+
+    /// The steps after the picker hold a swipe down, which would lose the picks.
+    func test_addFromContactsSteps_holdASwipeDown() async throws {
+        let contacts = [ContactSummary(identifier: "1", displayName: "Sample Person", initials: "SP")]
+        let cadences = [TestFactory.makeCadence(name: "Monthly", frequencyDays: 30)]
+        let frequencies = SettingsCadenceAssignmentView(contacts: contacts, cadences: cadences, onImport: { _ in }, onCancel: {})
+        let lastConnected = SettingsLastTouchSeedingView(contacts: contacts, onContinue: { _ in }, onCancel: {})
+        let picker = NewContactsPickerView(contacts: contacts, currentTrackedCount: { 0 }, capSource: "test", onImport: { _ in }, onCancel: {})
+
+        let holds = [
+            try await holdsASwipeDown(frequencies),
+            try await holdsASwipeDown(lastConnected),
+            // Nobody picked yet: nothing to lose.
+            try await holdsASwipeDown(picker.environmentObject(PurchaseManager.previewFree(store: CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)))),
+        ]
+        XCTAssertEqual(holds, [true, true, false])
+    }
+
+    private func holdsASwipeDown(_ view: some View) async throws -> Bool {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let root = UIViewController()
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let sheet = UIHostingController(rootView: view)
+        await withCheckedContinuation { done in root.present(sheet, animated: false) { done.resume() } }
+        try await Task.sleep(for: .milliseconds(300))
+        return sheet.isModalInPresentation
+    }
 }

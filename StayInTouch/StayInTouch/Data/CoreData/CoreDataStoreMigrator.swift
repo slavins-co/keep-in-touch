@@ -98,8 +98,9 @@ enum CoreDataStoreMigrator {
                 try fileManager.removeItem(at: source)
             } catch {
                 AppLogger.logWarning(
-                    "Failed to remove legacy Core Data file at \(source.path): \(error.localizedDescription)",
-                    category: AppLogger.coreData
+                    "Failed to remove legacy Core Data file, \(AppLogger.publicSummary(of: error))",
+                    category: AppLogger.coreData,
+                    privateDetail: "\(source.path): \(error.localizedDescription)"
                 )
             }
         }
@@ -116,8 +117,9 @@ enum CoreDataStoreMigrator {
             do {
                 try fileManager.removeItem(at: url)
                 AppLogger.logWarning(
-                    "Cleaned up orphan Core Data file at \(url.path) from a prior incomplete migration",
-                    category: AppLogger.coreData
+                    "Cleaned up orphan Core Data file from a prior incomplete migration",
+                    category: AppLogger.coreData,
+                    privateDetail: url.path
                 )
             } catch {
                 AppLogger.logError(

@@ -66,13 +66,17 @@ struct CadenceEditorSheet: View {
 
                 Section("Days between check-ins") {
                     Stepper(value: $frequencyDays, in: 1...365) {
-                        Text("\(frequencyDays) days")
+                        Text(String.inflected("^[\(frequencyDays) day](inflect: true)"))
+                    }
+                    // The warning has to be shorter, or Save is off (#594).
+                    .onChange(of: frequencyDays) { _, days in
+                        warningDays = min(warningDays, max(0, days - 1))
                     }
                 }
 
                 Section("Days of warning before due") {
                     Stepper(value: $warningDays, in: 0...max(0, frequencyDays - 1)) {
-                        Text("\(warningDays) days")
+                        Text(String.inflected("^[\(warningDays) day](inflect: true)"))
                     }
                     Text("Show \"due soon\" before the interval expires")
                         .font(DS.Typography.metadata)

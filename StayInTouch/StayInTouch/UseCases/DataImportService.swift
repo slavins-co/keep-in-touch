@@ -26,6 +26,52 @@ struct DataImportService {
         return "\(personId)-\(dayKey)-\(method.rawValue)-\(notesKey)"
     }
 
+    /// The file's connections that the app doesn't have yet. One in the app
+    /// stands for one in the file at most, so two of a kind on one day both
+    /// come back (#566).
+    static func newTouchEvents(
+        in entries: [(personId: UUID, events: [ExportTouchEvent])],
+        existing: (UUID) -> [TouchEvent],
+        calendar: Calendar
+    ) -> [(personId: UUID, event: ExportTouchEvent)] {
+        typealias Keyed = (at: Date, key: String, edited: Bool)
+        // The file drops fractions of a second.
+        func sameMoment(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalSince(b)) < 1 }
+        // Surest first, so what's left over is what the app lacks.
+        let rules: [(ExportTouchEvent, String, Keyed) -> Bool] = [
+            { event, key, inApp in key == inApp.key && sameMoment(event.at, inApp.at) },
+            // Edited here since the export. A note in the file is never dropped,
+            // nor is a connection that only shares its moment with another.
+            { event, _, inApp in inApp.edited && (event.notes ?? "").isEmpty && sameMoment(event.at, inApp.at) },
+            { _, key, inApp in key == inApp.key }
+        ]
+        var known: [UUID: [Keyed]] = [:]
+        var result: [(personId: UUID, event: ExportTouchEvent)] = []
+        for (personId, events) in entries {
+            func key(_ date: Date, _ method: TouchMethod, _ notes: String?) -> String {
+                touchEventDedupKey(personId: personId, date: date, method: method, notes: notes, calendar: calendar)
+            }
+            let inApp = known[personId] ?? existing(personId).map {
+                ($0.at, key($0.at, $0.method, $0.notes), $0.modifiedAt != $0.createdAt)
+            }
+            var unpaired = inApp
+            var missing = events.map { event in
+                (event: event, key: key(event.at, TouchMethod(rawValue: event.method) ?? .other, event.notes))
+            }
+            for matches in rules {
+                missing = missing.filter { item in
+                    guard let index = unpaired.firstIndex(where: { matches(item.event, item.key, $0) }) else { return true }
+                    unpaired.remove(at: index)
+                    return false
+                }
+            }
+            result += missing.map { (personId, $0.event) }
+            // Two entries in the file can go to one person.
+            known[personId] = inApp + missing.map { ($0.event.at, $0.key, false) }
+        }
+        return result
+    }
+
     func parseImportFile(url: URL) async -> ImportPreview? {
         guard url.startAccessingSecurityScopedResource() else { return nil }
         defer { url.stopAccessingSecurityScopedResource() }
@@ -134,7 +180,9 @@ struct DataImportService {
 
         // --- People classification ---
         // Never trust cnIdentifier from external files — use address book as trusted intermediary
-        let allExistingPeople = personRepository.fetchAll()
+        // Never a sample person: backups leave them out, and they go when the
+        // sample data does, so nobody real may be merged into one (#573).
+        let allExistingPeople = personRepository.fetchAll().filter { !$0.isDemoData }
         let existingById = Dictionary(uniqueKeysWithValues: allExistingPeople.map { ($0.id, $0) })
 
         // CN-based dedup: build lookup of tracked people by their CNContact identifier
@@ -179,8 +227,21 @@ struct DataImportService {
         // Name-only fallback for contacts not in address book
         let existingTrackedByName = Dictionary(
             grouping: allExistingPeople.filter { $0.isTracked },
-            by: { $0.displayName.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) }
+            by: { Self.normalizedName($0.displayName) }
         )
+
+        // Someone already here belongs to one entry in the file at most. People
+        // the file knows by id come first, then people an earlier import
+        // restored, so the rules below can't give either to a namesake (#567).
+        let fileIds = Set(importedPeople.map(\.id))
+        var takenIds = Set(allExistingPeople.map(\.id)).intersection(fileIds)
+        let restoredIds = Self.matchRestored(
+            importedPeople.filter { existingById[$0.id] == nil },
+            to: allExistingPeople.filter { $0.isTracked && !takenIds.contains($0.id) },
+            cadenceIdMap: cadenceIdMap, groupIdMap: groupIdMap,
+            history: touchEventRepository.fetchAll(for:)
+        )
+        takenIds.formUnion(restoredIds.values)
 
         var newPeople: [ExportPerson] = []
         var updatedPeople: [ExportPerson] = []
@@ -194,12 +255,14 @@ struct DataImportService {
                 skipped += 1
                 continue
             }
-            let normalizedName = person.displayName.lowercased()
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let normalizedName = Self.normalizedName(person.displayName)
 
             if existingById[person.id] != nil {
                 // 1. UUID match — same app/DB
                 updatedPeople.append(person)
+            } else if let restoredId = restoredIds[person.id] {
+                updatedPeople.append(person)
+                remappedIds[person.id] = restoredId
             } else {
                 // 2. CN match: find device contacts with this name, filter to tracked
                 let cnIds = deviceContactsByName[normalizedName] ?? []
@@ -208,18 +271,28 @@ struct DataImportService {
                 let uniqueMatches = Dictionary(grouping: trackedMatches, by: { $0.id })
                     .values.compactMap(\.first)
 
-                if uniqueMatches.count == 1, let match = uniqueMatches.first {
+                let freeMatches = uniqueMatches.filter { !takenIds.contains($0.id) }
+
+                if uniqueMatches.count == 1, let match = freeMatches.first {
                     // Single tracked match via address book → auto-match
                     updatedPeople.append(person)
                     remappedIds[person.id] = match.id
-                } else if uniqueMatches.count > 1 {
-                    // Multiple tracked matches → user must disambiguate
-                    ambiguousPeople.append((export: person, candidates: uniqueMatches))
-                } else if let nameMatches = existingTrackedByName[normalizedName],
-                          nameMatches.count == 1, let match = nameMatches.first {
-                    // 3. Name-only fallback (contact not in address book)
+                    takenIds.insert(match.id)
+                } else if freeMatches.count > 1 {
+                    // Multiple tracked matches → user must disambiguate. One
+                    // left over is no choice: rule 3 asks for shared history.
+                    ambiguousPeople.append((export: person, candidates: freeMatches))
+                } else if let namesakes = existingTrackedByName[normalizedName],
+                          case let free = namesakes.filter({ !takenIds.contains($0.id) }),
+                          free.count == 1, let match = free.first,
+                          namesakes.count == 1
+                            || Self.sharedEvents(person, touchEventRepository.fetchAll(for: match.id)) > 0 {
+                    // 3. Name-only fallback (contact not in address book). With
+                    // other namesakes here, only someone who has some of this
+                    // history already, so it never lands on a stranger.
                     updatedPeople.append(person)
                     remappedIds[person.id] = match.id
+                    takenIds.insert(match.id)
                 } else {
                     // 4. No match → new contact
                     newPeople.append(person)
@@ -228,38 +301,14 @@ struct DataImportService {
             touchEventCount += person.touchEvents?.count ?? 0
         }
 
-        // Compute new vs existing touch events for accurate preview
-        let calendar = Calendar.current
-        var existingEventKeys: Set<String> = []
-
-        // Build keys for all matched people (updatedPeople + ambiguousPeople)
-        let matchedPeople = updatedPeople + ambiguousPeople.map(\.export)
-        for exportPerson in matchedPeople {
-            let actualPersonId = remappedIds[exportPerson.id] ?? exportPerson.id
-            guard existingById[actualPersonId] != nil else { continue }
-            let existing = touchEventRepository.fetchAll(for: actualPersonId)
-            for e in existing {
-                existingEventKeys.insert(Self.touchEventDedupKey(personId: actualPersonId, date: e.at, method: e.method, notes: e.notes, calendar: calendar))
-            }
-        }
-
-        var newTouchEventCount = 0
-        for exportPerson in matchedPeople {
-            guard let events = exportPerson.touchEvents else { continue }
-            let actualPersonId = remappedIds[exportPerson.id] ?? exportPerson.id
-            for event in events {
-                let method = TouchMethod(rawValue: event.method) ?? .other
-                let key = Self.touchEventDedupKey(personId: actualPersonId, date: event.at, method: method, notes: event.notes, calendar: calendar)
-                if !existingEventKeys.contains(key) {
-                    newTouchEventCount += 1
-                    existingEventKeys.insert(key)
-                }
-            }
-        }
-        // All events from new people are always new
-        for exportPerson in newPeople {
-            newTouchEventCount += exportPerson.touchEvents?.count ?? 0
-        }
+        // The import uses the same rule, so the preview promises what it saves
+        let newTouchEventCount = Self.newTouchEvents(
+            in: (updatedPeople + ambiguousPeople.map(\.export) + newPeople).map {
+                (remappedIds[$0.id] ?? $0.id, $0.touchEvents ?? [])
+            },
+            existing: touchEventRepository.fetchAll(for:),
+            calendar: .current
+        ).count
 
         return ImportPreview(
             newPeople: newPeople,
@@ -280,7 +329,7 @@ struct DataImportService {
     }
 
     func executeImport(_ preview: ImportPreview) async -> ImportResult {
-        let (importedNewPeople, updated) = await backgroundWorkScheduler.perform { scope -> ([(id: UUID, displayName: String)], (cadences: Int, groups: Int)) in
+        await backgroundWorkScheduler.perform { scope -> ImportResult in
             let peopleRepo = scope.personRepository
             let touchRepo = scope.touchEventRepository
             let cadenceRepo = scope.cadenceRepository
@@ -288,6 +337,11 @@ struct DataImportService {
 
             let now = Date()
             var importedNewPeople: [(id: UUID, displayName: String)] = []
+            // Only what was saved is counted, so nobody deletes a backup that
+            // didn't come back (#575).
+            var saveFailed = false
+            var cadencesCreated = preview.newCadences.count
+            var groupsCreated = preview.newGroups.count
 
             // 1. Create new cadences from import (batch save)
             let existingCadenceCount = cadenceRepo.fetchAll().count
@@ -311,6 +365,8 @@ struct DataImportService {
                     try cadenceRepo.batchSave(cadencesToSave)
                 } catch {
                     AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.cadences")
+                    saveFailed = true
+                    cadencesCreated = 0
                 }
             }
 
@@ -333,11 +389,16 @@ struct DataImportService {
                     try groupRepo.batchSave(groupsToSave)
                 } catch {
                     AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.groups")
+                    saveFailed = true
+                    groupsCreated = 0
                 }
             }
 
             // Give frequencies and groups nobody edited here the file's settings.
             let updated = Self.applyFileSettings(from: preview, cadences: cadenceRepo, groups: groupRepo)
+            if updated.failed { saveFailed = true }
+            cadencesCreated += updated.cadences
+            groupsCreated += updated.groups
 
             // 3. Refresh valid cadence and group IDs after creation
             let allCadences = cadenceRepo.fetchAll()
@@ -443,6 +504,11 @@ struct DataImportService {
                 try peopleRepo.batchSave(personsToSave)
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.people")
+                // No history either: it would belong to nobody.
+                return ImportResult(
+                    importedPeople: [], totalPeople: 0,
+                    cadencesCreated: cadencesCreated, groupsCreated: groupsCreated, saveFailed: true
+                )
             }
 
             // 6. Touch events — fresh UUIDs, map personId to actual saved IDs
@@ -450,45 +516,32 @@ struct DataImportService {
             // Track most recent event per person for denormalized field update
             var mostRecentEvent: [UUID: ExportTouchEvent] = [:]
 
-            // Build content-based dedup set from existing touch events
-            let calendar = Calendar.current
-            var existingEventKeys: Set<String> = []
-            for exportPerson in allExported {
-                guard let actualPersonId = importedIdMap[exportPerson.id] else { continue }
-                let existing = touchRepo.fetchAll(for: actualPersonId)
-                for e in existing {
-                    existingEventKeys.insert(DataImportService.touchEventDedupKey(personId: actualPersonId, date: e.at, method: e.method, notes: e.notes, calendar: calendar))
-                }
-            }
+            let newTouchEvents = DataImportService.newTouchEvents(
+                in: allExported.compactMap { person in
+                    importedIdMap[person.id].map { ($0, person.touchEvents ?? []) }
+                },
+                existing: touchRepo.fetchAll(for:),
+                calendar: .current
+            )
 
             var touchEventsToSave: [TouchEvent] = []
-            for exportPerson in allExported {
-                guard let events = exportPerson.touchEvents,
-                      let actualPersonId = importedIdMap[exportPerson.id] else { continue }
-                for event in events {
-                    let method = TouchMethod(rawValue: event.method) ?? .other
-                    let key = DataImportService.touchEventDedupKey(personId: actualPersonId, date: event.at, method: method, notes: event.notes, calendar: calendar)
+            for (actualPersonId, event) in newTouchEvents {
+                touchEventsToSave.append(TouchEvent(
+                    id: UUID(),
+                    personId: actualPersonId,
+                    at: event.at,
+                    method: TouchMethod(rawValue: event.method) ?? .other,
+                    notes: event.notes,
+                    timeOfDay: event.timeOfDay.flatMap(TimeOfDay.init(rawValue:)),
+                    createdAt: now,
+                    modifiedAt: now
+                ))
 
-                    guard !existingEventKeys.contains(key) else { continue }
-                    existingEventKeys.insert(key)
-
-                    touchEventsToSave.append(TouchEvent(
-                        id: UUID(),
-                        personId: actualPersonId,
-                        at: event.at,
-                        method: method,
-                        notes: event.notes,
-                        timeOfDay: event.timeOfDay.flatMap(TimeOfDay.init(rawValue:)),
-                        createdAt: now,
-                        modifiedAt: now
-                    ))
-
-                    // Track most recent event per person
-                    if let current = mostRecentEvent[actualPersonId] {
-                        if event.at > current.at { mostRecentEvent[actualPersonId] = event }
-                    } else {
-                        mostRecentEvent[actualPersonId] = event
-                    }
+                // Track most recent event per person
+                if let current = mostRecentEvent[actualPersonId] {
+                    if event.at > current.at { mostRecentEvent[actualPersonId] = event }
+                } else {
+                    mostRecentEvent[actualPersonId] = event
                 }
             }
             if !touchEventsToSave.isEmpty {
@@ -496,6 +549,8 @@ struct DataImportService {
                     try touchRepo.batchSave(touchEventsToSave)
                 } catch {
                     AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.touchEvents")
+                    saveFailed = true
+                    mostRecentEvent = [:]
                 }
             }
 
@@ -518,19 +573,19 @@ struct DataImportService {
                         try peopleRepo.batchSave(denormUpdates)
                     } catch {
                         AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.executeImport.denorm")
+                        saveFailed = true
                     }
                 }
             }
 
-            return (importedNewPeople, updated)
+            return ImportResult(
+                importedPeople: importedNewPeople,
+                totalPeople: preview.totalPeople,
+                cadencesCreated: cadencesCreated,
+                groupsCreated: groupsCreated,
+                saveFailed: saveFailed
+            )
         }
-
-        return ImportResult(
-            importedPeople: importedNewPeople,
-            totalPeople: preview.totalPeople,
-            cadencesCreated: preview.newCadences.count + updated.cadences,
-            groupsCreated: preview.newGroups.count + updated.groups
-        )
     }
 
     /// Starts from the stored rows, not the preview's, so nothing saved since
@@ -538,7 +593,7 @@ struct DataImportService {
     /// saved, so a failed save isn't reported as imported.
     private static func applyFileSettings(
         from preview: ImportPreview, cadences: CadenceRepository, groups: GroupRepository
-    ) -> (cadences: Int, groups: Int) {
+    ) -> (cadences: Int, groups: Int, failed: Bool) {
         let storedCadences = cadences.fetchAll()
         let defaultId = preview.chosenDefaultId.flatMap { id in storedCadences.first { $0.id == id }?.id }
         let changedCadences = storedCadences.compactMap { stored -> Cadence? in
@@ -550,21 +605,86 @@ struct DataImportService {
         let changedGroups = groups.fetchAll().compactMap { stored in
             preview.updatedGroups.first { preview.groupIdMap[$0.id] == stored.id }?.applied(to: stored)
         }
-        var saved = (cadences: 0, groups: 0)
+        var saved = (cadences: 0, groups: 0, failed: false)
         // Apart, so one failing doesn't stop the other.
         do {
             if !changedCadences.isEmpty { try cadences.batchSave(changedCadences) }
             saved.cadences = preview.updatedCadences.count
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings.cadences")
+            saved.failed = true
         }
         do {
             if !changedGroups.isEmpty { try groups.batchSave(changedGroups) }
             saved.groups = preview.updatedGroups.count
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "DataImportService.applyFileSettings.groups")
+            saved.failed = true
         }
         return saved
+    }
+
+    // MARK: - Matching People
+
+    private static func normalizedName(_ name: String) -> String {
+        name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // The file drops fractions of a second.
+    private static func second(_ date: Date) -> Int { Int(date.timeIntervalSince1970.rounded(.down)) }
+
+    /// How many of the entry's connections the app has, as the import stored them.
+    private static func sharedEvents(_ entry: ExportPerson, _ history: [TouchEvent]) -> Int {
+        func mark(_ at: Date, _ method: TouchMethod, _ notes: String?) -> String {
+            "\(second(at))-\(method.rawValue)-\(notes ?? "")"
+        }
+        let here = Set(history.map { mark($0.at, $0.method, $0.notes) })
+        return (entry.touchEvents ?? [])
+            .filter { here.contains(mark($0.at, TouchMethod(rawValue: $0.method) ?? .other, $0.notes)) }.count
+    }
+
+    /// People an earlier import restored: they got a new id, but kept the name
+    /// and the creation date. Namesakes added together share both, so the best
+    /// fit pairs first: the most history in common, then the most details the
+    /// same, then the least of the file's history missing here. Someone with no
+    /// history in common pairs only when the file has an entry for everyone
+    /// here. Returns file id → app id.
+    private static func matchRestored(
+        _ entries: [ExportPerson], to people: [Person],
+        cadenceIdMap: [UUID: UUID], groupIdMap: [UUID: UUID], history: (UUID) -> [TouchEvent]
+    ) -> [UUID: UUID] {
+        func key(_ name: String, _ createdAt: Date) -> String { "\(second(createdAt))-\(normalizedName(name))" }
+        func sameDetails(_ entry: ExportPerson, _ person: Person) -> Int {
+            [
+                entry.cadenceId.flatMap { cadenceIdMap[$0] } == person.cadenceId,
+                Set(entry.groupIds.map { groupIdMap[$0] ?? $0 }) == Set(person.groupIds),
+                entry.birthday.flatMap(Birthday.from(jsonString:)) == person.birthday,
+                entry.nickname == person.nickname
+            ].filter { $0 }.count
+        }
+
+        let peopleByKey = Dictionary(grouping: people, by: { key($0.displayName, $0.createdAt) })
+        var pairs: [(entry: UUID, person: UUID, fit: (Int, Int, Int))] = []
+        for (key, namesakes) in Dictionary(grouping: entries, by: { key($0.displayName, $0.createdAt) }) {
+            guard let candidates = peopleByKey[key] else { continue }
+            for person in candidates {
+                let events = history(person.id)
+                for entry in namesakes {
+                    let shared = sharedEvents(entry, events)
+                    guard shared > 0 || candidates.count <= namesakes.count else { continue }
+                    let missing = (entry.touchEvents?.count ?? 0) - shared
+                    pairs.append((entry.id, person.id, (shared, sameDetails(entry, person), -missing)))
+                }
+            }
+        }
+        var result: [UUID: UUID] = [:]
+        var taken: Set<UUID> = []
+        for pair in pairs.sorted(by: { $0.fit > $1.fit })
+        where result[pair.entry] == nil && !taken.contains(pair.person) {
+            result[pair.entry] = pair.person
+            taken.insert(pair.person)
+        }
+        return result
     }
 
     // MARK: - Post-Import Contact Matching
@@ -580,13 +700,38 @@ struct DataImportService {
             return []
         }
 
+        // Sample people never own a card, so they don't compete for one (#573).
+        let everyone = personRepository.fetchAll().filter { !$0.isDemoData }
+        let imported = Set(people.map(\.id))
+        let linkedCards = Set(everyone.compactMap(\.cnIdentifier))
+        let unlinkedNames = Set(
+            everyone.filter { $0.cnIdentifier == nil && !imported.contains($0.id) }.map { Self.normalizedName($0.displayName) }
+        )
         return await Task.detached { () -> [ContactsFetcher.ContactMatchResult] in
             do {
-                return try ContactsFetcher.matchByDisplayName(people: people)
+                return Self.withoutSharedCards(
+                    try ContactsFetcher.matchByDisplayName(people: people),
+                    linked: linkedCards, unlinkedNames: unlinkedNames
+                )
             } catch {
                 AppLogger.logError(error, category: AppLogger.contacts, context: "fetchContactMatches")
                 return []
             }
         }.value
+    }
+
+    /// A Contacts card belongs to one person. When a namesake already has it or
+    /// could be its owner, nobody gets it and the user links by hand.
+    static func withoutSharedCards(
+        _ results: [ContactsFetcher.ContactMatchResult], linked: Set<String>, unlinkedNames: Set<String>
+    ) -> [ContactsFetcher.ContactMatchResult] {
+        var uses: [String: Int] = [:]
+        for case .matched(_, _, let card) in results { uses[card, default: 0] += 1 }
+        return results.map { result in
+            guard case .matched(let personId, let displayName, let card) = result,
+                  linked.contains(card) || uses[card, default: 0] > 1
+                    || unlinkedNames.contains(normalizedName(displayName)) else { return result }
+            return .noMatch(personId: personId, displayName: displayName)
+        }
     }
 }

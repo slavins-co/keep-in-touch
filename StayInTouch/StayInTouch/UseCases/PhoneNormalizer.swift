@@ -8,9 +8,13 @@ import Foundation
 /// Normalizes phone-number strings to digits-only with a country code, suitable
 /// for messenger universal links (e.g. https://wa.me/14155551212).
 ///
-/// This is deliberately lightweight — no libphonenumber. If the input starts
-/// with `+`, we trust the digits that follow. If it doesn't, we prepend the
-/// dialing code derived from `defaultRegion` (typically `Locale.current.region`).
+/// This is deliberately lightweight - no libphonenumber. If the input starts
+/// with `+`, or with the `00` (`011` in the US and Canada, `0011` in Australia,
+/// `010` in Japan) dialed in its place, we trust the digits that follow. If it
+/// doesn't, we prepend the dialing code derived from `defaultRegion` (typically
+/// `Locale.current.region`), without the leading 0 that many regions dial only
+/// at home (#585). A written "(0)" is that same 0 and is dropped, except in
+/// Italy, where the 0 is part of the number.
 ///
 /// Edge case: a US user messaging a UK contact whose stored number lacks
 /// `+44` will get a `+1`-prefixed number — wrong, but a documented limitation.
@@ -26,20 +30,68 @@ enum PhoneNormalizer {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        let hasExplicitCountryCode = trimmed.hasPrefix("+")
-        let digits = trimmed.filter { $0.isNumber }
+        let region = defaultRegion?.uppercased()
+        let isNorthAmerica = region == "US" || region == "CA"
+
+        var (digits, hasExplicitCountryCode) = splitExitCode(trimmed, region: region)
+        let isItalian = hasExplicitCountryCode ? digits.hasPrefix("39") : region == "IT"
+        if !isItalian {
+            let withoutWrittenZero = trimmed.replacingOccurrences(of: "(0)", with: "")
+            digits = splitExitCode(withoutWrittenZero, region: region).digits
+        }
         guard !digits.isEmpty else { return nil }
 
         if hasExplicitCountryCode {
             return digits
         }
-        guard let region = defaultRegion?.uppercased(),
-              let dialingCode = dialingCode(forRegion: region) else {
+        guard let region, let dialingCode = dialingCode(forRegion: region) else {
             // Couldn't determine country code; return digits as-is.
             // The messenger link may still resolve for the user's own region.
             return digits
         }
+        // "1 415 555 1212" already has its country code.
+        if isNorthAmerica, digits.count == 11, digits.hasPrefix("1") {
+            return digits
+        }
+        if usesTrunkZero(region: region), digits.hasPrefix("0") {
+            digits.removeFirst()
+        }
         return dialingCode + digits
+    }
+
+    /// The digits of `text` without a leading "00" (or the region's own exit
+    /// code), and whether it starts with a country code: after one of those,
+    /// or after "+".
+    private static func splitExitCode(_ text: String, region: String?) -> (digits: String, hasCountryCode: Bool) {
+        let digits = text.filter { $0.isNumber }
+        if text.hasPrefix("+") { return (digits, true) }
+        // The region's own code first: Australia's "0011" also starts with "00".
+        for code in [regionalExitCode(region: region), "00"].compactMap({ $0 }) where digits.hasPrefix(code) {
+            return (String(digits.dropFirst(code.count)), true)
+        }
+        return (digits, false)
+    }
+
+    /// What a region dials before a country code, where it isn't "00".
+    private static func regionalExitCode(region: String?) -> String? {
+        switch region {
+        case "US", "CA": return "011"
+        case "AU": return "0011"
+        case "JP": return "010"
+        default: return nil
+        }
+    }
+
+    /// Regions that dial a 0 in front of a number only at home. Italy keeps
+    /// its 0 abroad; ES, PT, NO, DK, SG, HK and MX have none.
+    private static func usesTrunkZero(region: String) -> Bool {
+        switch region {
+        case "GB", "AU", "DE", "FR", "NL", "BE", "CH", "AT", "SE", "FI", "IE",
+             "BR", "AR", "JP", "KR", "CN", "IN", "NZ", "ZA":
+            return true
+        default:
+            return false
+        }
     }
 
     /// Permissive phone filter that keeps digits and the leading `+`. Used by

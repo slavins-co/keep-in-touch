@@ -55,6 +55,8 @@ final class ManageGroupsViewModel: ObservableObject, ViewModelErrorHandling {
             try groupRepository.save(updated)
         }
         load()
+        // Home's filter menu and search use the groups (#579).
+        NotificationCenter.default.post(name: .personDidChange, object: nil)
     }
 
     func delete(group: Group) {
@@ -65,6 +67,8 @@ final class ManageGroupsViewModel: ObservableObject, ViewModelErrorHandling {
             try groupRepository.delete(id: group.id)
         }
         load()
+        // Home's filter menu and search use the groups (#579).
+        NotificationCenter.default.post(name: .personDidChange, object: nil)
     }
 
     func removeGroupFromPeople(groupId: UUID) {

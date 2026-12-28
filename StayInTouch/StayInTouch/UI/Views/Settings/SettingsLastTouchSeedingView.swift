@@ -42,7 +42,7 @@ struct SettingsLastTouchSeedingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { onCancel() }
+                    DiscardGuardedCancelButton(isDirty: true, onCancel: onCancel)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Import") { onContinue(selections) }
@@ -54,6 +54,8 @@ struct SettingsLastTouchSeedingView: View {
                 }
             }
         }
+        // The people picked in the step before are always at stake (P16).
+        .interactiveDismissDisabled()
     }
 
     private func binding(for contactId: String) -> Binding<LastTouchOption> {

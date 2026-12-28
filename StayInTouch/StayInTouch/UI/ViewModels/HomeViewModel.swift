@@ -151,6 +151,10 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
         // single sync point (audit E13, #317).
         cadencesById = Dictionary(uniqueKeysWithValues: cadences.map { ($0.id, $0) })
         groupsById = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, $0) })
+        // Nobody can match a deleted group or frequency, and the filter menu
+        // no longer lists it (#579).
+        if let id = selectedGroupId, groupsById[id] == nil { selectedGroupId = nil }
+        if let id = selectedCadenceId, cadencesById[id] == nil { selectedCadenceId = nil }
 
         // Row identity is the Person id, so a reload keeps the List's
         // scroll position (#382 removed the refreshToken rebuild).
@@ -178,12 +182,16 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     func updateSearchText(_ text: String) {
         searchText = text
         searchTask?.cancel()
+        // Nothing to wait for once the search is cleared. Waiting left the
+        // empty results up, which read as "No people yet" (#593).
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            applyFilters()
+            return
+        }
         searchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard let self, !Task.isCancelled else { return }
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                AnalyticsService.track("search.used")
-            }
+            AnalyticsService.track("search.used")
             await MainActor.run {
                 self.applyFilters()
             }
@@ -389,13 +397,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     @discardableResult
     func executeFreshStart() async -> Bool {
         let now = Date()
-        let people = personRepository.fetchTracked(includePaused: true)
-        var updated: [Person] = []
-        for var person in people {
-            person.lastTouchAt = now
-            person.modifiedAt = now
-            updated.append(person)
-        }
+        let updated = personRepository.fetchTracked(includePaused: true).map { $0.resettingClock(at: now) }
         let saved = handleRepositoryWrite("HomeViewModel.executeFreshStart", fallback: .saveFailed("FreshStart")) {
             try personRepository.batchSave(updated)
         } != nil

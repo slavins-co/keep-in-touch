@@ -67,7 +67,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         avatarStyleStore: AvatarStyleStore = AvatarStyleStore(),
         nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore(),
         eraseAll: (@MainActor () async throws -> Void)? = nil,
-        writeActivity: StoreWriteActivity = .shared
+        writeActivity: StoreWriteActivity = .shared,
+        exportFolder: URL = FileManager.default.temporaryDirectory
     ) {
         self.writeActivity = writeActivity
         self.eraseAll = eraseAll ?? { try await EraseAllDataUseCase.live(stack: coreDataStack).execute() }
@@ -87,7 +88,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             personRepository: personRepository,
             cadenceRepository: cadenceRepository,
             groupRepository: groupRepository,
-            touchEventRepository: touchEventRepository
+            touchEventRepository: touchEventRepository,
+            folder: exportFolder
         )
         self.importService = DataImportService(
             personRepository: personRepository,
@@ -392,22 +394,23 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         defer { writeActivity.end() }
         let now = Date()
         let backgroundContext = coreDataStack.newBackgroundContext()
-        await backgroundContext.perform {
+        let saved = await backgroundContext.perform {
             let repo = CoreDataPersonRepository(context: backgroundContext)
-            let people = repo.fetchTracked(includePaused: true)
-            var updated: [Person] = []
-            for var person in people {
-                person.lastTouchAt = now
-                person.modifiedAt = now
-                updated.append(person)
-            }
+            let updated = repo.fetchTracked(includePaused: true).map { $0.resettingClock(at: now) }
             do {
                 try repo.batchSave(updated)
+                return true
             } catch let error as RepositoryError {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.resetAllFrequencies")
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.resetAllFrequencies (unexpected)")
             }
+            return false
+        }
+        // The same words as a failed "Start fresh" on Home (#441, #575).
+        guard saved else {
+            ToastCenter.shared.showError(.saveFailed("FreshStart"))
+            return
         }
         await MainActor.run {
             load()
@@ -417,12 +420,17 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     // MARK: - Data Export (delegates to DataExportService)
 
+    static let exportFailure = "Couldn't make the export. Free up some storage and try again."
+
+    /// Empty when the export couldn't be written; the error toast is already up.
     func exportContacts(format: ExportFormat = .json) -> [URL] {
         let urls: [URL] = switch format {
         case .json: exportService.exportJSON()
         case .csv: exportService.exportCSV()
         }
-        if !urls.isEmpty {
+        if urls.isEmpty {
+            ToastCenter.shared.showError(AppError(message: Self.exportFailure))
+        } else {
             AnalyticsService.track("data.exported", parameters: ["format": format.rawValue])
         }
         return urls
@@ -436,7 +444,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func executeImport(_ preview: ImportPreview) async -> ImportResult {
         let result = await importService.executeImport(preview)
-        AnalyticsService.track("data.imported", parameters: ["count": "\(result.importedPeople.count)"])
+        if !result.saveFailed {
+            AnalyticsService.track("data.imported", parameters: ["count": "\(result.importedPeople.count)"])
+        }
         load()
         NotificationCenter.default.post(name: .personDidChange, object: nil)
         return result
@@ -492,16 +502,24 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         )
     }
 
-    func linkContactManually(personId: UUID, cnIdentifier: String) {
-        guard var person = personRepository.fetch(id: personId) else { return }
+    /// Returns why the person wasn't linked, or nil once they are (#572).
+    func linkContactManually(personId: UUID, cnIdentifier: String) -> String? {
+        let failure = "Couldn't save changes. Please try again."
+        guard var person = personRepository.fetch(id: personId) else { return failure }
+        // One card is one person (I15): the next sync would give both its name.
+        if let other = personRepository.otherPerson(linkedTo: cnIdentifier, than: personId) {
+            return "Already linked to \(other.displayName)."
+        }
         person.cnIdentifier = cnIdentifier
         person.contactUnavailable = false
         person.modifiedAt = Date()
         do {
             try personRepository.save(person)
             NotificationCenter.default.post(name: .personDidChange, object: nil)
+            return nil
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "linkContactManually")
+            return failure
         }
     }
 
@@ -564,12 +582,15 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         return fetchResult.contacts.count
     }
 
-    func importSelectedContacts(_ summaries: [ContactSummary]) async {
+    @discardableResult
+    func importSelectedContacts(_ summaries: [ContactSummary]) async -> Bool {
         await importSelectedContacts(summaries, groupAssignments: [:])
     }
 
-    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID], lastTouchSelections: [String: LastTouchOption] = [:]) async {
-        guard !summaries.isEmpty else { return }
+    /// Returns `false`, with the error toast up, when nobody could be saved.
+    @discardableResult
+    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID], lastTouchSelections: [String: LastTouchOption] = [:]) async -> Bool {
+        guard !summaries.isEmpty else { return true }
         isImporting = true
         writeActivity.begin()
         defer {
@@ -577,7 +598,12 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             writeActivity.end()
         }
 
-        await contactImportService.importSelectedContacts(summaries, groupAssignments: groupAssignments, lastTouchSelections: lastTouchSelections)
+        guard await contactImportService.importSelectedContacts(
+            summaries, groupAssignments: groupAssignments, lastTouchSelections: lastTouchSelections
+        ) else {
+            ToastCenter.shared.showError(.saveFailed("Contacts"))
+            return false
+        }
 
         pendingNewContacts = pendingNewContacts.filter { existing in
             !summaries.contains(where: { $0.identifier == existing.identifier })
@@ -590,6 +616,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         save()
         load()
         NotificationCenter.default.post(name: .contactsDidSync, object: nil)
+        return true
     }
 
     // MARK: - Private

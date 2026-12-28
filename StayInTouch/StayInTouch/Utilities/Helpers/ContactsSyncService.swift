@@ -89,9 +89,12 @@ enum ContactsSyncService {
 
                 if let summary = byId[cnId] {
                     // Contact still exists — sync name, nickname and clear unavailable flag
-                    updated.displayName = summary.displayName
+                    // A card with only a phone number has no name to give
+                    if summary.hasName {
+                        updated.displayName = summary.displayName
+                        updated.initials = summary.initials
+                    }
                     updated.nickname = summary.nickname
-                    updated.initials = summary.initials
                     if updated.contactUnavailable {
                         updated.contactUnavailable = false
                     }

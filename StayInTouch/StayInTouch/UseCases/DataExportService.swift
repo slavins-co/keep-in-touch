@@ -12,6 +12,7 @@ struct DataExportService {
     let cadenceRepository: CadenceRepository
     let groupRepository: GroupRepository
     let touchEventRepository: TouchEventRepository
+    var folder = FileManager.default.temporaryDirectory
 
     /// Cached formatters. Both `DateFormatter` and `ISO8601DateFormatter` are
     /// expensive to construct (~10ms first init); reusing one instance across
@@ -50,7 +51,7 @@ struct DataExportService {
     }
 
     func exportCSV() -> [URL] {
-        let rawPeople = personRepository.fetchAll()
+        let rawPeople = fetchRealPeople()
         let cadences = cadenceRepository.fetchAll()
         let groups = groupRepository.fetchAll()
 
@@ -135,13 +136,24 @@ struct DataExportService {
             urls.append(url)
         }
 
+        // One file without the other isn't an export (#575).
+        guard urls.count == 2 else {
+            for url in urls { try? FileManager.default.removeItem(at: url) }
+            return []
+        }
         return urls
     }
 
     // MARK: - Private
 
+    /// Sample people stay out: the file can't mark them, so an import would
+    /// bring them back as real ones (#573).
+    private func fetchRealPeople() -> [Person] {
+        personRepository.fetchAll().filter { !$0.isDemoData }
+    }
+
     private func fetchExportData() -> ([ExportPerson], [Cadence], [Group]) {
-        let people = personRepository.fetchAll()
+        let people = fetchRealPeople()
         let cadences = cadenceRepository.fetchAll()
         let groups = groupRepository.fetchAll()
 
@@ -161,7 +173,7 @@ struct DataExportService {
     }
 
     private func writeToTempFile(data: Data, filename: String) -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        let url = folder.appendingPathComponent(filename)
         do {
             try data.write(to: url, options: .atomic)
             return url

@@ -62,6 +62,8 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// writes are ignored (#406, #407, #536).
     private(set) var isRemoved = false
     private var eraseObserver: AnyCancellable?
+    /// The person before each log made here, by touch id, for `undoTouch`.
+    private var clocksBefore: [UUID: BulkLogTouchUseCase.Clock] = [:]
     /// Notes were saved without a `.personDidChange` post (#407).
     private var hasQuietChanges = false
     private var changeObserver: AnyCancellable?
@@ -76,6 +78,12 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
     /// Whether phone and email are known: previews carry theirs up front.
     var contactInfoLoaded: Bool { isPreview || contactInfoFetched }
+
+    /// Never linked to Contacts: an import found no match, or had no access
+    /// (#571). Sample people have no card to link.
+    var needsContactLink: Bool {
+        !isPreview && !person.isDemoData && !person.contactUnavailable && person.cnIdentifier == nil
+    }
 
     init(
         person: Person,
@@ -206,6 +214,16 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     /// Returns the birthday to display: manual override takes precedence over CNContact birthday
     var displayBirthday: Birthday? {
         person.birthday ?? contactBirthday
+    }
+
+    /// The button that clears the birthday saved in the app, or nil when it
+    /// would change nothing: without one of its own, the app shows the date
+    /// from Contacts (#581). The editor saves no year, so years don't count.
+    var clearBirthdayAction: ClearBirthdayAction? {
+        guard let saved = person.birthday else { return nil }
+        guard let contactBirthday else { return .remove }
+        let isSameDay = saved.month == contactBirthday.month && saved.day == contactBirthday.day
+        return isSameDay ? nil : .useContacts
     }
 
     /// The postmark cancelling the stamp: the newest logged touch, read from
@@ -350,31 +368,16 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
     func resumeAndUpdateLastTouch(date: Date?) {
         if isPreview || isRemoved { return }
-        var updated = personRepository.latest(person)
-        updated.isPaused = false
-        updated.modifiedAt = Date()
-
-        if let date {
-            let touch = TouchEvent(
-                id: UUID(),
-                personId: person.id,
-                at: date,
-                method: .other,
-                notes: "Resumed tracking",
-                timeOfDay: nil,
-                createdAt: Date(),
-                modifiedAt: Date()
-            )
-            handleRepositoryWrite("PersonDetailViewModel.resumeAndUpdateLastTouch", fallback: .saveFailed("PersonDetail")) {
+        let (updated, touch) = ResumeTracking.resumed(personRepository.latest(person), lastTouchAt: date)
+        if let touch {
+            let saved: Void? = handleRepositoryWrite("PersonDetailViewModel.resumeAndUpdateLastTouch", fallback: .saveFailed("PersonDetail")) {
                 try touchRepository.save(touch)
             }
-
-            updated.lastTouchAt = date
-            updated.lastTouchMethod = .other
-            updated.lastTouchNotes = "Resumed tracking"
+            guard saved != nil else { return }
         }
-
         savePerson(updated)
+        // Still paused, so a retry must not find this connection.
+        if person.isPaused, let touch { try? touchRepository.delete(id: touch.id) }
         touchEvents = fetchSortedEvents()
     }
 
@@ -433,6 +436,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             createdAt: now,
             modifiedAt: now
         )
+        let newest = touchRepository.fetchMostRecent(for: person.id)
         let saved: Void? = handleRepositoryWrite("PersonDetailViewModel.logTouch", fallback: .saveFailed("PersonDetail")) {
             try touchRepository.save(touch)
         }
@@ -441,7 +445,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
         // Newest-wins: a back-dated touch should not overwrite the
         // denormalized headline if a more recent touch already exists.
-        let updated = BulkLogTouchUseCase.applyTouch(to: personRepository.latest(person), event: touch, now: now)
+        let current = personRepository.latest(person)
+        clocksBefore[touch.id] = BulkLogTouchUseCase.Clock(current, newest: newest)
+        let updated = BulkLogTouchUseCase.applyTouch(to: current, event: touch, now: now)
         savePerson(updated)
 
         touchEvents = fetchSortedEvents()
@@ -461,7 +467,9 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
 
         touchEvents = fetchSortedEvents()
 
-        if touchEvents.first?.id == updatedTouch.id {
+        // The latest one, as the postmark reads it. The list's top line can be
+        // an earlier one: it sorts a day by time of day (#582).
+        if PostmarkContent.newestEvent(in: touchEvents)?.id == updatedTouch.id {
             edit {
                 $0.lastTouchMethod = method
                 $0.lastTouchNotes = notes
@@ -469,31 +477,48 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
         }
     }
 
+    /// A delete from the history: the snooze and reminder date the log
+    /// cleared stay cleared (I3).
     func deleteTouch(_ touch: TouchEvent) {
+        deleteTouch(touch, before: nil)
+    }
+
+    /// The quick action's Undo (I4): deletes that touch and gives back what
+    /// logging it replaced, a reset, snooze or reminder date included (#576).
+    func undoTouch(_ touch: TouchEvent) {
+        deleteTouch(touch, before: clocksBefore[touch.id])
+    }
+
+    private func deleteTouch(_ touch: TouchEvent, before: BulkLogTouchUseCase.Clock?) {
         if isPreview || isRemoved { return }
         AnalyticsService.track("connection.deleted")
-        handleRepositoryWrite("PersonDetailViewModel.deleteTouch", fallback: .deleteFailed("PersonDetail")) {
+        let deleted: Void? = handleRepositoryWrite("PersonDetailViewModel.deleteTouch", fallback: .deleteFailed("PersonDetail")) {
             try touchRepository.delete(id: touch.id)
         }
+        guard deleted != nil else { return }
         touchEvents = fetchSortedEvents()
 
-        // Shared with BulkLogTouchUseCase.reconcile so single-event
-        // undo and bulk batch-edit run through the same headline
-        // recompute logic.
+        // Shared with BulkLogTouchUseCase.reconcile, so Undo and
+        // "Forgot someone?" take a log back the same way.
         // Re-read the person: the Undo toast can fire after this screen
         // closed, and the copy here may predate an edit made elsewhere.
-        let updated = BulkLogTouchUseCase.recomputeLastTouch(
-            for: personRepository.latest(person),
-            from: touchEvents,
-            now: Date()
+        let updated = BulkLogTouchUseCase.takeBack(
+            touch, from: personRepository.latest(person), before: before, remaining: touchEvents, now: Date()
         )
         savePerson(updated)
     }
 
     func relinkContact(cnIdentifier: String) {
         if isPreview { return }
+        // One card is one person (I15): the next sync would give both its name.
+        if let other = personRepository.otherPerson(linkedTo: cnIdentifier, than: person.id) {
+            let name = other.shownName(showsNicknames: NicknameDisplayStore().showsNicknames)
+            quickActionMessage = "Already linked to \(name)."
+            return
+        }
         AnalyticsService.track("person.contactRelinked")
         edit { $0.cnIdentifier = cnIdentifier }
+        contactInfoFetched = false
         Task { await refreshContactInfo() }
     }
 
@@ -662,7 +687,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
             label = messenger.rawValue
         }
         if url == nil {
-            AppLogger.logWarning("Failed to create \(label) URL for contact \(person.id)", category: AppLogger.viewModel)
+            AppLogger.logWarning("Failed to create \(label) URL for a contact", category: AppLogger.viewModel, privateDetail: person.id.uuidString)
             quickActionMessage = "Couldn't read that phone number."
         }
         return url
@@ -671,7 +696,7 @@ final class PersonDetailViewModel: ObservableObject, ViewModelErrorHandling {
     private func buildEmailURL(email: String) -> URL? {
         guard let encoded = email.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let url = URL(string: "mailto:\(encoded)") else {
-            AppLogger.logWarning("Failed to create mailto URL for contact \(person.id)", category: AppLogger.viewModel)
+            AppLogger.logWarning("Failed to create mailto URL for a contact", category: AppLogger.viewModel, privateDetail: person.id.uuidString)
             return nil
         }
         return url
