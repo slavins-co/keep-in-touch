@@ -19,9 +19,27 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build & Unit Test
-    runs-on: macos-26
+    # The first entry keeps the name `Build & Unit Test`, the check required on
+    # main. The Xcode 27.1 entry is non-required and non-blocking
+    # (continue-on-error) until it has been green for a few PRs (#367).
+    name: ${{ matrix.check_name }}
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.experimental }}
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check_name: Build & Unit Test
+            runner: macos-26
+            xcode: '26.6'
+            simulator: iPhone 17 Pro
+            experimental: false
+          - check_name: Build & Unit Test (Xcode 27.1)
+            runner: xcode-27
+            xcode: '27.1'
+            simulator: iPhone 18 Pro
+            experimental: true
     env:
       PROJECT: StayInTouch/StayInTouch.xcodeproj
       SCHEME: StayInTouch
@@ -30,10 +48,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode (latest stable on the image)
+      # Pinned to an exact version so a toolchain move is a deliberate PR.
+      - name: Select Xcode ${{ matrix.xcode }}
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: ${{ matrix.xcode }}
 
       - name: Show toolchain
         run: |
@@ -55,11 +74,14 @@ jobs:
             -scheme "$SCHEME" \
             -clonedSourcePackagesDirPath "$SPM_CACHE"
 
-      - name: Select an available iPhone simulator
+      - name: Select simulator (${{ matrix.simulator }}, newest runtime)
         id: sim
+        env:
+          SIM_NAME: ${{ matrix.simulator }}
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
+          import json, os, sys
+          name = os.environ['SIM_NAME']
           data = json.load(sys.stdin)
           def rtkey(rt):
               parts = rt.rsplit('iOS-', 1)[-1].split('-')
@@ -71,13 +93,16 @@ jobs:
           runtimes.sort(reverse=True)
           for _, rt, devs in runtimes:
               for d in devs:
-                  if d.get('isAvailable') and d['name'].startswith('iPhone'):
+                  if d.get('isAvailable') and d['name'] == name:
+                      print(rt, d['name'], file=sys.stderr)
                       print(d['udid'])
                       sys.exit(0)
-          sys.exit('No available iPhone simulator found')
+          sys.exit('No available simulator named ' + name)
           ")
           echo "Selected simulator UDID: $UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # Informational only: the Duo simulator is not on every image yet.
+          xcrun simctl list devices available | grep -i "iPhone Duo" || echo "iPhone Duo simulator not present on this image"
 
       - name: Build & run unit tests
         env:
