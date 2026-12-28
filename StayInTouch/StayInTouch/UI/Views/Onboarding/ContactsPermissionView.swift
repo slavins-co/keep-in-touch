@@ -16,7 +16,7 @@ struct ContactsPermissionView: View {
         OnboardingStepLayout(
             title: "Choose your people",
             message: "Names, birthdays and photos come from Contacts. They never leave this phone.",
-            footnote: "Phone numbers and emails are looked up only when you reach out."
+            footnote: "Phone numbers and emails are looked up when you open someone's page, and never stored."
         ) {
             OnboardingStepStamp()
         } primary: {
