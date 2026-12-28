@@ -27,7 +27,6 @@ struct PaywallFooterContent: Equatable {
     /// Apple's standard license governs.
     static let licenseStatement = "Buying Pro gives you a license to use it."
     static let licenseLinkTitle = "License terms"
-    static let restoreTitle = "Restore purchases"
     static let licenseTermsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 
     /// Shown in the status slot when the price couldn't be loaded.
@@ -37,10 +36,6 @@ struct PaywallFooterContent: Equatable {
     let status: String?
     let primary: Primary
     let restoreEnabled: Bool
-
-    /// The message sends the person to Restore, so the button must be beside
-    /// it at every text size.
-    var statusAsksForRestore: Bool { status?.contains(Self.restoreTitle) == true }
 
     init(
         productState: PurchaseManager.ProductState,
