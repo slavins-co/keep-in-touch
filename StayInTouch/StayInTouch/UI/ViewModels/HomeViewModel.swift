@@ -389,13 +389,7 @@ final class HomeViewModel: ObservableObject, ViewModelErrorHandling {
     @discardableResult
     func executeFreshStart() async -> Bool {
         let now = Date()
-        let people = personRepository.fetchTracked(includePaused: true)
-        var updated: [Person] = []
-        for var person in people {
-            person.lastTouchAt = now
-            person.modifiedAt = now
-            updated.append(person)
-        }
+        let updated = personRepository.fetchTracked(includePaused: true).map { $0.resettingClock(at: now) }
         let saved = handleRepositoryWrite("HomeViewModel.executeFreshStart", fallback: .saveFailed("FreshStart")) {
             try personRepository.batchSave(updated)
         } != nil

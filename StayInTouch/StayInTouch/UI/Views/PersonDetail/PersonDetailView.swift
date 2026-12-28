@@ -690,7 +690,7 @@ struct PersonDetailView: View {
             actionTitle: "Undo"
         ) { [viewModel] in
             Haptics.light()
-            withAnimation(Motion.fade) { viewModel.deleteTouch(touch) }
+            withAnimation(Motion.fade) { viewModel.undoTouch(touch) }
         }
     }
 
