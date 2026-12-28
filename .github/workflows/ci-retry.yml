@@ -1,0 +1,56 @@
+name: CI retry
+
+# GitHub sometimes has no free Mac for a CI job. It then cancels the job after
+# 15 minutes with zero steps, and the run stays red until somebody re-runs it.
+# This re-runs those jobs, and only those: a job that ran any step has a real
+# result and is never touched. Three retries at most (attempts 2 to 4).
+#
+# workflow_run always uses the version of this file on main, so a pull request
+# cannot change what runs here.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Re-run jobs that never got a runner
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # re-run the jobs
+      checks: read # read why GitHub cancelled them
+    steps:
+      - name: Re-run if every failed job was lost
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          stop() { echo "Not re-running: $1" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+          run="repos/$REPO/actions/runs/$RUN_ID"
+
+          failed=$(gh api "$run/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.steps | length)"')
+          [ -n "$failed" ] || stop "no failed job"
+          while read -r job steps; do
+            [ "$steps" = 0 ] || stop "job $job ran, so its result is real"
+            reason=$(gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message')
+            grep -q "was not acquired by Runner" <<< "$reason" || stop "job $job was not lost to a missing runner"
+          done <<< "$failed"
+
+          # Re-running an old run would cancel a newer one (same concurrency group).
+          newest=$(gh api --method GET "repos/$REPO/actions/workflows/ci.yml/runs" \
+            -f branch="$BRANCH" -F per_page=1 --jq '.workflow_runs[0].id')
+          [ "$newest" = "$RUN_ID" ] || stop "a newer CI run exists for this branch"
+          now=$(gh api "$run" --jq '"\(.status) \(.run_attempt)"')
+          [ "$now" = "completed $ATTEMPT" ] || stop "somebody already re-ran it"
+
+          gh api --method POST "$run/rerun-failed-jobs" > /dev/null
+          echo "No runner on attempt $ATTEMPT: re-ran the lost jobs." | tee -a "$GITHUB_STEP_SUMMARY"
