@@ -194,6 +194,7 @@ Source: `UseCases/DataExportService.swift:31-139`, `UseCases/ExportModels.swift:
 - Onboarding always ends with `onboardingCompleted = true` and the tour marked as seen, whether notification permission was granted or not. That flag switches the root from onboarding to the main tabs.
 - Denying Contacts access leads to a "Contacts required" path that can still finish with zero people, or with sample data. Limited Contacts access counts as access.
 - Granted notifications turn on `notificationsEnabled`.
+- Every way to the notifications step first asks about anonymous usage stats, once: two equal answers, nothing pre-selected, and neither holds up onboarding (#570).
 
 [UI-ADJACENT]
 Source: `UI/ViewModels/OnboardingViewModel.swift:255-321,420-440,511-518,551-573`, `UI/Views/ContentView.swift:20-28`.
@@ -490,10 +491,10 @@ Source: `UseCases/PurchaseManager.swift:205-302`, `UseCases/EntitlementBootstrap
 
 ## Privacy and platform
 
-**I55. Data stays on the device; analytics can be switched off.**
+**I55. Data stays on the device; analytics are off until the person says yes.**
 - No cloud sync and no server.
 - Data lives in the App Group `group.slavins.co.KeepInTouch`, in `StayInTouch.sqlite`. The store, the entitlement cache and the widget's store all use file protection `completeUntilFirstUserAuthentication`.
-- The only network traffic is anonymous TelemetryDeck analytics. The analytics library starts only when analytics is on (default on). Turning it off in Settings stops it, and nothing is sent.
+- The only network traffic is anonymous TelemetryDeck analytics. The analytics library starts only when analytics is on, which takes a yes in onboarding or in Settings (off by default since #570), and the age signal allows it (#554). Turning it off in Settings stops it, and nothing is sent.
 
 Source: `Shared/AppGroup.swift:12-22`, `Data/CoreData/CoreDataStack.swift:136-141`, `Shared/EntitlementCache.swift:46-50`, `KeepInTouchWidget/WidgetCoreData.swift:38-39`, `UseCases/AnalyticsService.swift:43-80`, `UI/ViewModels/SettingsViewModel.swift:250-255`, `PrivacyInfo.xcprivacy`.
 

@@ -193,9 +193,11 @@ class MockTouchEventRepository: TouchEventRepository, @unchecked Sendable {
 final class MockSettingsRepository: AppSettingsRepository, @unchecked Sendable {
     var settings: AppSettings?
     var saveCount = 0
+    var saveError: Error?
 
     func fetch() -> AppSettings? { settings }
     func save(_ settings: AppSettings) throws {
+        if let saveError { throw saveError }
         self.settings = settings
         saveCount += 1
     }

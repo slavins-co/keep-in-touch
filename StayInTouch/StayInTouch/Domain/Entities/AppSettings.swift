@@ -48,4 +48,8 @@ struct AppSettings: Identifiable, Equatable, Sendable {
     /// status is frozen and never re-evaluated (so a fresh install that later
     /// completes onboarding is not retroactively grandfathered).
     var proStatusEvaluated: Bool = false
+
+    /// True once the person chose whether to share usage stats, in onboarding or
+    /// with the Settings switch (#570). `analyticsEnabled` counts only with it.
+    var analyticsAnswered: Bool = false
 }

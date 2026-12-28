@@ -3,6 +3,7 @@
 //  KeepInTouch
 //
 
+import CryptoKit
 import Foundation
 import TelemetryDeck
 
@@ -13,6 +14,8 @@ protocol AnalyticsClient: Sendable {
     func initialize(appID: String)
     func terminate()
     func signal(_ name: String, parameters: [String: String])
+    /// Deletes what earlier launches left on disk: unsent signals and usage history.
+    func discardStoredData()
 }
 
 extension AnalyticsClient {
@@ -38,17 +41,35 @@ struct TelemetryDeckClient: AnalyticsClient {
     func signal(_ name: String, parameters: [String: String]) {
         TelemetryDeck.signal(name, parameters: parameters)
     }
+
+    /// TelemetryDeck 2.x saves unsent signals here in the background (its
+    /// `SignalCache.fileURL()`) and sends them the next time it starts. It has no
+    /// call to clear them, so check the name when updating the SDK.
+    static let unsentSignalsURL = URL.cachesDirectory.appending(path: "telemetrysignalcache")
+
+    /// TelemetryDeck 2.x keeps its usage history here (`TelemetryDeck.customDefaults`):
+    /// first day, days used, sessions. It adds them to every signal, so left in
+    /// place a later yes would send them. Check this name too when updating the SDK.
+    static let historySuiteName: String = {
+        let hash = SHA256.hash(data: Data(AnalyticsService.appID.utf8))
+        return "com.telemetrydeck." + hash.map { String(format: "%02x", $0) }.joined().suffix(12)
+    }()
+
+    func discardStoredData() {
+        try? FileManager.default.removeItem(at: Self.unsentSignalsURL)
+        UserDefaults.standard.removePersistentDomain(forName: Self.historySuiteName)
+    }
 }
 
 enum AnalyticsService {
-    private static let appID = "C41D550D-50EA-40BC-9605-584654EE2D5B"
+    fileprivate static let appID = "C41D550D-50EA-40BC-9605-584654EE2D5B"
     private static let lock = NSLock()
     // Guarded by `lock` on every access, so concurrent access is serialized.
     // `nonisolated(unsafe)` documents that the synchronization is manual
     // rather than actor-provided.
     nonisolated(unsafe) private static var client: AnalyticsClient = TelemetryDeckClient()
     nonisolated(unsafe) private static var storedEnabled: () -> Bool = {
-        AppDependencies.shared.settingsRepository.fetch()?.analyticsEnabled ?? true
+        hasConsent(AppDependencies.shared.settingsRepository.fetch())
     }
     /// UI-test launches (`-uiTesting`) never start the SDK or send (#478).
     nonisolated(unsafe) private static var isSuppressed =
@@ -68,13 +89,22 @@ enum AnalyticsService {
     /// API, unlike `ProcessInfo.systemUptime`.
     nonisolated(unsafe) private static var _sdkStartedAt: ContinuousClock.Instant?
 
+    /// Off until the person said yes (#570). A setting left on from before the
+    /// app asked is not a yes.
+    static func hasConsent(_ settings: AppSettings?) -> Bool {
+        guard let settings else { return false }
+        return settings.analyticsEnabled && settings.analyticsAnswered
+    }
+
     /// Reads the stored setting first; starts the SDK only when analytics is on
-    /// and allowed.
+    /// and allowed. When it is off, what the SDK left on disk goes too: a version
+    /// that never asked may have saved it, and a later yes must not send it (#570).
     static func initialize() {
         lock.withLock {
             guard !_isInitialized else { return }
             _isEnabled = storedEnabled()
             _isInitialized = true
+            if !_isEnabled, !isSuppressed { client.discardStoredData() }
             startSDKIfNeeded()
         }
     }
@@ -144,7 +174,7 @@ enum AnalyticsService {
             _isAllowed = nil
             _waiting = []
             storedEnabled = {
-                AppDependencies.shared.settingsRepository.fetch()?.analyticsEnabled ?? true
+                hasConsent(AppDependencies.shared.settingsRepository.fetch())
             }
             _isInitialized = false
             _isEnabled = true

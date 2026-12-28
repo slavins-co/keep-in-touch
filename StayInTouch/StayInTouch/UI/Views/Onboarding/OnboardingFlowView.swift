@@ -11,7 +11,7 @@ import SwiftUI
 /// swipe-back. One progress bar sits over the stack, in the navigation bar's
 /// middle, rather than in each page's toolbar, so a push slides the pages
 /// under a single bar that fills in place (#448). When contacts are imported
-/// the view model makes notifications the new root; the stack is rebuilt
+/// the view model makes the next step the new root; the stack is rebuilt
 /// (cross-fade) so back cannot reach the pre-import steps.
 struct OnboardingFlowView: View {
     @ObservedObject var viewModel: OnboardingViewModel
@@ -67,6 +67,8 @@ struct OnboardingFlowView: View {
             CadenceAssignmentView(viewModel: viewModel)
         case .lastTouchSeeding:
             LastTouchSeedingView(viewModel: viewModel)
+        case .analyticsConsent:
+            AnalyticsConsentView(viewModel: viewModel)
         case .notificationsPermission:
             NotificationsPermissionView(viewModel: viewModel)
         }

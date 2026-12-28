@@ -73,7 +73,7 @@ V0.5.0 is the biggest release yet. Connection logging now works hands-free throu
 - All data stored locally on device (Core Data, encrypted at rest by iOS)
 - Screenshot blur protection when the app is backgrounded (hides contacts in the app switcher)
 - No cloud sync, no advertising, no cross-app tracking
-- Anonymous usage analytics via [TelemetryDeck](https://telemetrydeck.com) (opt-out in Settings)
+- Anonymous usage analytics via [TelemetryDeck](https://telemetrydeck.com) (off unless you turn it on)
 - Read-only Contacts access (fetched on-demand, never stored externally)
 - One third-party dependency (TelemetryDeck); everything else is Apple frameworks
 - [Privacy policy](docs/privacy-policy.md)
