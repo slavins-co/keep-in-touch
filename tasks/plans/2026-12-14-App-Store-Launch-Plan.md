@@ -85,7 +85,8 @@ Remaining 20%, correctness first:
 
 #### Age-assurance items (added 2026-12-26)
 **Do all of these before the "Submit for review" box above, and the first one before the archive box.** Detail, sources and the release checklist: `tasks/plans/2026-12-26-regulatory-compliance.md`.
-- [ ] #554, #555 (privacy policy) and #556 (privacy manifest) merged and in the build, and the Declared Age Range capability enabled on the App ID
+- [x] #554, #555 (privacy policy) and #556 (privacy manifest) merged (#606)
+- [ ] **Turn on Declared Age Range for `slavins.co.KeepInTouch` in the Apple developer account, before the next TestFlight or App Store build.** It is off as of 2026-12-28: the device build for #612 failed on it, and the copy tested on the phone left that permission out. So the age check has still never run on a device. Done when a device build signs with `com.apple.developer.declared-age-range` still in `StayInTouch.entitlements`
 - [ ] Age rating answers, including Age Assurance (the record replaces the "No" in the #376 draft; Review Notes updated to match), Shared Location and Dating; rationale saved
 - [ ] Privacy label lists Device ID and Product Interaction
 - [ ] EU trader status declared; availability set to the US only
