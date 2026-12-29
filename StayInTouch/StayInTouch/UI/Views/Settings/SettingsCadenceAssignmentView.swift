@@ -45,7 +45,7 @@ struct SettingsCadenceAssignmentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { onCancel() }
+                    DiscardGuardedCancelButton(isDirty: true, onCancel: onCancel)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Import") { onImport(assignments) }
@@ -58,6 +58,8 @@ struct SettingsCadenceAssignmentView: View {
                 }
             }
         }
+        // The people picked in the step before are always at stake (P16).
+        .interactiveDismissDisabled()
     }
 
     private func binding(for contactId: String) -> Binding<UUID> {

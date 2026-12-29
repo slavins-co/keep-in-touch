@@ -30,6 +30,8 @@ final class OnboardingViewModelTests: XCTestCase {
         ]
         settingsRepo = MockSettingsRepository()
         settingsRepo.settings = TestFactory.makeSettings()
+        // `AnalyticsConsentTests` covers the ask (#570); here it is behind us.
+        settingsRepo.settings?.analyticsAnswered = true
         stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
 
         sut = OnboardingViewModel(
@@ -119,6 +121,44 @@ final class OnboardingViewModelTests: XCTestCase {
 
         XCTAssertEqual(sut.filteredContacts.count, 1)
         XCTAssertEqual(sut.filteredContacts.first?.displayName, "Alice")
+    }
+
+    // MARK: - Relaunch before finishing (#587)
+
+    func testRelaunchAfterImport_asksAboutStatsWhenNotAnsweredYet() throws {
+        let repo = CoreDataPersonRepository(context: stack.viewContext)
+        try repo.save(TestFactory.makePerson(name: "Person", cadenceId: monthlyGroupId))
+
+        let relaunched = OnboardingViewModel(coreDataStack: stack)
+        relaunched.start()
+
+        XCTAssertEqual(relaunched.step, .analyticsConsent)
+        XCTAssertFalse(relaunched.canGoBack)
+    }
+
+    func testRelaunchAfterImportStaysAtNotifications() throws {
+        let repo = CoreDataPersonRepository(context: stack.viewContext)
+        try repo.batchSave((1...12).map { TestFactory.makePerson(name: "Person \($0)", cadenceId: monthlyGroupId) })
+        let settingsRepo = CoreDataAppSettingsRepository(context: stack.viewContext)
+        var settings = try XCTUnwrap(settingsRepo.fetch())
+        settings.analyticsAnswered = true
+        try settingsRepo.save(settings)
+
+        let relaunched = OnboardingViewModel(coreDataStack: stack)
+        relaunched.start()
+
+        XCTAssertEqual(relaunched.step, .notificationsPermission)
+        XCTAssertFalse(relaunched.canGoBack)
+    }
+
+    func testRelaunchWithOnlySamplePeopleStartsAtWelcome() throws {
+        let repo = CoreDataPersonRepository(context: stack.viewContext)
+        try repo.save(TestFactory.makePerson(name: "Sample", cadenceId: monthlyGroupId, isDemoData: true))
+
+        let relaunched = OnboardingViewModel(coreDataStack: stack)
+        relaunched.start()
+
+        XCTAssertEqual(relaunched.step, .welcome)
     }
 
     // MARK: - Cadence Selection
@@ -717,6 +757,14 @@ final class OnboardingViewModelTests: XCTestCase {
         )
     }
 
+    /// #591
+    func testPickerOrderIgnoresAccentsAndCase() {
+        let names = ["Zed", "andy", "Élodie", "Anne"]
+        sut.contacts = names.map { ContactSummary(identifier: $0, displayName: $0, initials: "") }
+        sut.selectedContactIds = Set(names)
+        XCTAssertEqual(sut.selectedContactsInPickerOrder.map(\.displayName), ["andy", "Anne", "Élodie", "Zed"])
+    }
+
     func testSetAllCadenceAppliesToEveryPerson() throws {
         selectSamplePeople()
         let weekly = try XCTUnwrap(cadenceRepo.cadences.first { $0.name == "Weekly" })
@@ -824,6 +872,27 @@ final class OnboardingViewModelTests: XCTestCase {
         XCTAssertFalse(vm.contactsAccessNeedsSettings)
         XCTAssertEqual(vm.step, .contactPicker)
         XCTAssertEqual(vm.contacts.map(\.identifier), ["s1"])
+    }
+
+    /// A Contacts card can hold only a phone number. Its row would be blank (#574).
+    func testPicker_leavesOutCardsWithoutAName() async {
+        let status = StatusBox(.denied)
+        let vm = OnboardingViewModel(
+            coreDataStack: stack,
+            personRepository: personRepo,
+            cadenceRepository: cadenceRepo,
+            settingsRepository: settingsRepo,
+            contactsAuthorizationStatus: { status.value },
+            requestContactsAccess: { true },
+            fetchContacts: {
+                [ContactSummary(identifier: "named", displayName: "Sample Person", initials: "SP"),
+                 ContactSummary(identifier: "blank", displayName: " ", initials: "")]
+            }
+        )
+        vm.skipContactsPermission()
+        status.value = .authorized
+        await vm.contactsAuthorizationMayHaveChanged()
+        XCTAssertEqual(vm.contacts.map(\.identifier), ["named"])
     }
 
     func testReturningFromSettingsStillDeniedStays() async {

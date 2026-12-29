@@ -191,6 +191,30 @@ final class AccessoryWidgetLogicTests: XCTestCase {
         XCTAssertEqual(AccessoryWidgetLogic.inlineLabel(snapshot: snapshot).text, "No one is due yet")
     }
 
+    func testInlineTapURL_onePersonDue_opensThatPerson() {
+        let sam = makeFeatured(displayName: "Sam", nickname: nil, status: .overdue(daysOverdue: 5))
+        let overdue = makeSnapshot(overdueCount: 1, dueSoonCount: 0, featured: [sam])
+        XCTAssertEqual(AccessoryWidgetLogic.inlineTapURL(snapshot: overdue), DeepLinkRoute.person(sam.id).url())
+        let dueSoon = makeSnapshot(overdueCount: 0, dueSoonCount: 1, featured: [sam])
+        XCTAssertEqual(AccessoryWidgetLogic.inlineTapURL(snapshot: dueSoon), DeepLinkRoute.person(sam.id).url())
+    }
+
+    func testInlineTapURL_severalPeopleDue_opensTheList() {
+        let sam = makeFeatured(displayName: "Sam", nickname: nil, status: .overdue(daysOverdue: 5))
+        for (overdue, dueSoon) in [(3, 0), (0, 2), (1, 1)] {
+            let snapshot = makeSnapshot(overdueCount: overdue, dueSoonCount: dueSoon, featured: [sam])
+            XCTAssertEqual(
+                AccessoryWidgetLogic.inlineTapURL(snapshot: snapshot), DeepLinkRoute.overdue.url(),
+                "\(overdue) past due, \(dueSoon) coming up"
+            )
+        }
+    }
+
+    func testInlineTapURL_nobodyDue_opensTheList() {
+        let snapshot = makeSnapshot(overdueCount: 0, dueSoonCount: 0, featured: [], hasTrackedPeople: true)
+        XCTAssertEqual(AccessoryWidgetLogic.inlineTapURL(snapshot: snapshot), DeepLinkRoute.overdue.url())
+    }
+
     func testIdleText_andAccessibilityLabel() {
         XCTAssertEqual(AccessoryWidgetLogic.idleText(hasLoggedTouch: true), "All caught up")
         XCTAssertEqual(AccessoryWidgetLogic.idleText(hasLoggedTouch: false), "No one is due yet")

@@ -166,17 +166,12 @@ struct ContactPickerView: View {
     }
 
     private var groupedContacts: [(letter: String, contacts: [ContactSummary])] {
-        let grouped = Dictionary(grouping: viewModel.filteredContacts) { contact -> String in
-            let firstChar = contact.displayName.prefix(1).uppercased()
-            return firstChar.rangeOfCharacter(from: CharacterSet.letters) != nil ? firstChar : "#"
-        }
+        let grouped = Dictionary(grouping: viewModel.filteredContacts) { NameOrder.sectionLetter(for: $0.displayName) }
 
         return grouped.sorted { lhs, rhs in
-            if lhs.key == "#" { return false }
-            if rhs.key == "#" { return true }
-            return lhs.key < rhs.key
+            NameOrder.sectionPrecedes(lhs.key, rhs.key)
         }.map { key, contacts in
-            (letter: key, contacts: contacts.sorted { $0.displayName < $1.displayName })
+            (letter: key, contacts: contacts.sorted { NameOrder.namePrecedes($0.displayName, $1.displayName) })
         }
     }
 }

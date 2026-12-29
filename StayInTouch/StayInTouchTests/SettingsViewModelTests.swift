@@ -69,6 +69,25 @@ final class SettingsViewModelTests: XCTestCase {
         cleanupURLs(urls)
     }
 
+    /// It closed without a word (#575).
+    func testExport_saysSoWhenNothingCanBeWritten() {
+        sut = SettingsViewModel(
+            settingsRepository: settingsRepo,
+            cadenceRepository: cadenceRepo,
+            groupRepository: groupRepo,
+            personRepository: personRepo,
+            touchEventRepository: touchEventRepo,
+            exportFolder: FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID().uuidString)")
+        )
+        defer { ToastCenter.shared.reset() }
+
+        for format in ExportFormat.allCases {
+            ToastCenter.shared.reset()
+            XCTAssertTrue(sut.exportContacts(format: format).isEmpty)
+            XCTAssertEqual(ToastCenter.shared.current?.message, SettingsViewModel.exportFailure)
+        }
+    }
+
     func testExportEmptyContactsReturnsEmptyArray() throws {
         let urls = sut.exportContacts()
         XCTAssertEqual(urls.count, 1)
@@ -967,7 +986,7 @@ final class SettingsViewModelTests: XCTestCase {
     /// Home, Contacts and Settings each import through their own view model.
     func testImport_reportsItselfToTheSharedActivity() async {
         let activity = StoreWriteActivity()
-        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: false)
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
         let viewModel = SettingsViewModel(
             coreDataStack: stack,
             settingsRepository: settingsRepo,
@@ -988,6 +1007,50 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertTrue(wasBusy, "busy until the import is done")
         XCTAssertFalse(activity.isBusy)
         watch.cancel()
+    }
+
+    /// Settings changed on the Settings tab while Home still held the old copy (#588).
+    func testImport_keepsSettingsChangedOnAnotherScreen() async throws {
+        let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+        func makeViewModel() -> SettingsViewModel {
+            SettingsViewModel(
+                coreDataStack: stack, settingsRepository: settingsRepo, cadenceRepository: cadenceRepo,
+                groupRepository: groupRepo, personRepository: personRepo, touchEventRepository: touchEventRepo,
+                notificationCenter: MockUserNotificationCenter(), writeActivity: StoreWriteActivity()
+            )
+        }
+        let home = makeViewModel()
+        let settingsTab = makeViewModel()
+        defer { AnalyticsService.resetForTesting() }
+        settingsTab.setTheme(.dark)
+        settingsTab.setHideContactNamesInNotifications(true)
+        settingsTab.setAnalyticsEnabled(false)
+
+        await home.importSelectedContacts([ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")])
+
+        let stored = try XCTUnwrap(settingsRepo.fetch())
+        XCTAssertEqual(stored.theme, .dark)
+        XCTAssertTrue(stored.hideContactNamesInNotifications)
+        XCTAssertFalse(stored.analyticsEnabled)
+        XCTAssertNotNil(stored.lastContactsSyncAt)
+    }
+
+    /// `sut`'s store has no frequency to give anyone, so nobody is saved (#575).
+    func testImport_saysSoWhenNobodyWasSaved() async {
+        let sample = ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")
+        sut.pendingNewContacts = [sample]
+        ToastCenter.shared.reset()
+        defer { ToastCenter.shared.reset() }
+        let synced = expectation(forNotification: .contactsDidSync, object: nil)
+        synced.isInverted = true
+
+        let saved = await sut.importSelectedContacts([sample])
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(ToastCenter.shared.current?.message, AppError.saveFailed("Contacts").message)
+        XCTAssertEqual(sut.pendingNewContacts.map(\.identifier), ["cn-1"])
+        XCTAssertNil(settingsRepo.settings?.lastContactsSyncAt)
+        await fulfillment(of: [synced], timeout: 0.1)
     }
 
     func testEraseAllData_saysSoWhenNothingWasRemoved() async {
@@ -1023,6 +1086,60 @@ final class SettingsViewModelAuthorizationTests: XCTestCase {
             touchEventRepository: MockTouchEventRepository(),
             notificationCenter: center
         )
+    }
+
+    /// People added just before are still being saved when the prompt is up. The
+    /// save puts the stored settings back, which must not undo the Allow.
+    func testReminderTurnedOn_whileAddedPeopleAreStillSaving_staysOn() async throws {
+        let toggles: [(String, (SettingsViewModel) async -> Void, KeyPath<AppSettings, Bool>)] = [
+            ("daily", { await $0.setNotificationsEnabled(true) }, \.notificationsEnabled),
+            ("digest", { await $0.setDigestEnabled(true) }, \.digestEnabled),
+            ("birthdays", { await $0.setBirthdayNotificationsEnabled(true) }, \.birthdayNotificationsEnabled),
+        ]
+        for (name, turnOn, field) in toggles {
+            let stack = CoreDataStack.make(inMemory: true, shouldSeedDefaults: true)
+            let repo = CoreDataAppSettingsRepository(context: stack.viewContext)
+            let prompt = MockUserNotificationCenter()
+            prompt.status = .notDetermined
+            let settings = SettingsViewModel(
+                coreDataStack: stack, settingsRepository: repo,
+                cadenceRepository: CoreDataCadenceRepository(context: stack.viewContext),
+                groupRepository: CoreDataGroupRepository(context: stack.viewContext),
+                personRepository: CoreDataPersonRepository(context: stack.viewContext),
+                touchEventRepository: CoreDataTouchEventRepository(context: stack.viewContext),
+                notificationCenter: prompt, writeActivity: StoreWriteActivity()
+            )
+            prompt.duringRequest = {
+                await settings.importSelectedContacts([ContactSummary(identifier: "cn-1", displayName: "Sample Person", initials: "SP")])
+            }
+
+            await turnOn(settings)
+
+            XCTAssertEqual(repo.fetch()?[keyPath: field], true, "\(name), stored")
+            XCTAssertTrue(settings.settings[keyPath: field], "\(name), shown")
+            XCTAssertNotNil(repo.fetch()?.lastContactsSyncAt, "the import ran")
+        }
+    }
+
+    /// Off again before iOS has answered: the last tap wins.
+    func testReminderTurnedOnAndOffBeforeTheAnswer_staysOff() async {
+        let toggles: [(String, @MainActor (SettingsViewModel, Bool) async -> Void, KeyPath<AppSettings, Bool>)] = [
+            ("daily", { await $0.setNotificationsEnabled($1) }, \.notificationsEnabled),
+            ("digest", { await $0.setDigestEnabled($1) }, \.digestEnabled),
+            ("birthdays", { await $0.setBirthdayNotificationsEnabled($1) }, \.birthdayNotificationsEnabled),
+        ]
+        for (name, set, field) in toggles {
+            for allowed in [true, false] {
+                center.status = .notDetermined
+                center.grantOnRequest = allowed
+                let settings = sut!
+                center.duringRequest = { await set(settings, false) }
+
+                await set(settings, true)
+
+                XCTAssertFalse(settings.settings[keyPath: field], "\(name), allowed \(allowed)")
+            }
+        }
     }
 
     func testEnsureAuthorizedRequestsWhenNotDetermined() async {

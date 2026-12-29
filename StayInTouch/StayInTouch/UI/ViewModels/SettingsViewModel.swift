@@ -24,6 +24,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     @Published private(set) var authorizationStatus: UNAuthorizationStatus?
     /// True while a toggle is waiting on the system permission prompt.
     @Published private var isRequestingAuthorization = false
+    private var notificationToggleTaps: [PartialKeyPath<AppSettings>: Int] = [:]
     @Published var pendingNewContacts: [ContactSummary] = []
     @Published var contactAccessDenied = false
     @Published var contactAccessLimited = false
@@ -66,7 +67,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         avatarStyleStore: AvatarStyleStore = AvatarStyleStore(),
         nicknameDisplayStore: NicknameDisplayStore = NicknameDisplayStore(),
         eraseAll: (@MainActor () async throws -> Void)? = nil,
-        writeActivity: StoreWriteActivity = .shared
+        writeActivity: StoreWriteActivity = .shared,
+        exportFolder: URL = FileManager.default.temporaryDirectory
     ) {
         self.writeActivity = writeActivity
         self.eraseAll = eraseAll ?? { try await EraseAllDataUseCase.live(stack: coreDataStack).execute() }
@@ -86,7 +88,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             personRepository: personRepository,
             cadenceRepository: cadenceRepository,
             groupRepository: groupRepository,
-            touchEventRepository: touchEventRepository
+            touchEventRepository: touchEventRepository,
+            folder: exportFolder
         )
         self.importService = DataImportService(
             personRepository: personRepository,
@@ -103,7 +106,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             coreDataStack: coreDataStack
         )
 
-        self.settings = settingsRepository.fetch() ?? AppSettingsDefaults.defaultSettings()
+        self.settings = Self.stored(in: settingsRepository) ?? AppSettingsDefaults.defaultSettings()
         load()
         eraseObserver = NotificationCenter.default.publisher(for: .dataDidErase).sink { [weak self] _ in
             self?.isErased = true
@@ -123,7 +126,7 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     // MARK: - Settings Management
 
     func load() {
-        settings = settingsRepository.fetch() ?? AppSettingsDefaults.defaultSettings()
+        settings = Self.stored(in: settingsRepository) ?? AppSettingsDefaults.defaultSettings()
         // `allCadences` is needed downstream (Settings passes it into the
         // cadence manager), so we still materialize the list. `cadencesCount`
         // is derived from it for free.
@@ -220,6 +223,8 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         _ enabled: Bool,
         _ toggle: WritableKeyPath<AppSettings, Bool>
     ) async {
+        notificationToggleTaps[toggle, default: 0] += 1
+        let tap = notificationToggleTaps[toggle]
         guard enabled else {
             settings[keyPath: toggle] = false
             save()
@@ -232,7 +237,13 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         isRequestingAuthorization = true
         defer { isRequestingAuthorization = false }
         settings[keyPath: toggle] = true
-        if await ensureAuthorized() {
+        let allowed = await ensureAuthorized()
+        // Tapped again meanwhile: the last tap decides.
+        guard notificationToggleTaps[toggle] == tap else { return }
+        if allowed {
+            // Again: a save or reload during the prompt may have put the
+            // stored value back, such as people still being added.
+            settings[keyPath: toggle] = true
             save()
         } else {
             // Only this field: other settings may have changed during the prompt.
@@ -294,9 +305,14 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
     }
 
     func setAnalyticsEnabled(_ enabled: Bool) {
+        let previous = settings
         settings.analyticsEnabled = enabled
-        save()
-        AnalyticsService.updateEnabled(enabled)
+        settings.analyticsAnswered = true
+        // As in onboarding, only a yes that was saved starts analytics (#570).
+        // A no counts either way: `AnalyticsService` remembers it on its own.
+        let saved = save()
+        if enabled, !saved { settings = previous }
+        AnalyticsService.updateEnabled(enabled && saved)
         AnalyticsService.track("settings.analytics.toggled", parameters: ["enabled": String(enabled)])
     }
 
@@ -378,22 +394,23 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         defer { writeActivity.end() }
         let now = Date()
         let backgroundContext = coreDataStack.newBackgroundContext()
-        await backgroundContext.perform {
+        let saved = await backgroundContext.perform {
             let repo = CoreDataPersonRepository(context: backgroundContext)
-            let people = repo.fetchTracked(includePaused: true)
-            var updated: [Person] = []
-            for var person in people {
-                person.lastTouchAt = now
-                person.modifiedAt = now
-                updated.append(person)
-            }
+            let updated = repo.fetchTracked(includePaused: true).map { $0.resettingClock(at: now) }
             do {
                 try repo.batchSave(updated)
+                return true
             } catch let error as RepositoryError {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.resetAllFrequencies")
             } catch {
                 AppLogger.logError(error, category: AppLogger.viewModel, context: "SettingsViewModel.resetAllFrequencies (unexpected)")
             }
+            return false
+        }
+        // The same words as a failed "Start fresh" on Home (#441, #575).
+        guard saved else {
+            ToastCenter.shared.showError(.saveFailed("FreshStart"))
+            return
         }
         await MainActor.run {
             load()
@@ -403,12 +420,17 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     // MARK: - Data Export (delegates to DataExportService)
 
+    static let exportFailure = "Couldn't make the export. Free up some storage and try again."
+
+    /// Empty when the export couldn't be written; the error toast is already up.
     func exportContacts(format: ExportFormat = .json) -> [URL] {
         let urls: [URL] = switch format {
         case .json: exportService.exportJSON()
         case .csv: exportService.exportCSV()
         }
-        if !urls.isEmpty {
+        if urls.isEmpty {
+            ToastCenter.shared.showError(AppError(message: Self.exportFailure))
+        } else {
             AnalyticsService.track("data.exported", parameters: ["format": format.rawValue])
         }
         return urls
@@ -422,7 +444,9 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
 
     func executeImport(_ preview: ImportPreview) async -> ImportResult {
         let result = await importService.executeImport(preview)
-        AnalyticsService.track("data.imported", parameters: ["count": "\(result.importedPeople.count)"])
+        if !result.saveFailed {
+            AnalyticsService.track("data.imported", parameters: ["count": "\(result.importedPeople.count)"])
+        }
         load()
         NotificationCenter.default.post(name: .personDidChange, object: nil)
         return result
@@ -478,16 +502,24 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         )
     }
 
-    func linkContactManually(personId: UUID, cnIdentifier: String) {
-        guard var person = personRepository.fetch(id: personId) else { return }
+    /// Returns why the person wasn't linked, or nil once they are (#572).
+    func linkContactManually(personId: UUID, cnIdentifier: String) -> String? {
+        let failure = "Couldn't save changes. Please try again."
+        guard var person = personRepository.fetch(id: personId) else { return failure }
+        // One card is one person (I15): the next sync would give both its name.
+        if let other = personRepository.otherPerson(linkedTo: cnIdentifier, than: personId) {
+            return "Already linked to \(other.displayName)."
+        }
         person.cnIdentifier = cnIdentifier
         person.contactUnavailable = false
         person.modifiedAt = Date()
         do {
             try personRepository.save(person)
             NotificationCenter.default.post(name: .personDidChange, object: nil)
+            return nil
         } catch {
             AppLogger.logError(error, category: AppLogger.viewModel, context: "linkContactManually")
+            return failure
         }
     }
 
@@ -550,12 +582,15 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
         return fetchResult.contacts.count
     }
 
-    func importSelectedContacts(_ summaries: [ContactSummary]) async {
+    @discardableResult
+    func importSelectedContacts(_ summaries: [ContactSummary]) async -> Bool {
         await importSelectedContacts(summaries, groupAssignments: [:])
     }
 
-    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID], lastTouchSelections: [String: LastTouchOption] = [:]) async {
-        guard !summaries.isEmpty else { return }
+    /// Returns `false`, with the error toast up, when nobody could be saved.
+    @discardableResult
+    func importSelectedContacts(_ summaries: [ContactSummary], groupAssignments: [String: UUID], lastTouchSelections: [String: LastTouchOption] = [:]) async -> Bool {
+        guard !summaries.isEmpty else { return true }
         isImporting = true
         writeActivity.begin()
         defer {
@@ -563,28 +598,48 @@ final class SettingsViewModel: ObservableObject, ViewModelErrorHandling {
             writeActivity.end()
         }
 
-        await contactImportService.importSelectedContacts(summaries, groupAssignments: groupAssignments, lastTouchSelections: lastTouchSelections)
+        guard await contactImportService.importSelectedContacts(
+            summaries, groupAssignments: groupAssignments, lastTouchSelections: lastTouchSelections
+        ) else {
+            ToastCenter.shared.showError(.saveFailed("Contacts"))
+            return false
+        }
 
         pendingNewContacts = pendingNewContacts.filter { existing in
             !summaries.contains(where: { $0.identifier == existing.identifier })
         }
 
+        // Home, Contacts and Settings each hold their own copy, and this one
+        // may predate a change made on another screen (#588).
+        if let fresh = Self.stored(in: settingsRepository) { settings = fresh }
         settings.lastContactsSyncAt = Date()
         save()
         load()
         NotificationCenter.default.post(name: .contactsDidSync, object: nil)
+        return true
     }
 
     // MARK: - Private
 
-    private func save() {
+    /// The stored settings, except that a no to analytics which couldn't be
+    /// saved still shows as off, and is stored with the next save.
+    private static func stored(in repository: AppSettingsRepository) -> AppSettings? {
+        guard var settings = repository.fetch() else { return nil }
+        if AnalyticsService.isOptedOut { settings.analyticsEnabled = false }
+        return settings
+    }
+
+    /// False when nothing was stored.
+    @discardableResult
+    private func save() -> Bool {
         // A toggle still waiting on the iOS permission prompt would put the
         // old settings back, finished onboarding included.
-        guard !isErased else { return }
-        handleRepositoryWrite("SettingsViewModel.save", fallback: .saveFailed("Settings")) {
+        guard !isErased else { return false }
+        let saved: Void? = handleRepositoryWrite("SettingsViewModel.save", fallback: .saveFailed("Settings")) {
             try settingsRepository.save(settings)
         }
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
+        return saved != nil
     }
 }
 
@@ -602,7 +657,7 @@ struct AppSettingsDefaults {
             badgeCountShowDueSoon: false,
             dueSoonWindowDays: 3,
             demoModeEnabled: false,
-            analyticsEnabled: true,
+            analyticsEnabled: false,
             hideContactNamesInNotifications: false,
             birthdayNotificationsEnabled: false,
             birthdayNotificationTime: LocalTime(hour: 9, minute: 0),

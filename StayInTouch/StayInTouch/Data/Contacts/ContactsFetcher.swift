@@ -44,6 +44,10 @@ struct ContactSummary: Identifiable, Equatable {
         self.initials = initials
         self.birthday = birthday
     }
+
+    /// A card can hold only a phone number. The pickers leave those out: the
+    /// row would be blank, and so would the person (#574).
+    var hasName: Bool { !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 enum ContactsFetcher {
@@ -177,7 +181,7 @@ enum ContactsFetcher {
             return ContactInfo(phoneNumbers: phones, emailAddresses: emails, birthday: contact.birthday)
         } catch let error as NSError {
             if error.domain == CNErrorDomain && error.code == CNError.recordDoesNotExist.rawValue {
-                AppLogger.logWarning("Contact not found: \(identifier)", category: AppLogger.contacts)
+                AppLogger.logWarning("Contact not found", category: AppLogger.contacts, privateDetail: identifier)
                 throw ContactsFetcherError.contactNotFound(identifier)
             }
             AppLogger.logError(error, category: AppLogger.contacts, context: "ContactsFetcher.fetchContactInfo")

@@ -24,6 +24,8 @@ struct NewContactsPickerView: View {
     @State private var searchText = ""
     @State private var paywallTrigger: PaywallTrigger?
 
+    private var hasPicks: Bool { !selection.isEmpty }
+
     private var groupedContacts: [(String, [ContactSummary])] {
         Self.groupedContacts(contacts, searchText: searchText)
     }
@@ -34,17 +36,12 @@ struct NewContactsPickerView: View {
             contact.displayName.localizedCaseInsensitiveContains(searchText)
         }
 
-        let grouped = Dictionary(grouping: filtered) { contact -> String in
-            let firstChar = contact.displayName.prefix(1).uppercased()
-            return firstChar.rangeOfCharacter(from: CharacterSet.letters) != nil ? firstChar : "#"
-        }
+        let grouped = Dictionary(grouping: filtered) { NameOrder.sectionLetter(for: $0.displayName) }
 
         return grouped.sorted { lhs, rhs in
-            if lhs.key == "#" { return false }
-            if rhs.key == "#" { return true }
-            return lhs.key < rhs.key
+            NameOrder.sectionPrecedes(lhs.key, rhs.key)
         }.map { (key, contacts) in
-            (key, contacts.sorted { $0.displayName < $1.displayName })
+            (key, contacts.sorted { NameOrder.namePrecedes($0.displayName, $1.displayName) })
         }
     }
 
@@ -72,7 +69,7 @@ struct NewContactsPickerView: View {
             .environment(\.editMode, .constant(.active))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") {
+                    DiscardGuardedCancelButton(isDirty: hasPicks) {
                         onCancel()
                         dismiss()
                     }
@@ -103,5 +100,7 @@ struct NewContactsPickerView: View {
                     .environmentObject(purchaseManager)
             }
         }
+        // A swipe never throws the picks away; Cancel asks first (P16).
+        .interactiveDismissDisabled(hasPicks)
     }
 }

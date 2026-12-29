@@ -15,6 +15,7 @@ struct KeepInTouchApp: App {
     private let coreDataStack: CoreDataStack
     private let isUITesting: Bool
     @StateObject private var purchaseManager: PurchaseManager
+    private let ageSignal = AgeSignalManager(gateway: LiveAgeSignalGateway())
     @State private var showMigrationAlert = false
     /// Goes up when all data is erased (#536): a new root means every screen
     /// and view model starts over, at onboarding.
@@ -80,6 +81,11 @@ struct KeepInTouchApp: App {
                     DeepLinkRouter.shared.handleURL(url)
                 }
                 .onChange(of: scenePhase, initial: true) { _, newPhase in
+                    // Before any other signal. Skipped under UI testing: a real
+                    // system call can hang headless runs.
+                    if !isUITesting {
+                        if newPhase == .active { ageSignal.start() } else { ageSignal.sceneDidResignActive() }
+                    }
                     // Scene-based apps never get applicationWillEnterForeground,
                     // so the foreground re-arm runs here (#370).
                     guard foregroundTracker.shouldRearm(

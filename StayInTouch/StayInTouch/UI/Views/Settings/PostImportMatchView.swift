@@ -16,6 +16,8 @@ struct PostImportMatchView: View {
     @State private var linkedNames: [String]
     @State private var unmatchedPeople: [(id: UUID, displayName: String)]
     @State private var linkingPersonId: UUID?
+    /// Why the last Link didn't work, shown in that person's row (#572).
+    @State private var linkFailure: (personId: UUID, reason: String)?
 
     init(importResult: ImportResult, matchSummary: ContactMatchSummary, viewModel: SettingsViewModel, onDismiss: @escaping () -> Void) {
         self.importResult = importResult
@@ -44,14 +46,25 @@ struct PostImportMatchView: View {
                     Section("Not linked (\(unmatchedPeople.count))") {
                         ForEach(unmatchedPeople, id: \.id) { person in
                             HStack {
-                                Text(verbatim: person.displayName)
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    Text(verbatim: person.displayName)
+                                    if let linkFailure, linkFailure.personId == person.id {
+                                        Text(verbatim: linkFailure.reason)
+                                            .font(DS.Typography.meta)
+                                            .foregroundStyle(DS.Colors.secondaryText)
+                                    }
+                                }
                                 Spacer()
                                 Button("Link") {
                                     linkingPersonId = person.id
                                     ContactPickerPresenter.present { cnIdentifier in
                                         if let personId = linkingPersonId {
-                                            viewModel.linkContactManually(personId: personId, cnIdentifier: cnIdentifier)
-                                            if let index = unmatchedPeople.firstIndex(where: { $0.id == personId }) {
+                                            linkFailure = viewModel
+                                                .linkContactManually(personId: personId, cnIdentifier: cnIdentifier)
+                                                .map { (personId, $0) }
+                                            if let reason = linkFailure?.reason {
+                                                AccessibilityAnnouncer.post(reason)
+                                            } else if let index = unmatchedPeople.firstIndex(where: { $0.id == personId }) {
                                                 let name = unmatchedPeople[index].displayName
                                                 unmatchedPeople.remove(at: index)
                                                 linkedNames.append(name)

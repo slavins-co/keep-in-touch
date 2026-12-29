@@ -184,7 +184,7 @@ final class StalePersonWriteTests: XCTestCase {
                 return { sut.unsnooze(self.person) }
             }),
             ("Paused: resume, skip date", { [self] in
-                let sut = PausedContactsViewModel(personRepository: people)
+                let sut = PausedContactsViewModel(personRepository: people, touchEventRepository: MockTouchEventRepository())
                 return { sut.resume(self.person, lastTouchAt: nil) }
             }),
         ]

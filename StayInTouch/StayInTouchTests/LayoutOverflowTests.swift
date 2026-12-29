@@ -53,4 +53,39 @@ final class LayoutOverflowTests: XCTestCase {
             XCTAssertLessThanOrEqual(fitted.width, width + 0.5, "Headline overflows \(width)pt")
         }
     }
+
+    // MARK: - Paywall on the smallest phone (#563)
+
+    /// The pinned block at a text size, on an iPhone SE (375 x 667 pt).
+    private func pinnedPaywallHeight(purchase: PurchaseManager.PurchaseState = .idle, message: String? = nil, at size: DynamicTypeSize) -> CGFloat {
+        let content = PaywallFooterContent(
+            productState: .loaded(ProProduct(id: ProConfig.proProductID, displayName: "Pro", displayPrice: "$9.99")),
+            purchaseState: purchase,
+            statusMessage: message
+        )
+        return fittedSize(PaywallPurchaseBlock(content: content), width: 375, dynamicType: size).height
+    }
+
+    /// The block doesn't scroll, so anything taller than the sheet is clipped.
+    /// 460 pt leaves the close button and a scrolling strip of the pitch.
+    func testPaywallPurchaseBlock_fitsTheSmallestPhoneAtEveryTextSize() {
+        for size in DynamicTypeSize.allCases {
+            XCTAssertLessThanOrEqual(pinnedPaywallHeight(at: size), 460, "Buy button and license line at \(size)")
+        }
+    }
+
+    func testPaywallPurchaseBlock_withAMessageStillFitsTheSmallestPhone() {
+        let states: [(PurchaseManager.PurchaseState, String)] = [
+            (.pending, "Waiting for approval. Pro unlocks once it's approved."),
+            (.idle, "Purchase couldn't be completed. Please try again."),
+            (.idle, "Restore couldn't be completed. Please try again."),
+            (.idle, "Your purchase went through, but Pro hasn't unlocked yet. Tap Restore purchases in a moment."),
+        ]
+        for size in DynamicTypeSize.allCases {
+            for (state, message) in states {
+                let height = pinnedPaywallHeight(purchase: state, message: message, at: size)
+                XCTAssertLessThanOrEqual(height, 560, "\(message) at \(size)")
+            }
+        }
+    }
 }

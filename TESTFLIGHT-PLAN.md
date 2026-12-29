@@ -477,8 +477,8 @@ YOUR DATA, YOUR DEVICE
 
 Keep In Touch uses Apple's Contacts framework to help you select people to
 track, but all your data stays on your device. No tracking, no accounts, no
-external servers storing your data. Anonymous, opt-out usage analytics
-(TelemetryDeck) help improve the app.
+external servers storing your data. Anonymous usage analytics
+(TelemetryDeck) are off unless you turn them on.
 
 VERSION 1.0
 
