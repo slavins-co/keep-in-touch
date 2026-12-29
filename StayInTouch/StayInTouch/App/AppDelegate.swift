@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // `AgeSignalManager` allows it (#554).
         AnalyticsService.initialize()
         ContactsChangeObserver.shared.start()
+        SiriPeopleObserver.shared.start()
         NotificationScheduler.shared.startObserving()
         UNUserNotificationCenter.current().delegate = self
         registerBackgroundTasks()

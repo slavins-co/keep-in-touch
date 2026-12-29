@@ -58,6 +58,10 @@ struct KeepInTouchShortcuts: AppShortcutsProvider {
             phrases: [
                 "Open \(\.$person) in \(.applicationName)",
                 "Show \(\.$person) in \(.applicationName)",
+                // Without a name Siri asks who. On a phone, Log (which has such
+                // a phrase) opened a picker for a name Siri didn't know, while
+                // this shortcut turned into an unsupported in-app search.
+                "Open a contact in \(.applicationName)",
             ],
             shortTitle: "Open Contact",
             systemImageName: "person.crop.circle"
