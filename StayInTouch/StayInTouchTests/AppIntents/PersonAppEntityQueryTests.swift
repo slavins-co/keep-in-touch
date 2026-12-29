@@ -3,6 +3,7 @@
 //  KeepInTouchTests
 //
 
+import AppIntents
 import XCTest
 @testable import StayInTouch
 
@@ -80,11 +81,44 @@ final class PersonAppEntityQueryTests: XCTestCase {
         XCTAssertEqual(results.map(\.displayName), ["Recent", "Stale", "Never"])
     }
 
+    /// Siri only knows the names this returns.
+    func testSuggestedEntities_coverEveryoneNotJustTheMostRecent() async throws {
+        let people = (1...40).map { TestFactory.makePerson(name: "Person \($0)") }
+        harness = IntentTestHarness(people: people)
+
+        let results = try await PersonAppEntityQuery().suggestedEntities()
+        XCTAssertEqual(Set(results.map(\.id)), Set(people.map(\.id)))
+    }
+
+
+    /// iOS keeps what it is handed for Siri, so a time in it would go stale.
+    func testSuggestedEntities_giveNamesOnly() async throws {
+        let mom = TestFactory.makePerson(name: "Mom", lastTouchAt: Date())
+        var mike = TestFactory.makePerson(name: "Michael Smith", lastTouchAt: Date().addingTimeInterval(-60))
+        mike.nickname = "Mike"
+        harness = IntentTestHarness(people: [mom, mike])
+
+        let suggested = try await PersonAppEntityQuery().suggestedEntities()
+        let lookedUp = try await PersonAppEntityQuery().entities(for: [mom.id])
+
+        XCTAssertNil(try XCTUnwrap(suggested.first).displayRepresentation.subtitle)
+        XCTAssertNotNil(try XCTUnwrap(lookedUp.first).displayRepresentation.subtitle)
+        // Two people called Mike need a second line, one that can't go stale.
+        let second = try XCTUnwrap(suggested.last)
+        XCTAssertEqual(second.displayRepresentation.subtitle.map { String(localized: $0) }, second.otherNames.first)
+        XCTAssertEqual(second.otherNames.count, 1)
+    }
+
     func testEntityShownNameFollowsSettingButDisplayNameStaysFull() {
         var mom = TestFactory.makePerson(name: "Margaret Slavin")
         mom.nickname = "Mom"
         XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).shownName, "Mom")
         XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: false).shownName, "Margaret Slavin")
         XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).displayName, "Margaret Slavin")
+        // Siri hears either name, whichever is shown.
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).otherNames, ["Margaret Slavin"])
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: false).otherNames, ["Mom"])
+        XCTAssertEqual(PersonAppEntity(person: mom, showsNicknames: true).displayRepresentation.synonyms.count, 1)
+        XCTAssertEqual(PersonAppEntity(person: TestFactory.makePerson(name: "Bob"), showsNicknames: true).otherNames, [])
     }
 }

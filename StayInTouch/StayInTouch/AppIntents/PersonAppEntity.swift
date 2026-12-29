@@ -26,6 +26,9 @@ struct PersonAppEntity: AppEntity, Identifiable {
     let lastTouchAt: Date?
     /// Title shown in Siri/Shortcuts. Resolved at init so `displayRepresentation` never reads defaults.
     let shownName: String
+    /// Off for the names iOS keeps: "Last touch 1 minute ago" would still say so
+    /// a week later. On where the person is looked up at that moment.
+    var showsLastTouch = true
 
     nonisolated(unsafe) private static let relativeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
@@ -35,7 +38,10 @@ struct PersonAppEntity: AppEntity, Identifiable {
 
     var displayRepresentation: DisplayRepresentation {
         let subtitle: LocalizedStringResource?
-        if let lastTouchAt {
+        if !showsLastTouch {
+            // The other name tells two people called Mike apart.
+            subtitle = otherNames.first.map { "\($0)" }
+        } else if let lastTouchAt {
             let relative = Self.relativeFormatter.localizedString(for: lastTouchAt, relativeTo: Date())
             subtitle = "Last touch \(relative)"
         } else {
@@ -43,8 +49,15 @@ struct PersonAppEntity: AppEntity, Identifiable {
         }
         return DisplayRepresentation(
             title: "\(shownName)",
-            subtitle: subtitle
+            subtitle: subtitle,
+            synonyms: otherNames.map { "\($0)" }
         )
+    }
+
+    /// The name that isn't shown, so Siri knows someone by nickname and by full
+    /// name whichever the app displays.
+    var otherNames: [String] {
+        [displayName, nickname].compactMap { $0 }.filter { !$0.isEmpty && $0 != shownName }
     }
 
     init(id: UUID, displayName: String, nickname: String?, lastTouchAt: Date?, shownName: String? = nil) {
@@ -104,11 +117,11 @@ struct PersonAppEntityQuery: EntityQuery, EntityStringQuery {
         return matches.map { PersonAppEntity(person: $0) }
     }
 
-    /// Siri renders the top suggestions inline in its parameter picker, so
-    /// cap the response at a small number of most-recently-touched contacts.
-    /// Sorting all tracked people (potentially hundreds) just to discard most
-    /// of them is wasted work on a Siri-cold-launch path.
-    private static let suggestedEntitiesLimit = 12
+    /// These are the only people Siri recognizes in a phrase, so the list has
+    /// to be everyone. Apple allows 1,000 phrases per app, names filled in, and
+    /// three of ours carry a name. It doesn't say whether a second name counts
+    /// too, so this assumes it does: 150 people, two names each, is 900.
+    static let suggestedEntitiesLimit = 150
 
     func suggestedEntities() async throws -> [PersonAppEntity] {
         let repository = IntentContainer.current.dependencies.personRepository
@@ -116,6 +129,10 @@ struct PersonAppEntityQuery: EntityQuery, EntityStringQuery {
         let topRecent = tracked
             .sorted { ($0.lastTouchAt ?? .distantPast) > ($1.lastTouchAt ?? .distantPast) }
             .prefix(Self.suggestedEntitiesLimit)
-        return topRecent.map { PersonAppEntity(person: $0) }
+        return topRecent.map { person in
+            var entity = PersonAppEntity(person: person)
+            entity.showsLastTouch = false
+            return entity
+        }
     }
 }
