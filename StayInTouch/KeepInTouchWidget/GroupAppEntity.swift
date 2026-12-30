@@ -3,7 +3,8 @@
 //  KeepInTouchWidget
 //
 //  AppEntity + EntityQuery bridge so the widget's configuration sheet
-//  can offer a picker of the user's Core Data groups, plus a synthetic
+//  can offer a picker of the app's Groups (Core Data `TagEntity`, not the
+//  `GroupEntity` cadences), plus a synthetic
 //  "All groups" option that acts as the default (no filter).
 //
 
@@ -12,7 +13,7 @@ import CoreData
 import Foundation
 
 struct GroupAppEntity: AppEntity, Identifiable {
-    /// Sentinel UUID representing "no filter". Real Core Data Group
+    /// Sentinel UUID representing "no filter". Real Group
     /// UUIDs will never collide with this.
     static let allGroupsID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     static let allGroups = GroupAppEntity(id: allGroupsID, name: "All groups")
@@ -46,7 +47,7 @@ struct GroupAppEntityQuery: EntityQuery {
     static func fetchAllGroups() -> [GroupAppEntity] {
         guard let context = WidgetCoreData.shared?.viewContext else { return [] }
         return context.performAndWait {
-            let request: NSFetchRequest<GroupEntity> = GroupEntity.fetchRequest()
+            let request: NSFetchRequest<TagEntity> = TagEntity.fetchRequest()
             request.sortDescriptors = [
                 NSSortDescriptor(key: "sortOrder", ascending: true),
                 NSSortDescriptor(key: "name", ascending: true),
